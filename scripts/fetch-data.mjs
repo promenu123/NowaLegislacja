@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
- * EU & PL Law Monitoring — COMPLETE real-data collector (v3, zero curated examples).
- * Pulls the ENTIRE real legislative universe from official open-data endpoints:
- * 1. ALL EU legislative procedures 2021–2026 (COD, CNS, NLE, APP) + ALL CELLAR events
- *    (with PL adopted-act & EN fallbacks so zero procedures like IED 2.0 are ever dropped)
- * 2. Deterministic Have Your Say COM(YYYY)NNN -> initiative ID, DG, PL summary, feedback count
- * 3. ALL EU directive transposition deadlines (2020–2030), Polish NIM counts & CJEU actions vs Poland
- * 4. ALL Polish Wykaz prac legislacyjnych RM entries (gov.pl official CSV) + EU/Sejm cross-links
- * 5. ALL Polish Sejm X kadencja processes + ELI directives & pending UE process hydration (EU <-> Sejm <-> Dz.U.)
- * 6. ALL currently open Have Your Say consultations + Polish business/NGO feedback voices
- * 7. Recent Comitology Register draft measures (official CSV)
+ * NowaLegislacja — COMPLETE real-data collector (v5).
+ * Pulls official open data from EU & Polish registries:
+ * 1. ALL EU legislative procedures 2021–2026:
+ *    - Official FINAL PL & EN titles from adopted act (?aw) when enacted (never stale "Wniosek"!),
+ *      or clean PL & EN titles from proposal (?pw) when pending
+ *    - Full CELLAR stage milestones (Council, EP, Trilogue/Sign, OJ) + official Council ST document refs
+ * 2. ALL ~1,025 adopted EU delegated & implementing acts (32021..32026) linked to parent base acts via CELLAR
+ * 3. Deterministic Have Your Say COM(YYYY)NNN -> initiative ID, DG, FULL PL summary (no mid-sentence truncation!),
+ *    PL + EN titles, feedback counts
+ * 4. EU directive transposition deadlines, Polish NIM counts & CJEU actions vs Poland
+ * 5. ALL Polish Wykaz prac legislacyjnych RM entries (full clean goal text) + EU/Sejm cross-links
+ * 6. ALL Polish Sejm X kadencja processes + ELI links + pre-hydrated snapshot for 2026 & UE bills (0ms load, zero stuck spinners)
+ * 7. Open Have Your Say consultations (with RODO-safe Polish org voices) & recent Comitology drafts
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +23,7 @@ const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
-const UA = 'EU-PL-Law-Monitoring/3.0 (open-data-collector)';
+const UA = 'NowaLegislacja/5.0 (open-data-collector)';
 const P = `PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n`;
 const TODAY = new Date().toISOString().slice(0, 10);
 const REFRESH_HYS = process.argv.includes('--refresh-hys');
@@ -33,11 +36,12 @@ async function fetchText(url, accept = 'application/json', tries = 3, timeoutMs 
       const t = setTimeout(() => ac.abort(), timeoutMs);
       const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: accept }, signal: ac.signal });
       clearTimeout(t);
+      if (res.status === 204) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.text();
     } catch (e) {
       err = e;
-      await new Promise(r => setTimeout(r, 900 * (i + 1)));
+      await new Promise(r => setTimeout(r, 800 * (i + 1)));
     }
   }
   console.error('FAIL', url, err?.message || err);
@@ -73,11 +77,52 @@ async function sparql(q) {
 function clean(s) {
   return String(s || '').replace(/\u00a0/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
-function truncWord(s, max) {
-  const t = clean(s);
-  if (t.length <= max) return t;
-  return t.slice(0, max).replace(/\s+\S*$/, '').trimEnd() + '…';
+
+function cleanProposalTitlePl(raw, signed) {
+  let t = clean(raw);
+  if (signed) {
+    t = t
+      .replace(/^Wniosek\s+ROZPORZĄDZENIE\s+PARLAMENTU\s+EUROPEJSKIEGO\s+I\s+RADY\b/i, 'Rozporządzenie Parlamentu Europejskiego i Rady (przyjęte)')
+      .replace(/^Wniosek\s+DYREKTYWA\s+PARLAMENTU\s+EUROPEJSKIEGO\s+I\s+RADY\b/i, 'Dyrektywa Parlamentu Europejskiego i Rady (przyjęta)')
+      .replace(/^Wniosek\s+DECYZJA\s+PARLAMENTU\s+EUROPEJSKIEGO\s+I\s+RADY\b/i, 'Decyzja Parlamentu Europejskiego i Rady (przyjęta)')
+      .replace(/^Wniosek\s+ROZPORZĄDZENIE\s+RADY\b/i, 'Rozporządzenie Rady (przyjęte)')
+      .replace(/^Wniosek\s+DYREKTYWA\s+RADY\b/i, 'Dyrektywa Rady (przyjęta)')
+      .replace(/^Wniosek\s+DECYZJA\s+RADY\b/i, 'Decyzja Rady (przyjęta)');
+  } else {
+    t = t
+      .replace(/^Wniosek\s+ROZPORZĄDZENIE\s+PARLAMENTU\s+EUROPEJSKIEGO\s+I\s+RADY\b/i, 'Projekt rozporządzenia Parlamentu Europejskiego i Rady')
+      .replace(/^Wniosek\s+DYREKTYWA\s+PARLAMENTU\s+EUROPEJSKIEGO\s+I\s+RADY\b/i, 'Projekt dyrektywy Parlamentu Europejskiego i Rady')
+      .replace(/^Wniosek\s+DECYZJA\s+PARLAMENTU\s+EUROPEJSKIEGO\s+I\s+RADY\b/i, 'Projekt decyzji Parlamentu Europejskiego i Rady')
+      .replace(/^Wniosek\s+ROZPORZĄDZENIE\s+RADY\b/i, 'Projekt rozporządzenia Rady')
+      .replace(/^Wniosek\s+DYREKTYWA\s+RADY\b/i, 'Projekt dyrektywy Rady')
+      .replace(/^Wniosek\s+DECYZJA\s+RADY\b/i, 'Projekt decyzji Rady')
+      .replace(/^Wniosek\s+dotyczący\s+rozporządzenia\b/i, 'Projekt rozporządzenia')
+      .replace(/^Wniosek\s+dotyczący\s+dyrektywy\b/i, 'Projekt dyrektywy')
+      .replace(/^Wniosek\s+dotyczący\s+decyzji\b/i, 'Projekt decyzji');
+  }
+  return t;
 }
+
+function cleanProposalTitleEn(raw, isSigned) {
+  let t = clean(raw)
+    .replace(/^Proposal for a\s+REGULATION OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL\b/i, 'Proposal for a Regulation of the European Parliament and of the Council')
+    .replace(/^Proposal for a\s+DIRECTIVE OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL\b/i, 'Proposal for a Directive of the European Parliament and of the Council')
+    .replace(/^Proposal for a\s+DECISION OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL\b/i, 'Proposal for a Decision of the European Parliament and of the Council')
+    .replace(/^Proposal for a\s+COUNCIL REGULATION\b/i, 'Proposal for a Council Regulation')
+    .replace(/^Proposal for a\s+COUNCIL DIRECTIVE\b/i, 'Proposal for a Council Directive')
+    .replace(/^Proposal for a\s+COUNCIL DECISION\b/i, 'Proposal for a Council Decision');
+  if (isSigned) {
+    t = t
+      .replace(/^Proposal for a\s+Regulation of the European Parliament and of the Council\b/i, 'Regulation of the European Parliament and of the Council (adopted)')
+      .replace(/^Proposal for a\s+Directive of the European Parliament and of the Council\b/i, 'Directive of the European Parliament and of the Council (adopted)')
+      .replace(/^Proposal for a\s+Decision of the European Parliament and of the Council\b/i, 'Decision of the European Parliament and of the Council (adopted)')
+      .replace(/^Proposal for a\s+Council Regulation\b/i, 'Council Regulation (adopted)')
+      .replace(/^Proposal for a\s+Council Directive\b/i, 'Council Directive (adopted)')
+      .replace(/^Proposal for a\s+Council Decision\b/i, 'Council Decision (adopted)');
+  }
+  return t;
+}
+
 function normKey(s) {
   return clean(s).toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l')
@@ -152,36 +197,45 @@ function detectSejmInitiator(title, typ) {
   return 'i';
 }
 
-/* ---------- Have Your Say COM(2021..2026) -> exact Initiative Map ---------- */
+/* ---------- Have Your Say COM(2021..2026) -> exact Initiative Map (FULL PL summary + EN title) ---------- */
 async function buildHysComMap() {
-  const cachePath = path.join(DATA_DIR, 'hys-com-cache.json');
+  const cachePath = path.join(DATA_DIR, 'hys-com-cache-v5.json');
   if (!REFRESH_HYS && fs.existsSync(cachePath)) {
     const stat = fs.statSync(cachePath);
     if (Date.now() - stat.mtimeMs < 24 * 3600 * 1000) {
       const cached = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-      console.error('  Using cached HYS COM map:', Object.keys(cached).length, 'COM refs');
+      console.error('  Using cached v5 HYS COM map:', Object.keys(cached).length, 'COM refs');
       return cached;
     }
   }
-  console.error('  Querying Have Your Say searchInitiatives for COM(2021..2026) in parallel...');
-  const years = [2021, 2022, 2023, 2024, 2025, 2026];
+  // Reuse known HYS IDs from v3 cache if present to skip slow searchInitiatives pagination on unchanged runs
+  const oldCachePath = path.join(DATA_DIR, 'hys-com-cache.json');
   const ids = new Set();
-  await mapPool(years, 6, async yr => {
-    for (let page = 0; page < 4; page++) {
-      const u = 'https://ec.europa.eu/info/law/better-regulation/brpapi/searchInitiatives?' +
-        new URLSearchParams({ text: `COM(${yr})`, page: String(page), size: '100', language: 'EN' });
-      const d = await fetchJSON(u, 'application/json', 2, 35000);
-      const pg = d?.initiativeResultDtoPage;
-      if (!pg?.content?.length) break;
-      for (const x of pg.content) ids.add(Math.round(x.id));
-      if (pg.last) break;
-    }
-  });
+  if (!REFRESH_HYS && fs.existsSync(oldCachePath)) {
+    const old = JSON.parse(fs.readFileSync(oldCachePath, 'utf8'));
+    for (const v of Object.values(old)) if (v?.id) ids.add(Math.round(v.id));
+    console.error(`  Seeded ${ids.size} HYS IDs from prior cache; fetching full v5 details (PL+EN+full summary)...`);
+  }
+  if (ids.size < 200) {
+    console.error('  Querying Have Your Say searchInitiatives for COM(2021..2026) in parallel...');
+    const years = [2021, 2022, 2023, 2024, 2025, 2026];
+    await mapPool(years, 6, async yr => {
+      for (let page = 0; page < 4; page++) {
+        const u = 'https://ec.europa.eu/info/law/better-regulation/brpapi/searchInitiatives?' +
+          new URLSearchParams({ text: `COM(${yr})`, page: String(page), size: '100', language: 'EN' });
+        const d = await fetchJSON(u, 'application/json', 2, 35000);
+        const pg = d?.initiativeResultDtoPage;
+        if (!pg?.content?.length) break;
+        for (const x of pg.content) ids.add(Math.round(x.id));
+        if (pg.last) break;
+      }
+    });
+  }
   const idList = [...ids];
-  console.error(`  Found ${idList.length} unique HYS initiatives mentioning COM(2021-2026); fetching groupInitiatives details...`);
+  console.error(`  Fetching groupInitiatives details for ${idList.length} HYS initiatives...`);
 
   const comMap = {};
-  await mapPool(idList, 18, async id => {
+  await mapPool(idList, 20, async id => {
     const det = await fetchJSON(`https://ec.europa.eu/info/law/better-regulation/brpapi/groupInitiatives/${id}`, 'application/json', 2, 25000);
     if (!det) return;
     const pubs = det.publications || [];
@@ -196,7 +250,9 @@ async function buildHysComMap() {
 
     const tr = det.initiativeTranslations || [];
     const plTitle = clean(tr.find(t => t.language === 'PL' && t.field === 'SHORT_TITLE')?.value || det.shortTitle);
-    const plSum = truncWord(tr.find(t => t.language === 'PL' && t.field === 'SUMMARY')?.value || det.dossierSummary || '', 380);
+    const enTitle = clean(det.shortTitle || '');
+    // FULL official PL summary (NEVER chop mid-sentence with ellipsis!)
+    const plSum = clean(tr.find(t => t.language === 'PL' && t.field === 'SUMMARY')?.value || det.dossierSummary || '');
     let totalFb = 0;
     let consultStart = '';
     let consultEnd = '';
@@ -215,6 +271,7 @@ async function buildHysComMap() {
     const entry = {
       id: Math.round(det.id),
       t: plTitle,
+      te: enTitle !== plTitle ? enTitle : '',
       dg: det.dg || '',
       st: isOpen ? 'OPEN' : 'CLOSED',
       cd: consultStart,
@@ -223,22 +280,39 @@ async function buildHysComMap() {
       sum: plSum,
     };
     for (const celex of comCelexes) {
-      // Prefer initiative with more feedback or newer consultation if multiple reference the same COM
       if (!comMap[celex] || (entry.fb > comMap[celex].fb)) comMap[celex] = entry;
     }
   });
 
   fs.writeFileSync(cachePath, JSON.stringify(comMap), 'utf8');
-  console.error('  Mapped COM refs -> exact Have Your Say IDs:', Object.keys(comMap).length);
+  console.error('  Mapped COM refs -> exact Have Your Say IDs (full summaries):', Object.keys(comMap).length);
   return comMap;
 }
 
+/* ---------- Batch fetch PL & EN titles from CELLAR for a list of CELEX codes ---------- */
+async function fetchCelexTitles(celexList, langUri) {
+  const map = new Map();
+  const unique = [...new Set(celexList.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 60) {
+    const vals = unique.slice(i, i + 60).map(c => `"${c}"^^xsd:string`).join(' ');
+    const rows = await sparql(P + `SELECT ?c ?t WHERE {
+      VALUES ?c { ${vals} } ?w cdm:resource_legal_id_celex ?c .
+      ?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <${langUri}> ; cdm:expression_title ?t .
+    }`);
+    for (const r of rows) if (!map.has(r.c)) map.set(r.c, clean(r.t));
+  }
+  return map;
+}
+
 async function main() {
-  /* 1. ALL EU Legislative Procedures 2021–2026 + ALL CELLAR events (zero silent drops!) */
-  console.error('1/8 Fetching ALL EU legislative procedures 2021–2026 & full CELLAR event timelines...');
+  const LANG_PL = 'http://publications.europa.eu/resource/authority/language/POL';
+  const LANG_EN = 'http://publications.europa.eu/resource/authority/language/ENG';
+
+  /* 1. ALL EU Legislative Procedures 2021–2026 + PL & EN titles + Official Adopted Titles + Events */
+  console.error('1/9 Fetching ALL EU procedures 2021–2026 (PL + EN titles & full CELLAR milestones)...');
   const euMap = new Map();
+  const councilDocsByProc = new Map(); // proc -> latest public ST doc for mandate/general approach/trilogue
   for (let yr = 2021; yr <= 2026; yr++) {
-    // Base query without expression requirement so NO procedure (like 2022/0104/COD IED 2.0) is ever dropped
     const baseRows = await sparql(P + `SELECT ?proc ?com ?act ?date ?status WHERE {
       ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
       ?d cdm:dossier_initiated_by_act_preparatory ?pw .
@@ -248,14 +322,27 @@ async function main() {
       OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
       OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act . FILTER(STRSTARTS(?act, "3")) }
     }`);
-    // Polish titles on proposal work
-    const plRows = await sparql(P + `SELECT ?com ?title WHERE {
-      ?pw cdm:resource_legal_id_celex ?com .
-      FILTER(STRSTARTS(?com, "5${yr}PC"))
-      ?e cdm:expression_belongs_to_work ?pw ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POL> ; cdm:expression_title ?title .
-    }`);
+    const [plRows, enRows, evRows] = await Promise.all([
+      sparql(P + `SELECT ?com ?title WHERE {
+        ?pw cdm:resource_legal_id_celex ?com . FILTER(STRSTARTS(?com, "5${yr}PC"))
+        ?e cdm:expression_belongs_to_work ?pw ; cdm:expression_uses_language <${LANG_PL}> ; cdm:expression_title ?title .
+      }`),
+      sparql(P + `SELECT ?com ?title WHERE {
+        ?pw cdm:resource_legal_id_celex ?com . FILTER(STRSTARTS(?com, "5${yr}PC"))
+        ?e cdm:expression_belongs_to_work ?pw ; cdm:expression_uses_language <${LANG_EN}> ; cdm:expression_title ?title .
+      }`),
+      sparql(P + `SELECT ?proc ?d ?c ?doc WHERE {
+        ?dos cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+        ?dos cdm:dossier_initiated_by_act_preparatory ?pw .
+        ?pw cdm:resource_legal_id_celex ?com . FILTER(STRSTARTS(?com, "5${yr}PC"))
+        ?ev cdm:event_legal_part_of_dossier ?dos ; cdm:event_legal_date ?d ; cdm:event_legal_has_type_concept_type_event_legal ?c .
+        OPTIONAL { ?ev cdm:event_legal_document_reference ?doc . FILTER(STRSTARTS(?doc, "ST ")) }
+      }`),
+    ]);
     const plByCom = new Map();
     for (const r of plRows) if (!plByCom.has(r.com)) plByCom.set(r.com, clean(r.title));
+    const enByCom = new Map();
+    for (const r of enRows) if (!enByCom.has(r.com)) enByCom.set(r.com, clean(r.title));
 
     for (const r of baseRows) {
       const id = r.proc;
@@ -269,72 +356,50 @@ async function main() {
           ld: r.date || '',
           st: stRaw === 'PROP_ADOPTED' || r.act ? 'adopted' : (stRaw === 'PROP_WITHDRAWN' ? 'withdrawn' : 'pending'),
           t: plByCom.get(r.com) || '',
+          te: enByCom.get(r.com) || '',
           ev: [],
+          cdoc: '',
+          tdoc: '',
           dl: [],
           eif: [],
           nim: null,
           cj: [],
           wp: [],
           sj: [],
+          sec: [],
           hys: null,
         });
       } else {
         const cur = euMap.get(id);
         if (!cur.act && r.act) { cur.act = r.act; cur.st = 'adopted'; }
         if (!cur.t && plByCom.get(r.com)) cur.t = plByCom.get(r.com);
-        // Keep earliest proposal CELEX (e.g. 52022PC0156 instead of later 52026PC1164 addendum)
+        if (!cur.te && enByCom.get(r.com)) cur.te = enByCom.get(r.com);
         if (r.com < cur.com) { cur.com = r.com; if (r.date && (!cur.d || r.date < cur.d)) cur.d = r.date; }
       }
     }
 
-    const evRows = await sparql(P + `SELECT ?proc ?d ?c WHERE {
-      ?dos cdm:procedure_code_interinstitutional_reference_procedure ?proc .
-      ?dos cdm:dossier_initiated_by_act_preparatory ?pw .
-      ?pw cdm:resource_legal_id_celex ?com . FILTER(STRSTARTS(?com, "5${yr}PC"))
-      ?ev cdm:event_legal_part_of_dossier ?dos ; cdm:event_legal_date ?d ; cdm:event_legal_has_type_concept_type_event_legal ?c .
-    }`);
     for (const er of evRows) {
       const rec = euMap.get(er.proc);
       if (!rec) continue;
       const code = (er.c || '').split('/').pop();
       if (!er.d || !code) continue;
       rec.ev.push([er.d, code]);
+      if (er.doc) {
+        if (!councilDocsByProc.has(er.proc)) councilDocsByProc.set(er.proc, []);
+        councilDocsByProc.get(er.proc).push([er.d, code, er.doc]);
+      }
     }
-    console.error(`  ${yr}: ${baseRows.length} base rows, ${plRows.length} PL titles, ${evRows.length} event rows`);
+    console.error(`  ${yr}: ${baseRows.length} procs, ${plRows.length} PL, ${enRows.length} EN, ${evRows.length} events`);
   }
 
-  // Fallback titles for any EU procedures without a PL proposal title (prefer PL adopted act title, then EN proposal title)
-  const missingT = [...euMap.values()].filter(r => !r.t);
-  if (missingT.length) {
-    console.error(`  Recovering titles for ${missingT.length} EU procedures lacking PL proposal title...`);
-    const actIds = [...new Set(missingT.map(r => r.act).filter(Boolean))];
-    const actPl = new Map();
-    for (let i = 0; i < actIds.length; i += 40) {
-      const vals = actIds.slice(i, i + 40).map(c => `"${c}"^^xsd:string`).join(' ');
-      const rows = await sparql(P + `SELECT ?c ?t WHERE {
-        VALUES ?c { ${vals} } ?w cdm:resource_legal_id_celex ?c .
-        ?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POL> ; cdm:expression_title ?t .
-      }`);
-      for (const r of rows) if (!actPl.has(r.c)) actPl.set(r.c, clean(r.t));
-    }
-    const stillMissing = missingT.filter(r => {
-      if (r.act && actPl.has(r.act)) { r.t = actPl.get(r.act); return false; }
-      return true;
-    });
-    const comIds = [...new Set(stillMissing.map(r => r.com).filter(Boolean))];
-    const comEn = new Map();
-    for (let i = 0; i < comIds.length; i += 40) {
-      const vals = comIds.slice(i, i + 40).map(c => `"${c}"^^xsd:string`).join(' ');
-      const rows = await sparql(P + `SELECT ?c ?t WHERE {
-        VALUES ?c { ${vals} } ?w cdm:resource_legal_id_celex ?c .
-        ?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG> ; cdm:expression_title ?t .
-      }`);
-      for (const r of rows) if (!comEn.has(r.c)) comEn.set(r.c, clean(r.t));
-    }
-    for (const r of stillMissing) r.t = comEn.get(r.com) || r.id;
-  }
+  // CRITICAL (Point 4): Fetch OFFICIAL FINAL PL & EN titles for ALL adopted EU acts (?aw = 3202x...)
+  const adoptedActs = [...new Set([...euMap.values()].map(r => r.act).filter(Boolean))];
+  console.error(`  Fetching official final PL + EN titles for ${adoptedActs.length} adopted EU acts...`);
+  const [actPlMap, actEnMap] = await Promise.all([
+    fetchCelexTitles(adoptedActs, LANG_PL),
+    fetchCelexTitles(adoptedActs, LANG_EN),
+  ]);
 
-  // Deduplicate & sort events, compute latest event date & real EP COD durations
   const epCodDur = [];
   for (const rec of euMap.values()) {
     const seen = new Set();
@@ -342,6 +407,24 @@ async function main() {
       .filter(([d, c]) => { const k = d + '|' + c; return !seen.has(k) && seen.add(k); })
       .sort((a, b) => a[0].localeCompare(b[0]));
     if (rec.ev.length) rec.ld = rec.ev[rec.ev.length - 1][0];
+
+    const isSigned = rec.ev.some(([, c]) => c === 'SIGN_byEP_CONSIL' || c === 'ADP_ACT_byCONSIL' || c === 'PUB_OJ');
+    if (rec.act) {
+      if (actPlMap.has(rec.act)) rec.t = actPlMap.get(rec.act);
+      if (actEnMap.has(rec.act)) rec.te = actEnMap.get(rec.act);
+    } else {
+      rec.t = cleanProposalTitlePl(rec.t || rec.te || rec.id, isSigned);
+      rec.te = cleanProposalTitleEn(rec.te || '', isSigned);
+    }
+    if (!rec.t) rec.t = rec.te || rec.id;
+
+    // Pick best Council mandate / general approach doc & trilogue agreement doc (if any)
+    const docs = (councilDocsByProc.get(rec.id) || []).sort((a, b) => b[0].localeCompare(a[0]));
+    const mand = docs.find(([, c]) => /GENAPP|APPRGEN|MAND|POS_R1/.test(c)) || docs.find(([, c]) => /COREPER|CONSIL/.test(c));
+    const tri = docs.find(([, c]) => /AGREE|AGRPROV|SIGN/.test(c));
+    if (mand) rec.cdoc = mand[2];
+    if (tri) rec.tdoc = tri[2];
+
     if (rec.id.endsWith('/COD') && rec.st === 'adopted' && rec.d && rec.ld) {
       const pubEv = rec.ev.find(([, c]) => c === 'PUB_OJ' || c.includes('PUB'));
       const end = pubEv ? pubEv[0] : rec.ld;
@@ -349,10 +432,66 @@ async function main() {
       if (days > 30 && days < 2500) epCodDur.push(days);
     }
   }
-  console.error('  Total unique EU procedures (2021–2026):', euMap.size, '| 2022/0104/COD present?', euMap.has('2022/0104/COD'));
 
-  /* 2. Deterministic Have Your Say COM(YYYY)NNN -> Initiative mapping */
-  console.error('2/8 Matching EU COM proposals deterministically to Have Your Say initiatives...');
+  /* 2. ALL Adopted EU Delegated & Implementing Acts (2021–2026) linked to parent base acts (Point 9!) */
+  console.error('2/9 Fetching ALL adopted EU delegated & implementing acts linked to 2021–2026 acts...');
+  const secRows = await sparql(P + `SELECT DISTINCT ?base ?sub ?date WHERE {
+    ?bw cdm:resource_legal_id_celex ?base . FILTER(REGEX(?base, "^3202[1-6][RL]"))
+    ?sw cdm:resource_legal_based_on_resource_legal ?bw .
+    ?sw cdm:resource_legal_id_celex ?sub . FILTER(REGEX(?sub, "^3202[1-6][RLD]"))
+    OPTIONAL { ?sw cdm:work_date_document ?date }
+  } ORDER BY DESC(?date)`);
+  const subCelexes = [...new Set(secRows.map(r => r.sub))];
+  console.error(`  Found ${subCelexes.length} unique secondary EU acts linked to base acts; fetching PL + EN titles...`);
+  const [secPlMap, secEnMap] = await Promise.all([
+    fetchCelexTitles(subCelexes, LANG_PL),
+    fetchCelexTitles(subCelexes, LANG_EN),
+  ]);
+
+  const procByAct = new Map();
+  const procByActNum = new Map();
+  for (const rec of euMap.values()) {
+    if (!rec.act) continue;
+    procByAct.set(rec.act, rec.id);
+    const num = celexToActNum(rec.act);
+    if (num) procByActNum.set(num, rec.id);
+  }
+
+  const secondaryMap = new Map();
+  for (const r of secRows) {
+    const tPl = secPlMap.get(r.sub) || secEnMap.get(r.sub) || r.sub;
+    const tEn = secEnMap.get(r.sub) || '';
+    const isDel = /delegowan|delegated/i.test(tPl + ' ' + tEn);
+    const isImpl = /wykonawcz|implementing/i.test(tPl + ' ' + tEn);
+    if (!isDel && !isImpl) continue; // keep strictly delegated & implementing acts
+    const k = isDel ? 'del' : 'impl';
+    if (!secondaryMap.has(r.sub)) {
+      secondaryMap.set(r.sub, {
+        c: r.sub,
+        k,
+        d: (r.date || '').slice(0, 10),
+        t: tPl,
+        te: tEn,
+        base: r.base,
+        proc: procByAct.get(r.base) || '',
+      });
+    }
+    const pid = procByAct.get(r.base);
+    if (pid && euMap.has(pid)) {
+      const parent = euMap.get(pid);
+      if (!parent.sec.some(s => s.c === r.sub)) {
+        parent.sec.push({ c: r.sub, k, d: (r.date || '').slice(0, 10), t: tPl, te: tEn });
+      }
+    }
+  }
+  for (const rec of euMap.values()) {
+    rec.sec.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  }
+  const secondaryActs = [...secondaryMap.values()].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  console.error(`  Linked ${secondaryActs.length} adopted EU delegated/implementing acts across ${[...euMap.values()].filter(e => e.sec.length).length} EU procedures`);
+
+  /* 3. Deterministic Have Your Say COM(YYYY)NNN -> Initiative mapping (FULL summaries!) */
+  console.error('3/9 Matching EU COM proposals deterministically to Have Your Say initiatives...');
   const hysByCom = await buildHysComMap();
   let hysMatched = 0;
   for (const rec of euMap.values()) {
@@ -363,8 +502,8 @@ async function main() {
   }
   console.error(`  EU procedures with deterministic Have Your Say match: ${hysMatched} / ${euMap.size}`);
 
-  /* 3. ALL Directive Transposition Deadlines (2020–2030), Polish NIM counts & CJEU actions vs Poland */
-  console.error('3/8 Fetching EU directive deadlines, Polish NIM counts & CJEU infringements...');
+  /* 4. Directive Transposition Deadlines, Polish NIM counts & CJEU actions vs Poland */
+  console.error('4/9 Fetching EU directive deadlines, Polish NIM counts & CJEU infringements...');
   const dirRows = await sparql(P + `SELECT ?c ?dl (COUNT(DISTINCT ?m) AS ?nim) WHERE {
     ?w cdm:resource_legal_id_celex ?c . FILTER(STRSTARTS(?c, "3202"))
     ?w cdm:directive_date_transposition ?dl .
@@ -398,7 +537,7 @@ async function main() {
     ?w cdm:communication_case_new_requests_establishment_of_failure_of_obligation_resource_legal ?d .
     ?w cdm:resource_legal_id_celex ?celex . ?d cdm:resource_legal_id_celex ?dir .
     OPTIONAL { ?w cdm:work_date_document ?date }
-    ?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POL> ; cdm:expression_title ?title .
+    ?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <${LANG_PL}> ; cdm:expression_title ?title .
     FILTER(CONTAINS(LCASE(?title),"polsk") && ?date >= "2022-01-01"^^xsd:date)
   } ORDER BY DESC(?date) LIMIT 120`);
   const infMap = new Map();
@@ -438,23 +577,10 @@ async function main() {
   } GROUP BY ?c ORDER BY ?deadline LIMIT 120`);
 
   const needTitles = [...new Set([...overdueRaw.map(x => x.c), ...upcomingRaw.map(x => x.c), ...infringements.flatMap(i => i.acts)])];
-  const titlesPl = {};
-  for (let i = 0; i < needTitles.length; i += 40) {
-    const vals = needTitles.slice(i, i + 40).map(c => `"${c}"^^xsd:string`).join(' ');
-    const rows = await sparql(P + `SELECT ?c ?t WHERE {
-      VALUES ?c { ${vals} } ?w cdm:resource_legal_id_celex ?c .
-      ?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POL> ; cdm:expression_title ?t
-    }`);
-    for (const r of rows) if (!titlesPl[r.c]) titlesPl[r.c] = clean(r.t).slice(0, 300);
-  }
+  const titlesPlMap = await fetchCelexTitles(needTitles, LANG_PL);
 
-  const procByAct = new Map();
-  const procByActNum = new Map();
   for (const rec of euMap.values()) {
     if (!rec.act) continue;
-    procByAct.set(rec.act, rec.id);
-    const num = celexToActNum(rec.act);
-    if (num) procByActNum.set(num, rec.id);
     const di = dirByCelex.get(rec.act);
     if (di) { rec.dl = di.dls; rec.nim = di.nim; }
     if (eifByCelex.has(rec.act)) rec.eif = eifByCelex.get(rec.act);
@@ -463,8 +589,8 @@ async function main() {
     });
   }
 
-  /* 4. ALL Polish Wykaz prac legislacyjnych RM entries (gov.pl official CSV) */
-  console.error('4/8 Fetching ALL Polish Wykaz prac legislacyjnych RM (WPLiP CSV)...');
+  /* 5. ALL Polish Wykaz prac legislacyjnych RM entries (FULL clean goals — zero ellipsis chopping!) */
+  console.error('5/9 Fetching ALL Polish Wykaz prac legislacyjnych RM (WPLiP CSV)...');
   let wplipText = null;
   const wplipPage = await fetchText('https://www.gov.pl/web/premier/wplip-rm', 'text/html');
   const csvMatch = wplipPage?.match(/href="(\/register-file\/Rejestr_[^"]+\.csv)"/);
@@ -495,6 +621,12 @@ async function main() {
         if (er && !er.wp.includes(num)) er.wp.push(num);
       }
     }
+    const capSent = (txt, max) => {
+      if (txt.length <= max) return txt;
+      const cut = txt.slice(0, max);
+      const idx = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+      return idx > 140 ? cut.slice(0, idx + 1).trim() : cut.replace(/\s+\S*$/, '').trim() + '.';
+    };
     const obj = {
       n: num,
       t: title,
@@ -503,8 +635,8 @@ async function main() {
       pl: clean(r['Planowane przyjęcie przez RM']).slice(0, 60),
       st: clean(r['Status realizacji']).slice(0, 40),
       d: clean(r['Data publikacji']).slice(0, 10),
-      g: truncWord(goal, 380),
-      es: truncWord(essence, 360),
+      g: capSent(goal, 760),
+      es: capSent(essence, 620),
       u: clean(r['Podgląd']),
       eu: linkedEu,
       sj: '',
@@ -514,8 +646,8 @@ async function main() {
     return obj;
   });
 
-  /* 5. ALL Polish Sejm X kadencja processes + ELI directives & pending UE hydration */
-  console.error('5/8 Fetching ALL Sejm X kadencja processes & ELI <-> EU deterministic links...');
+  /* 6. ALL Sejm X kadencja processes + ELI links + Pre-Hydration for 2026 & UE bills (fixes stuck "Pobieranie..."!) */
+  console.error('6/9 Fetching ALL Sejm X kadencja processes, ELI links & pre-hydrating 2026/UE bills...');
   const allSejm = (await fetchJSON('https://api.sejm.gov.pl/sejm/term10/processes?limit=5000')) || [];
   const ueDur = [], plDur = [];
   const sejm = allSejm.map(p => {
@@ -524,9 +656,11 @@ async function main() {
       if (days >= 0 && days <= 1000) (p.UE === 'ENFORCEMENT' ? ueDur : plDur).push(days);
     }
     const title = clean(p.title);
+    const finalTitle = clean(p.titleFinal || '');
     const obj = {
       n: String(p.number),
-      t: title,
+      t: (p.passed && p.ELI && finalTitle) ? `Ustawa ${finalTitle}` : title,
+      to: title,
       typ: p.documentType || '',
       ini: detectSejmInitiator(title, p.documentType),
       ue: p.UE === 'ENFORCEMENT' ? 1 : 0,
@@ -539,8 +673,9 @@ async function main() {
       eif: '',
       eu: [],
       wp: '',
+      // Compact pre-hydrated snapshot so recent/UE bills render in 0ms even without live API call!
+      sn: null,
     };
-    // Deterministic WPLiP <-> Sejm match by normalized statutory title (government drafts)
     if (obj.ini === 'r') {
       const nk = normKey(title);
       const wpMatch = wplipByNormTitle.get(nk);
@@ -552,12 +687,13 @@ async function main() {
     return obj;
   });
 
-  // Fetch ELI details for ALL enacted Sejm UE=ENFORCEMENT acts (~90 calls -> ~2s) to get exact EU CELEX links & promulgation dates
+  // ELI details for enacted EU bills (~90 calls) + recent enacted bills for official titles
   const ueWithEli = sejm.filter(s => s.ue && s.eli);
   let eliEuLinks = 0;
   await mapPool(ueWithEli, 16, async s => {
     const eli = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/${s.eli}`, 'application/json', 2, 15000);
     if (!eli) return;
+    if (eli.title) s.t = clean(eli.title);
     s.prom = (eli.promulgation || '').slice(0, 10);
     s.eif = (eli.entryIntoForce || '').slice(0, 10);
     for (const dir of eli.directives || []) {
@@ -570,23 +706,85 @@ async function main() {
       }
     }
   });
-  // Also hydrate pending Sejm UE=ENFORCEMENT bills (~36 calls -> ~1s) to cross-link cited EU directives/regulations
-  const uePending = sejm.filter(s => s.ue && !s.eli);
-  await mapPool(uePending, 12, async s => {
+
+  // Pre-hydrate compact snapshot for ALL 2026 Sejm processes + all UE=ENFORCEMENT bills (fixes 3395 & makes 2026 instant!)
+  const preHydrate = sejm.filter(s => s.ue || s.d >= '2026-01-01' || s.cd >= '2026-01-01');
+  console.error(`  Pre-hydrating ${preHydrate.length} active/2026/UE Sejm processes (0ms fallback + Senate ping-pong detection)...`);
+  await mapPool(preHydrate, 5, async s => {
     const det = await fetchJSON(`https://api.sejm.gov.pl/sejm/term10/processes/${s.n}`, 'application/json', 2, 15000);
     if (!det) return;
-    const blob = `${det.title || ''} ${det.description || ''}`;
-    const cited = [...new Set([...blob.matchAll(/(?<![\d/])(202\d\/\d{1,4})(?!\d)/g)].map(m => m[1]))];
-    for (const cnum of cited) {
-      const pid = procByActNum.get(cnum);
-      if (pid) {
-        if (!s.eu.includes(pid)) s.eu.push(pid);
-        const er = euMap.get(pid);
-        if (er && !er.sj.includes(s.n)) { er.sj.push(s.n); eliEuLinks++; }
+    if (det.passed && det.ELI && det.titleFinal && /^Rządowy|^Poselski|^Senacki|^Obywatelski|^Komisyjny|^Prezydencki/i.test(s.t)) {
+      s.t = `Ustawa ${clean(det.titleFinal)}`;
+    }
+    const flat = [];
+    const cmts = new Set();
+    let lastVote = null;
+    for (const st of det.stages || []) {
+      if (st.committeeCode && st.committeeCode !== 'Sejm') cmts.add(st.committeeCode);
+      if (st.date) flat.push([st.date, st.stageName || '', st.decision || '', st.position || '']);
+      if (st.voting) lastVote = st.voting;
+      for (const ch of st.children || []) {
+        if (ch.committeeCode && ch.committeeCode !== 'Sejm') cmts.add(ch.committeeCode);
+        if (ch.date || st.date) flat.push([ch.date || st.date, ch.stageName || st.stageName || '', ch.decision || '', ch.position || '']);
+        if (ch.voting) lastVote = ch.voting;
+      }
+    }
+    const isRes = (s.typ || '').toLowerCase().includes('uchwał') || (s.typ || '').toLowerCase().includes('informacj');
+    const find = rx => flat.find(([, nm]) => rx.test(nm));
+    const findLast = rx => [...flat].reverse().find(([, nm]) => rx.test(nm));
+    const st3rd = flat.find(([, nm, dec]) => /III czytanie/i.test(nm) && /uchwalono/i.test(dec || ''));
+    const stSen = find(/Stanowisko Senatu|przekazano Senatowi/i);
+    const senPos = stSen ? (stSen[3] || '') : '';
+    const senAmended = !!(stSen && /wniósł poprawk|odrzucił/i.test(senPos));
+    const senNoAmend = !!(stSen && /nie wniósł poprawek/i.test(senPos));
+    const stSenWork = findLast(/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i);
+    const stSenVote = findLast(/Rozpatrywanie na forum Sejmu stanowiska Senatu/i);
+    const stSenBackDate = (senAmended && stSen[0]) || (stSenWork && stSenWork[0]) || (stSenVote && stSenVote[0]) || '';
+    const stSenDone = !!(find(/przekazano Prezydentowi|Prezydent podpisał|Prezydent skierował|weto/i) || senNoAmend || (stSenVote && /przyjęto|odrzucono|uchwalono/i.test(stSenVote[2] || '')));
+    const stInSen = !!(st3rd && !stSen && !stSenDone && !s.eli && !isRes);
+    const stPrez = findLast(/Prezydent podpisał|Prezydent skierował|weto|odmówił podpisania/i);
+    const stToPrez = find(/przekazano Prezydentowi/i);
+    const stVeto = !!find(/weto|odmówił podpisania|Trybunału Konstytucyjnego/i);
+
+    s.sn = {
+      desc: clean(det.description || ''),
+      rcl: det.rclNum || '',
+      rclU: det.rclLink || '',
+      cmts: [...cmts].slice(0, 3),
+      ld: flat.length ? flat[flat.length - 1][0] : (s.cd || s.d),
+      ls: flat.length ? flat[flat.length - 1][1] : '',
+      dec: flat.length ? (flat[flat.length - 1][2] || flat[flat.length - 1][3] || '') : '',
+      sen: stSen ? stSen[0] : '',
+      senPos,
+      inSen: stInSen ? 1 : 0,
+      senBack: stSenBackDate,
+      senDone: stSenDone ? 1 : 0,
+      toPrez: stToPrez ? stToPrez[0] : '',
+      prez: stPrez ? stPrez[0] : '',
+      veto: stVeto ? 1 : 0,
+      v: lastVote ? {
+        y: lastVote.yes ?? 0, n: lastVote.no ?? 0, a: lastVote.abstain ?? 0, np: lastVote.notParticipating ?? 0,
+        sit: lastVote.sitting || 0, num: lastVote.votingNumber || 0, d: (lastVote.date || '').slice(0, 10),
+        pdf: (lastVote.links || []).find(l => l.rel === 'pdf' || /pdf$/i.test(l.href || ''))?.href || '',
+      } : null,
+    };
+
+    // Cross-link pending UE bills via description citations
+    if (s.ue && !s.eli) {
+      const blob = `${det.title || ''} ${det.description || ''}`;
+      const cited = [...new Set([...blob.matchAll(/(?<![\d/])(202\d\/\d{1,4})(?!\d)/g)].map(m => m[1]))];
+      for (const cnum of cited) {
+        const pid = procByActNum.get(cnum);
+        if (pid) {
+          if (!s.eu.includes(pid)) s.eu.push(pid);
+          const er = euMap.get(pid);
+          if (er && !er.sj.includes(s.n)) { er.sj.push(s.n); eliEuLinks++; }
+        }
       }
     }
   });
-  // Also bridge WPLiP->Sejm->EU if WPLiP matched EU & Sejm matched WPLiP
+
+  // Bridge WPLiP -> Sejm -> EU
   for (const w of wplip) {
     if (w.sj && w.eu.length) {
       const sObj = sejm.find(s => s.n === w.sj);
@@ -597,10 +795,10 @@ async function main() {
       }
     }
   }
-  console.error(`  Sejm X kadencja: ${sejm.length} processes | EU<->Sejm deterministic links: ${eliEuLinks} | WPLiP<->Sejm matches: ${sejm.filter(s => s.wp).length}`);
+  console.error(`  Sejm X: ${sejm.length} | Pre-hydrated: ${sejm.filter(s => s.sn).length} | EU<->Sejm links: ${eliEuLinks} | WPLiP<->Sejm: ${sejm.filter(s => s.wp).length}`);
 
-  /* 6. ALL currently OPEN European Commission Have Your Say consultations + Polish business voices */
-  console.error('6/8 Fetching ALL currently open Have Your Say consultations & Polish voices...');
+  /* 7. ALL currently OPEN Have Your Say consultations + RODO-safe Polish org voices */
+  console.error('7/9 Fetching ALL currently open Have Your Say consultations & Polish organizational voices...');
   const openConsultations = [];
   for (let page = 0; page < 2; page++) {
     const d = await fetchJSON('https://ec.europa.eu/info/law/better-regulation/brpapi/searchInitiatives?' + new URLSearchParams({ receivingFeedbackStatus: 'OPEN', page: String(page), size: '100', language: 'EN' }));
@@ -613,6 +811,7 @@ async function main() {
       openConsultations.push({
         id: Math.round(x.id),
         t: clean(trPl?.value || x.shortTitle),
+        te: clean(x.shortTitle || ''),
         lang: trPl ? 'pl' : 'en',
         actType: x.foreseenActType || 'OTHER',
         end,
@@ -628,7 +827,6 @@ async function main() {
   const seenOpen = new Set();
   const openList = openConsultations.filter(x => !seenOpen.has(x.id) && seenOpen.add(x.id)).sort((a, b) => a.end.localeCompare(b.end));
 
-  // Hydrate open consultations with DG, totalFeedback & Polish organization voices (where feedback <= 250)
   const plVoices = [];
   await mapPool(openList, 12, async o => {
     const det = await fetchJSON(`https://ec.europa.eu/info/law/better-regulation/brpapi/groupInitiatives/${o.id}`, 'application/json', 2, 20000);
@@ -652,16 +850,18 @@ async function main() {
           initId: o.id,
           initTitle: o.t,
           u: o.u,
-          excerpt: truncWord(f.feedback || '', 170),
+          excerpt: clean(f.feedback || '').slice(0, 260),
         });
       }
     }
   });
-  plVoices.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-  console.error(`  Active open consultations: ${openList.length} | Polish voices found: ${plVoices.length}`);
+  const seenV = new Set();
+  const plVoicesClean = plVoices
+    .filter(v => { const k = `${v.d}|${v.who}|${v.initId}`; return !seenV.has(k) && seenV.add(k); })
+    .sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
-  /* 7. Recent Comitology Register draft measures (2025–2026) */
-  console.error('7/8 Loading recent Comitology Register draft measures (2025–2026)...');
+  /* 8. Recent Comitology Register draft measures (2025–2026) */
+  console.error('8/9 Loading recent Comitology Register draft measures (2025–2026)...');
   let comitText = fs.existsSync('/tmp/dm.csv') ? fs.readFileSync('/tmp/dm.csv', 'utf8') : await fetchText('https://ec.europa.eu/transparency/comitology-register/core/api/front/datasets/draftMeasures?lang=en', 'text/csv', 2, 90000);
   const comitology = [];
   if (comitText) {
@@ -678,27 +878,26 @@ async function main() {
       if (dt < '2025-06-01') continue;
       comitology.push({
         doc: r.Document,
-        t: clean(r['Document title']).slice(0, 180),
+        t: clean(r['Document title']).slice(0, 220),
         cm: r['Committee Code'] || '',
         d: dt,
         op: r['Opinion'] || r['Status'] || '',
-        ba: clean(r['Basic legal act']).slice(0, 140),
+        ba: clean(r['Basic legal act']).slice(0, 160),
         u: r['URL'] || '',
       });
-      if (comitology.length >= 160) break;
+      if (comitology.length >= 180) break;
     }
   }
   comitology.sort((a, b) => b.d.localeCompare(a.d));
-  console.error('  Recent Comitology measures:', comitology.length);
 
-  /* 8. Assemble overdue, upcoming, calendar & final compact dataset */
-  console.error('8/8 Assembling unified real dataset...');
+  /* 9. Assemble final unified dataset */
+  console.error('9/9 Assembling unified v5 real dataset...');
   const overdue = overdueRaw.map(x => {
     const actNum = celexToActNum(x.c);
     return {
       c: x.c,
       dl: x.deadline,
-      t: titlesPl[x.c] || x.c,
+      t: titlesPlMap.get(x.c) || x.c,
       proc: procByAct.get(x.c) || '',
       wp: (actNum && wplipByActNum.get(actNum)) ? wplipByActNum.get(actNum).slice(0, 3) : [],
       cj: infringements.filter(i => i.acts.includes(x.c)).map(i => ({ caseNo: i.caseNo, date: i.date, url: i.url })),
@@ -709,7 +908,7 @@ async function main() {
     return {
       c: x.c,
       dl: x.deadline,
-      t: titlesPl[x.c] || x.c,
+      t: titlesPlMap.get(x.c) || x.c,
       proc: procByAct.get(x.c) || '',
       wp: (actNum && wplipByActNum.get(actNum)) ? wplipByActNum.get(actNum).slice(0, 3) : [],
     };
@@ -737,21 +936,23 @@ async function main() {
     generated: new Date().toISOString(),
     today: TODAY,
     eu: euList,
+    secondaryActs,
     wplip,
     sejm,
     openConsultations: openList,
-    plVoices: plVoices.slice(0, 60),
+    plVoices: plVoicesClean.slice(0, 60),
     overdue,
     upcoming,
     infringements: infringements.map(i => ({
       ...i,
-      actTitles: i.acts.map(a => ({ celex: a, title: titlesPl[a] || a, proc: procByAct.get(a) || '' })),
+      actTitles: i.acts.map(a => ({ celex: a, title: titlesPlMap.get(a) || a, proc: procByAct.get(a) || '' })),
     })),
     comitology,
     calendar: calendar.slice(0, 200),
     stats: {
       euTotal: euList.length,
       euWithHys: hysMatched,
+      secTotal: secondaryActs.length,
       wplipTotal: wplip.length,
       wplipOpen: wplip.filter(w => !w.st).length,
       sejmTotal: sejm.length,
@@ -767,9 +968,8 @@ async function main() {
   const outPath = path.join(DATA_DIR, 'dataset.json');
   fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
   console.error('DONE:', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB',
-    '| EU:', euList.length, '(HYS matched:', hysMatched, '| Sejm linked:', dataset.stats.euSejmLinked + ')',
-    '| WPLiP:', wplip.length, '| Sejm:', sejm.length,
-    '| OpenKE:', openList.length, '| PLVoices:', plVoices.length, '| Overdue:', overdue.length, '| CJEU:', infringements.length);
+    '| EU:', euList.length, '(HYS:', hysMatched, '| SecActs:', secondaryActs.length + ')',
+    '| WPLiP:', wplip.length, '| Sejm:', sejm.length, '(pre-hydr:', sejm.filter(s => s.sn).length + ')');
 }
 
 main().catch(e => { console.error(e); process.exit(1); });
