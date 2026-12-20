@@ -132,32 +132,57 @@ window.__BOOT_APP__ = function () {
 
   const EV_SHORT = {
     ADP_PROPLEG_byCOM: 'Wniosek KE',
+    ADP_byCOM: 'Wniosek KE',
+    DIS_byCONSIL: 'Prace w Radzie UE',
     DELIB_WP_byCONSIL: 'Grupa robocza Rady',
     DELIB_COREPER_byCONSIL: 'Obrady COREPER',
+    DELIB_SPCO_byCONSIL: 'Komitet Rady UE',
     DELIB_byCONSIL: 'Obrady Rady UE',
     ADP_MAND_NGT_INST_COREPER_byCONSIL: 'Mandat COREPER',
+    ADP_PARNEGM_byCOREPER: 'Częściowy mandat COREPER',
+    ADP_NEGMAN_SPCOM_byCONSIL: 'Mandat komitetu Rady',
     ADP_GENAPP_byCONSIL: 'Podejście ogólne Rady',
+    ADP_APPRGEN_byCONSIL: 'Podejście ogólne Rady',
     PART_APPRGEN_byCONSIL: 'Częściowe podejście Rady',
     ADP_POS_R1_byCONSIL: 'Stanowisko Rady (I czyt.)',
+    ADP_R1_POS_byCONSIL: 'Stanowisko Rady (I czyt.)',
+    APR_R1_byCONSIL: 'Zatwierdzenie Rady (I czyt.)',
+    ADP_R3_byCONSIL: 'Przyjęcie przez Radę (III czyt.)',
     ADP_ACT_byCONSIL: 'Przyjęcie przez Radę UE',
+    ADP_FRM_byCONSIL: 'Przyjęcie przez Radę UE',
     ENDORS_AGREE_PROVIS_COREPER_byCONSIL: 'Zgoda COREPER (trilog)',
     ENDORSE_AGRPROV_COREPER_byCONSIL: 'Zgoda COREPER (trilog)',
+    ENDORSE_AGRPROV_SPCO_byCONSIL: 'Zgoda Rady (trilog)',
+    ENDORSE_AGRPROV_byCONSIL: 'Zgoda Rady (trilog)',
+    APR_AGRPROV_CONSIL_byEP_CMT: 'Zgoda komisji PE (trilog)',
+    NGT_INST_byEP_CONSIL_COM: 'Negocjacje w trilogach',
     REF_OF_byEP: 'Komisja wiodąca PE',
     REP_R1_byEP_CMT: 'Sprawozdanie komisji PE',
+    REP_R2_byEP_CMT: 'Sprawozdanie PE (II czyt.)',
     ADP_REP_byEP_CMT: 'Przyjęte w komisji PE',
+    TABLING_toEP_PLENARY: 'Złożone na plenarnej PE',
     OPI_R1_byEP_CMT: 'Opinia komisji PE',
     TABLAMEND_byEP_CMT: 'Poprawki w komisji PE',
     ADP_DEC_NGT_INST_byEP_CMT: 'Mandat komisji PE',
     ENDORS_DEC_NGT_INST_byEP: 'Mandat PE do trilogów',
+    ENDORSE_CMT_DEC_NGTINST_byEP_PLEN: 'Mandat PE do trilogów',
+    REF_toCMT_NGTINST_byEP_PLEN: 'Mandat PE (odesłane do trilogów)',
     ADP_AGREE_1ST_byEP_CMT: 'Zgoda komisji PE (trilog)',
     ADP_R1_byEP: 'Stanowisko PE (I czyt.)',
+    ADP_R1_POS_byEP: 'Stanowisko PE (I czyt.)',
     ADP_R2_byEP: 'Stanowisko PE (II czyt.)',
+    APR_R2_POS_CONSIL_byEP: 'Zatwierdzenie PE (II czyt.)',
+    ANN_POSR1CONSIL_byEP: 'Stanowisko Rady w PE (II czyt.)',
     ADP_POS_byEP: 'Stanowisko PE',
+    AMEND_R1_byEP: 'Poprawki PE (I czyt.)',
+    AMEND_byEP: 'Poprawki PE',
+    DEC_byEP: 'Decyzja / opinia PE',
     VOTE_byEP: 'Głosowanie w PE',
     VOTE_byEP_CMT: 'Głosowanie komisji PE',
     SIGN_byEP_CONSIL: 'Podpis PE i Rady',
     PUB_OJ: 'Publikacja w Dz.Urz. UE',
     WITHDRAW_byCOM: 'Wycofany przez KE',
+    WDW_byCOM: 'Wycofany przez KE',
   };
   function evShort(code) {
     if (!code) return '';
@@ -361,11 +386,78 @@ window.__BOOT_APP__ = function () {
     return obj;
   });
 
+  function analyzeEuState(x) {
+    const ev = x.ev || [];
+    const tp = euProcCode(x.id);
+    const hasOJ = x.st === 'adopted' || !!x.act || ev.some(([, c]) => c === 'PUB_OJ');
+    const isWithdrawn = x.st === 'withdrawn' || ev.some(([, c]) => c === 'WDW_byCOM' || c === 'WITHDRAW_byCOM');
+    const councilEvs = ev.filter(([, c]) => c.includes('CONSIL') || c.includes('COREPER'));
+    const epEvs = ev.filter(([, c]) => c.includes('EP'));
+    const triNegEvs = ev.filter(([, c]) => c === 'NGT_INST_byEP_CONSIL_COM');
+    const triAgrEvs = ev.filter(([, c]) => /AGRPROV|AGREE/.test(c));
+    const formalEvs = ev.filter(([, c]) => /^(ADP_R1_POS_byEP|APR_R1_byCONSIL|ADP_R1_POS_byCONSIL|APR_R2_POS_CONSIL_byEP|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|ADP_R3_byCONSIL|SIGN_byEP_CONSIL|ADP_ACT_byCONSIL|ADP_FRM_byCONSIL)$/.test(c));
+
+    const lastCouncil = councilEvs.slice(-1)[0] || null;
+    const lastEP = epEvs.slice(-1)[0] || null;
+    const lastTriNeg = triNegEvs.slice(-1)[0] || null;
+    const lastTriAgr = triAgrEvs.slice(-1)[0] || null;
+    const lastFormal = formalEvs.slice(-1)[0] || null;
+
+    const councilMandateEv = [...ev].reverse().find(([, c]) => /^(ADP_MAND_NGT_INST_COREPER_byCONSIL|ADP_APPRGEN_byCONSIL|ADP_GENAPP_byCONSIL|ADP_NEGMAN_SPCOM_byCONSIL|ADP_R1_POS_byCONSIL)$/.test(c)) || null;
+    const fullCouncilMandate = !!councilMandateEv;
+    const partCouncilMandate = ev.some(([, c]) => /^(PART_APPRGEN_byCONSIL|ADP_PARNEGM_byCOREPER)$/.test(c));
+    const hasCouncilMandate = fullCouncilMandate || partCouncilMandate;
+
+    let epMandateIdx = -1;
+    let epMandateEv = null;
+    ev.forEach((e, i) => {
+      if (/^(ENDORSE_CMT_DEC_NGTINST_byEP_PLEN|ENDORS_DEC_NGT_INST_byEP|REF_toCMT_NGTINST_byEP_PLEN|ADP_R1_POS_byEP)$/.test(e[1])) {
+        epMandateIdx = i;
+        epMandateEv = e;
+      }
+    });
+    const hasEpMandate = epMandateIdx >= 0;
+
+    const hasTrilogueNeg = triNegEvs.length > 0;
+    const hasTrilogueAgree = triAgrEvs.length > 0;
+    const hasSigned = ev.some(([, c]) => c === 'SIGN_byEP_CONSIL' || c === 'ADP_ACT_byCONSIL' || c === 'ADP_FRM_byCONSIL');
+
+    let formalIdx = -1;
+    let lateAprIdx = -1;
+    ev.forEach(([, c], i) => {
+      if (/^(SIGN_byEP_CONSIL|ADP_R1_POS_byCONSIL|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|APR_R2_POS_CONSIL_byEP|ADP_R3_byCONSIL)$/.test(c)) formalIdx = i;
+      if (/^(APR_R1_byCONSIL|ADP_R1_POS_byEP)$/.test(c)) lateAprIdx = i;
+    });
+    const hasFormalStep = formalIdx >= 0 || (lateAprIdx > epMandateIdx && (hasTrilogueAgree || lateAprIdx === ev.length - 1));
+
+    let phase = 'proposal';
+    if (isWithdrawn) phase = 'withdrawn';
+    else if (hasOJ) phase = 'oj';
+    else if (hasSigned) phase = 'signed';
+    else if (tp === 'COD') {
+      if (hasFormalStep) phase = 'formal';
+      else if (hasTrilogueAgree) phase = 'agree';
+      else if (hasTrilogueNeg) phase = 'trilogue';
+      else if (hasCouncilMandate && hasEpMandate) phase = 'ready_trilogue';
+      else if (lastCouncil || lastEP) phase = 'chamber_work';
+    } else if (lastCouncil || lastEP) {
+      phase = 'chamber_work';
+    }
+
+    return {
+      tp, hasOJ, isWithdrawn, hasSigned, phase,
+      lastCouncil, lastEP, lastTriNeg, lastTriAgr, lastFormal,
+      councilMandateEv, fullCouncilMandate, partCouncilMandate, hasCouncilMandate,
+      epMandateEv, hasEpMandate, hasTrilogueNeg, hasTrilogueAgree, hasFormalStep,
+    };
+  }
+
   function euStatus(x) {
     if (x.cj?.length) return { txt: `Skarga TSUE · ${D.infringements[x.cj[0]]?.caseNo || ''}`, dot: 'red', open: true };
     if (x.dl?.length && x.dl[0] < TODAY && x.nim === 0) return { txt: `Po terminie · ${diffDays(x.dl[0], TODAY)} d`, dot: 'red', open: true };
-    if (x.st === 'withdrawn') return { txt: 'Wycofany', dot: '', open: false };
-    if (x.st === 'adopted' || x.act) {
+    const eu = analyzeEuState(x);
+    if (eu.phase === 'withdrawn') return { txt: 'Wycofany', dot: '', open: false };
+    if (eu.phase === 'oj') {
       if (x.sj?.length) {
         const s0 = sjByNum.get(x.sj[0]);
         if (s0?.du) return { txt: `Wdrożony · ${s0.du}`, dot: 'green', open: false };
@@ -374,11 +466,22 @@ window.__BOOT_APP__ = function () {
       if (x.dl?.length && x.dl[0] >= TODAY) return { txt: `Wdrożenie do ${fmt(x.dl[0])}`, dot: 'amber', open: true };
       return { txt: 'Przyjęty w UE', dot: 'green', open: false };
     }
+    if (eu.phase === 'signed') return { txt: 'Podpisany · czeka na Dz.Urz. UE', dot: 'green', open: true };
+    if (eu.tp === 'COD') {
+      if (eu.phase === 'formal') return { txt: 'Przyjęcie formalne (PE i Rada)', dot: 'blue', open: true };
+      if (eu.phase === 'agree') return { txt: 'Porozumienie z trilogów', dot: 'blue', open: true };
+      if (eu.phase === 'trilogue') return { txt: 'Trilogi w toku', dot: 'blue', open: true };
+      if (eu.phase === 'ready_trilogue') return { txt: 'Gotowy do trilogów', dot: 'blue', open: true };
+      if (eu.phase === 'chamber_work') {
+        if (eu.fullCouncilMandate && !eu.hasEpMandate) return { txt: 'W toku · Parlament Europejski', dot: 'blue', open: true };
+        if (eu.hasEpMandate && !eu.fullCouncilMandate) return { txt: 'W toku · Rada UE', dot: 'blue', open: true };
+        if (eu.lastCouncil && eu.lastEP) return { txt: 'Prace w Radzie UE i PE', dot: 'blue', open: true };
+        if (eu.lastCouncil) return { txt: 'W toku · Rada UE', dot: 'blue', open: true };
+        if (eu.lastEP) return { txt: 'W toku · Parlament Europejski', dot: 'blue', open: true };
+      }
+      return { txt: 'W toku · wniosek KE', dot: 'blue', open: true };
+    }
     const lastCode = x.ev?.length ? x.ev[x.ev.length - 1][1] : '';
-    if (lastCode === 'PUB_OJ' || (x.ev || []).some(([, c]) => c === 'PUB_OJ')) return { txt: 'Przyjęty w UE', dot: 'green', open: false };
-    if (lastCode === 'SIGN_byEP_CONSIL' || lastCode === 'ADP_ACT_byCONSIL' || lastCode === 'ADP_FRM_byCONSIL') return { txt: 'Podpisany · czeka na Dz.Urz. UE', dot: 'green', open: true };
-    if (lastCode.includes('AGRPROV') || lastCode.includes('AGREE')) return { txt: 'Porozumienie z trilogów', dot: 'blue', open: true };
-    if (lastCode.includes('NGT_INST')) return { txt: 'Trilogi w toku', dot: 'blue', open: true };
     if (lastCode.includes('COREPER')) return { txt: 'W toku · COREPER', dot: 'blue', open: true };
     if (lastCode.includes('WP_')) return { txt: 'W toku · grupa robocza Rady', dot: 'blue', open: true };
     if (lastCode.includes('CONSIL')) return { txt: 'W toku · Rada UE', dot: 'blue', open: true };
@@ -1005,25 +1108,8 @@ window.__BOOT_APP__ = function () {
     const ev = x.ev || [];
     const pm = procTypeMeta(x.id);
     const nature = actNature(x);
-
-    const councilEvs = ev.filter(([, c]) => c.includes('CONSIL') || c.includes('COREPER'));
-    const epEvs = ev.filter(([, c]) => c.includes('EP'));
-    const triNegEvs = ev.filter(([, c]) => c === 'NGT_INST_byEP_CONSIL_COM');
-    const triAgrEvs = ev.filter(([, c]) => /AGRPROV|AGREE/.test(c));
-    const formalEvs = ev.filter(([, c]) => /^(ADP_R1_POS_byEP|APR_R1_byCONSIL|ADP_R1_POS_byCONSIL|APR_R2_POS_CONSIL_byEP|SIGN_byEP_CONSIL|ADP_ACT_byCONSIL|ADP_FRM_byCONSIL)$/.test(c));
-
-    const lastCouncil = councilEvs.slice(-1)[0] || null;
-    const lastEP = epEvs.slice(-1)[0] || null;
-    const lastTriNeg = triNegEvs.slice(-1)[0] || null;
-    const lastTriAgr = triAgrEvs.slice(-1)[0] || null;
-    const lastFormal = formalEvs.slice(-1)[0] || null;
-    const hasTrilogueAgree = triAgrEvs.length > 0;
-    const hasTrilogueNeg = triNegEvs.length > 0;
-    const hasSigned = ev.some(([, c]) => c === 'SIGN_byEP_CONSIL' || c === 'ADP_ACT_byCONSIL' || c === 'ADP_FRM_byCONSIL');
-    const hasFormalVote = formalEvs.length > 0;
-    const hasMandate = ev.some(([, c]) => /MAND|GENAPP|APPRGEN|NGT_INST/.test(c));
-    const hasOJ = x.st === 'adopted' || !!x.act || ev.some(([, c]) => c === 'PUB_OJ');
-    const isWithdrawn = x.st === 'withdrawn';
+    const eu = analyzeEuState(x);
+    const { lastCouncil, lastEP, lastTriNeg, lastTriAgr, lastFormal, hasOJ, isWithdrawn, hasSigned, hasTrilogueAgree, hasTrilogueNeg } = eu;
     const isDir = nature.kind === 'dir';
     const isReg = nature.kind === 'reg';
     const dl = x.dl?.[0] || null;
@@ -1048,20 +1134,18 @@ window.__BOOT_APP__ = function () {
     const ojDate = ev.find(([, c]) => c === 'PUB_OJ')?.[0] || (x.act ? x.ld : '');
 
     // Determine direct Consilium PDF URLs (only when HTTP 200 verified via tpdf/cpdf; else public Consilium register!)
+    const inTrilogueOrLater = ['ready_trilogue', 'trilogue', 'agree', 'formal', 'signed', 'oj'].includes(eu.phase);
+    const pastTrilogue = ['agree', 'formal', 'signed', 'oj'].includes(eu.phase);
     const triLinkUrl = x.tdoc ? (x.tpdf ? consiliumPdfUrl(x.tdoc) : councilRegUrl(x.tdoc)) : (ltUrl || procUrl || '');
     const triLinkLabel = x.tdoc
       ? (x.tpdf ? 'Tekst poroz. (PDF)' : 'Rejestr Rady')
-      : ((hasTrilogueAgree || hasTrilogueNeg || hasMandate) ? 'Przebieg trilogów' : '');
+      : (inTrilogueOrLater ? 'Przebieg trilogów' : '');
     const councilDocUrl = x.cdoc ? (x.cpdf ? consiliumPdfUrl(x.cdoc) : councilRegUrl(x.cdoc)) : (ltUrl || procUrl || '');
     const councilDocLabel = x.cdoc
       ? (x.cpdf ? 'Mandat (PDF)' : x.cdoc.replace(/\s+INIT$/, ''))
       : (lastCouncil ? 'Rada UE' : '');
 
     // Dynamic Polish track rule:
-    // - Directives: ALWAYS show Track 2 (Polish transposition)
-    // - Any EU act with a linked Polish bill (Wykaz RM / Sejm): show Track 2 (Polish enforcement/transposition)
-    // - Direct EU Regulations without a Polish bill: single unified EU track ending in "Stosowanie w Polsce (bezpośrednie)"
-    // - Decisions / NLE / BUD without a Polish bill: clean EU-only track (no artificial Polish transposition funnel!)
     const directRegNoPl = isReg && !firstWp && !firstSj;
     const showPlTrack = !directRegNoPl && (isDir || !!firstWp || !!firstSj);
 
@@ -1069,7 +1153,9 @@ window.__BOOT_APP__ = function () {
     let trackEu = [];
     let trackEuTitle = '';
     if (pm.tp === 'COD') {
-      // Art. 294 TFUE — Ordinary Legislative Procedure (7 EU steps: split Trilogi & Przyjęcie formalne!)
+      // Art. 294 TFUE — Ordinary Legislative Procedure (7 EU steps; strictly synchronized with analyzeEuState!)
+      const councilDone = inTrilogueOrLater || eu.fullCouncilMandate;
+      const epDone = inTrilogueOrLater || eu.hasEpMandate;
       trackEu = [
         {
           idx: 1, n: 'Konsultacje KE',
@@ -1091,48 +1177,58 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 3, n: 'Rada UE',
-          s: hasOJ || hasFormalVote || hasTrilogueAgree ? 'done' : (lastCouncil ? 'cur' : 'pend'),
-          meta: lastCouncil ? evShort(lastCouncil[1]) : 'oczekuje',
-          d: lastCouncil ? lastCouncil[0] : '',
+          s: councilDone ? 'done' : (lastCouncil ? 'cur' : 'pend'),
+          meta: councilDone
+            ? (eu.councilMandateEv ? evShort(eu.councilMandateEv[1]) : (lastCouncil ? evShort(lastCouncil[1]) : 'Mandat Rady UE'))
+            : (lastCouncil ? evShort(lastCouncil[1]) : 'oczekuje'),
+          d: (councilDone && eu.councilMandateEv) ? eu.councilMandateEv[0] : (lastCouncil ? lastCouncil[0] : ''),
           url: councilDocUrl,
           linkLabel: councilDocLabel,
           ext: true,
         },
         {
           idx: 4, n: 'Parlament UE',
-          s: hasOJ || hasFormalVote || hasTrilogueAgree ? 'done' : (lastEP ? 'cur' : 'pend'),
-          meta: lastEP ? evShort(lastEP[1]) : 'oczekuje',
-          d: lastEP ? lastEP[0] : '',
+          s: epDone ? 'done' : (lastEP ? 'cur' : 'pend'),
+          meta: epDone
+            ? (eu.epMandateEv ? evShort(eu.epMandateEv[1]) : (lastEP ? evShort(lastEP[1]) : 'Mandat PE'))
+            : (lastEP ? evShort(lastEP[1]) : 'oczekuje'),
+          d: (epDone && eu.epMandateEv) ? eu.epMandateEv[0] : (lastEP ? lastEP[0] : ''),
           url: oeil || '',
           linkLabel: lastEP ? 'Karta PE' : '',
           ext: true,
         },
         {
           idx: 5, n: 'Trilogi (poroz.)',
-          s: (hasOJ || hasSigned || hasTrilogueAgree) ? 'done' : ((hasTrilogueNeg || hasMandate) ? 'cur' : 'pend'),
+          s: pastTrilogue ? 'done' : ((eu.phase === 'trilogue' || eu.phase === 'ready_trilogue') ? 'cur' : 'pend'),
           meta: hasTrilogueAgree
             ? 'Porozumienie wstępne'
-            : (hasTrilogueNeg ? 'Negocjacje w toku' : (hasMandate ? 'Mandat do trilogów' : (hasOJ ? 'Zakończone' : 'przed trilogiem'))),
+            : (eu.phase === 'trilogue'
+              ? 'Negocjacje w toku'
+              : (eu.phase === 'ready_trilogue'
+                ? 'Gotowe do trilogów'
+                : (pastTrilogue ? 'Zakończone' : 'przed trilogiem'))),
           d: lastTriAgr ? lastTriAgr[0] : (lastTriNeg ? lastTriNeg[0] : ''),
-          url: (hasTrilogueAgree || hasTrilogueNeg || hasMandate || x.tdoc) ? triLinkUrl : '',
-          linkLabel: (hasTrilogueAgree || hasTrilogueNeg || hasMandate || x.tdoc) ? triLinkLabel : '',
+          url: (inTrilogueOrLater || x.tdoc) ? triLinkUrl : '',
+          linkLabel: (inTrilogueOrLater || x.tdoc) ? triLinkLabel : '',
           ext: true,
         },
         {
           idx: 6, n: 'Przyjęcie formalne',
-          s: (hasOJ || hasSigned) ? 'done' : ((hasFormalVote || hasTrilogueAgree) ? 'cur' : 'pend'),
+          s: (eu.phase === 'oj' || eu.phase === 'signed') ? 'done' : ((eu.phase === 'formal' || eu.phase === 'agree') ? 'cur' : 'pend'),
           meta: hasSigned
             ? 'Podpis PE i Rady'
-            : (lastFormal ? evShort(lastFormal[1]) : (hasTrilogueAgree ? 'Głosowanie PE i Rady' : (hasOJ ? 'Przyjęty' : 'oczekuje'))),
-          d: lastFormal ? lastFormal[0] : '',
-          url: eurlexAct || ((hasFormalVote || hasTrilogueAgree) ? (procUrl || ltUrl || '') : ''),
-          linkLabel: eurlexAct ? 'Tekst aktu' : ((hasFormalVote || hasTrilogueAgree) ? 'Przebieg przyjęcia' : ''),
+            : (eu.phase === 'formal' && lastFormal
+              ? evShort(lastFormal[1])
+              : (eu.phase === 'agree' ? 'Głosowanie PE i Rady' : (eu.phase === 'oj' ? 'Przyjęty' : 'oczekuje'))),
+          d: (eu.phase === 'formal' || eu.phase === 'signed' || eu.phase === 'oj') && lastFormal ? lastFormal[0] : '',
+          url: eurlexAct || ((eu.phase === 'formal' || eu.phase === 'agree' || eu.phase === 'signed') ? (procUrl || ltUrl || '') : ''),
+          linkLabel: eurlexAct ? 'Tekst aktu' : ((eu.phase === 'formal' || eu.phase === 'agree' || eu.phase === 'signed') ? 'Przebieg przyjęcia' : ''),
           ext: true,
         },
         {
           idx: 7, n: 'Dz.Urz. UE',
-          s: hasOJ ? 'done' : 'pend',
-          meta: x.act ? actHuman(x.act).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : (hasOJ ? 'opublikowany' : 'przed publikacją'),
+          s: eu.phase === 'oj' ? 'done' : (eu.phase === 'signed' ? 'cur' : 'pend'),
+          meta: x.act ? actHuman(x.act).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : (eu.phase === 'oj' ? 'opublikowany' : (eu.phase === 'signed' ? 'czeka na publikację' : 'przed publikacją')),
           d: ojDate,
           url: eurlexAct || '',
           linkLabel: eurlexAct ? 'Dz.Urz. UE' : '',
