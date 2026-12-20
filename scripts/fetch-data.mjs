@@ -456,8 +456,34 @@ async function main() {
     }
   }
 
-  /* 2. ALL Adopted EU Delegated & Implementing Acts (2021–2026) linked to parent base acts (Point 9!) */
-  console.error('2/9 Fetching ALL adopted EU delegated & implementing acts linked to 2021–2026 acts...');
+  // Verify direct public PDF availability on data.consilium.europa.eu (Range GET; HEAD returns 405)
+  const checkConsiliumPdf = async stDoc => {
+    if (!stDoc) return 0;
+    const slug = stDoc.trim().replace(/\s+/g, '-');
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 10000);
+    try {
+      const res = await fetch(`https://data.consilium.europa.eu/doc/document/${slug}/en/pdf`, {
+        method: 'GET',
+        headers: { Range: 'bytes=0-32', 'User-Agent': 'NowaLegislacja/1.0' },
+        signal: ac.signal,
+      });
+      clearTimeout(timer);
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      return (res.status === 200 || res.status === 206) && ct.includes('pdf') ? 1 : 0;
+    } catch {
+      clearTimeout(timer);
+      return 0;
+    }
+  };
+  const withTdoc = [...euMap.values()].filter(e => e.tdoc);
+  const withCdoc = [...euMap.values()].filter(e => e.cdoc);
+  console.error(`  Verifying direct Consilium PDFs (tdoc: ${withTdoc.length}, cdoc: ${withCdoc.length})...`);
+  await mapPool(withTdoc, 12, async e => { e.tpdf = await checkConsiliumPdf(e.tdoc); });
+  await mapPool(withCdoc, 12, async e => { e.cpdf = await checkConsiliumPdf(e.cdoc); });
+
+  /* 2. ALL Adopted EU Delegated & Implementing Acts (2021–2026) + Live RegDel Delegated Acts (Art. 290 TFUE) */
+  console.error('2/9 Fetching ALL adopted EU delegated & implementing acts + live RegDel Art. 290 scrutiny statuses...');
   const secRows = await sparql(P + `SELECT DISTINCT ?base ?sub ?date WHERE {
     ?bw cdm:resource_legal_id_celex ?base . FILTER(REGEX(?base, "^3202[1-6][RL]"))
     ?sw cdm:resource_legal_based_on_resource_legal ?bw .
@@ -490,6 +516,7 @@ async function main() {
     const k = isDel ? 'del' : 'impl';
     if (!secondaryMap.has(r.sub)) {
       secondaryMap.set(r.sub, {
+        id: r.sub,
         c: r.sub,
         k,
         d: (r.date || '').slice(0, 10),
@@ -497,13 +524,92 @@ async function main() {
         te: tEn,
         base: r.base,
         proc: procByAct.get(r.base) || '',
+        st: 'PUBLISHED',
+        ph: 'PUBLICATION',
       });
     }
     const pid = procByAct.get(r.base);
     if (pid && euMap.has(pid)) {
       const parent = euMap.get(pid);
       if (!parent.sec.some(s => s.c === r.sub)) {
-        parent.sec.push({ c: r.sub, k, d: (r.date || '').slice(0, 10), t: tPl, te: tEn });
+        parent.sec.push({ id: r.sub, c: r.sub, k, d: (r.date || '').slice(0, 10), t: tPl, te: tEn, st: 'PUBLISHED', ph: 'PUBLICATION' });
+      }
+    }
+  }
+
+  // Enrich with live RegDel Delegated Acts (Art. 290 TFUE: PLANNED, ADOPTED/SCRUTINY, OBJECTED, PUBLISHED)
+  const isoMs = v => {
+    if (v == null || v === '') return '';
+    if (typeof v === 'number') {
+      const dt = new Date(v);
+      return Number.isNaN(dt.getTime()) ? '' : dt.toISOString().slice(0, 10);
+    }
+    const s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const dt = new Date(s);
+    return Number.isNaN(dt.getTime()) ? '' : dt.toISOString().slice(0, 10);
+  };
+  const regIds = [];
+  for (let id = 2950; id <= 3260; id++) regIds.push(id);
+  const regItems = [];
+  await mapPool(regIds, 10, async rid => {
+    const det = await fetchJSON(`https://webgate.ec.europa.eu/regdel/web/delegatedActs/${rid}`, 'application/json', 1, 10000);
+    if (!det || !det.id) return;
+    const evRaw = await fetchJSON(`https://webgate.ec.europa.eu/regdel/web/delegatedActs/${rid}/events`, 'application/json', 1, 10000);
+    const ev = Array.isArray(evRaw)
+      ? evRaw.map(e => [isoMs(e.date), e.type || '', clean(e.description || ''), e.institution || '']).filter(e => e[0] && e[1]).sort((a, b) => a[0].localeCompare(b[0]))
+      : [];
+    regItems.push({ det, ev });
+  });
+  for (const { det, ev } of regItems) {
+    const celex = clean(det.celex || '');
+    const bRef = det.basicActReference || {};
+    const bCode = bRef.type && bRef.year && bRef.number ? `${String(bRef.type).toLowerCase()}/${bRef.year}/${bRef.number}` : '';
+    const bActNum = bRef.year && bRef.number ? `${bRef.year}/${bRef.number}` : '';
+    const proc = (bActNum && procByActNum.get(bActNum)) || '';
+    const scMin = det.scrutinyPeriodMin;
+    const scMax = det.scrutinyPeriodMax;
+    const sc = scMin && scMax && scMin !== scMax ? `${scMin}/${scMax} mies.` : (scMin ? `${scMin} mies.` : (scMax ? `${scMax} mies.` : '2 mies.'));
+    const pastEvDates = ev.map(e => e[0]).filter(dt => dt && dt <= TODAY);
+    let dt = isoMs(det.publicationDate) || isoMs(det.adoptionDate) || (pastEvDates.length ? pastEvDates[pastEvDates.length - 1] : '');
+    if (dt && dt > TODAY && pastEvDates.length) dt = pastEvDates[pastEvDates.length - 1];
+    const meta = {
+      regId: det.id,
+      ph: det.phase || '',
+      st: det.status || '',
+      cc: clean(det.reference || ''),
+      eg: (det.expertGroups && det.expertGroups[0]?.code) || '',
+      sc,
+      dg: clean(det.dg || ''),
+      sum: clean(det.summary || ''),
+      bCode,
+      bTitle: clean(det.basicActTitle || '').slice(0, 220),
+      ev,
+    };
+    if (celex && secondaryMap.has(celex)) {
+      const ex = secondaryMap.get(celex);
+      Object.assign(ex, meta);
+      if (!ex.proc && proc) ex.proc = proc;
+    } else {
+      const key = celex || `regdel-${det.id}`;
+      const title = clean(det.title || det.reference || `Delegated Act #${det.id}`);
+      const obj = {
+        id: key,
+        c: celex || meta.cc || `RegDel #${det.id}`,
+        k: 'del',
+        d: dt,
+        t: title,
+        te: title,
+        base: celex ? (bCode || '') : bCode,
+        proc,
+        ...meta,
+      };
+      secondaryMap.set(key, obj);
+      if (proc && euMap.has(proc)) {
+        const parent = euMap.get(proc);
+        if (!parent.sec.some(s => s.id === key || (celex && s.c === celex))) {
+          parent.sec.push({ id: key, c: obj.c, k: 'del', d: dt, t: title, te: title, st: obj.st, ph: obj.ph, regId: det.id });
+        }
       }
     }
   }
@@ -511,7 +617,7 @@ async function main() {
     rec.sec.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   }
   const secondaryActs = [...secondaryMap.values()].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-  console.error(`  Linked ${secondaryActs.length} adopted EU delegated/implementing acts across ${[...euMap.values()].filter(e => e.sec.length).length} EU procedures`);
+  console.error(`  Linked ${secondaryActs.length} EU delegated/implementing acts (RegDel live: ${regItems.length}) across ${[...euMap.values()].filter(e => e.sec.length).length} EU procedures`);
 
   /* 3. Deterministic Have Your Say COM(YYYY)NNN -> Initiative mapping (FULL summaries!) */
   console.error('3/9 Matching EU COM proposals deterministically to Have Your Say initiatives...');
@@ -732,8 +838,12 @@ async function main() {
     const flat = [];
     const cmts = new Set();
     let lastVote = null;
+    let textAfter3 = '';
+    let senPrint = '';
     for (const st of det.stages || []) {
       if (st.committeeCode && st.committeeCode !== 'Sejm') cmts.add(st.committeeCode);
+      if (st.textAfter3) textAfter3 = st.textAfter3;
+      if (/Stanowisko Senatu/i.test(st.stageName || '') && st.printNumber) senPrint = String(st.printNumber);
       if (st.date) flat.push([st.date, st.stageName || '', st.decision || '', st.position || '']);
       if (st.voting) lastVote = st.voting;
       for (const ch of st.children || []) {
@@ -763,6 +873,8 @@ async function main() {
       desc: clean(det.description || ''),
       rcl: det.rclNum || '',
       rclU: det.rclLink || '',
+      t3: textAfter3,
+      senPr: senPrint,
       cmts: [...cmts].slice(0, 3),
       ld: flat.length ? flat[flat.length - 1][0] : (s.cd || s.d),
       ls: flat.length ? flat[flat.length - 1][1] : '',
@@ -938,10 +1050,11 @@ async function main() {
     .filter(v => { const k = `${v.d}|${v.who}|${v.initId}`; return !seenV.has(k) && seenV.add(k); })
     .sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
-  /* 8. Recent Comitology Register draft measures (2025–2026) */
-  console.error('8/9 Loading recent Comitology Register draft measures (2025–2026)...');
+  /* 8. Recent Comitology Register substantive draft implementing acts (2025–2026) */
+  console.error('8/9 Loading recent Comitology Register draft implementing acts (2025–2026)...');
   let comitText = fs.existsSync('/tmp/dm.csv') ? fs.readFileSync('/tmp/dm.csv', 'utf8') : await fetchText('https://ec.europa.eu/transparency/comitology-register/core/api/front/datasets/draftMeasures?lang=en', 'text/csv', 2, 90000);
   const comitology = [];
+  const SKIP_COMIT = /^(annex(es)?(\s+[ivx0-9]+)?|product information|załącznik|corrigendum)$/i;
   if (comitText) {
     const lines = comitText.split(/\r?\n/);
     const header = lines[0];
@@ -951,22 +1064,29 @@ async function main() {
       if (!ln || (!ln.includes(';2026-') && !ln.includes(';2025-'))) continue;
       const r = parseSemicolonCSV(header + '\n' + ln)[0];
       if (!r || !r.Document || seenDoc.has(r.Document)) continue;
-      seenDoc.add(r.Document);
+      const title = clean(r['Document title']).slice(0, 260);
+      if (!title || SKIP_COMIT.test(title) || title.length < 18) continue;
       const dt = r['Status Date'] || r['Dossier end date'] || '';
       if (dt < '2025-06-01') continue;
+      seenDoc.add(r.Document);
+      const ba = clean(r['Basic legal act']).slice(0, 200);
+      const bm = ba.match(/(202\d\/\d{1,4})/);
       comitology.push({
+        id: 'comit-' + r.Document.replace(/[^A-Za-z0-9]+/g, '-'),
         doc: r.Document,
-        t: clean(r['Document title']).slice(0, 220),
+        t: title,
         cm: r['Committee Code'] || '',
+        cmName: clean(r['Committee Name'] || r['Committee'] || ''),
         d: dt,
         op: r['Opinion'] || r['Status'] || '',
-        ba: clean(r['Basic legal act']).slice(0, 160),
+        ba,
+        proc: bm ? (procByActNum.get(bm[1]) || '') : '',
         u: r['URL'] || '',
       });
       if (comitology.length >= 180) break;
     }
   }
-  comitology.sort((a, b) => b.d.localeCompare(a.d));
+  comitology.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
   /* 9. Assemble final unified dataset */
   console.error('9/9 Assembling unified v5 real dataset...');
