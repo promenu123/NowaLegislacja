@@ -1,0 +1,20 @@
+{
+  "brand": "NowaLegislacja",
+  "tagline": "Od konsultacji w Brukseli po polski Dziennik Ustaw",
+  "domain": "[UZUPEŁNIJ: np. nowalegislacja.pl]",
+  "contactEmail": "[UZUPEŁNIJ: kontakt@nowalegislacja.pl]",
+  "operator": {
+    "name": "[UZUPEŁNIJ: Nazwa firmy / Imię i nazwisko]",
+    "address": "[UZUPEŁNIJ: Adres siedziby]",
+    "nip": "[UZUPEŁNIJ: NIP]"
+  },
+  "alertsProvider": {
+    "status": "local_watchlist",
+    "note": "W wersji produkcyjnej podepnij Resend / Brevo + endpoint formularza (instrukcja w README.md)."
+  },
+  "aiProvider": {
+    "enabled": false,
+    "envVar": "OPENAI_API_KEY",
+    "note": "Opcjonalny moduł scripts/ai-summarize.mjs — uruchamiany tylko z własnym kluczem API; treści AI zawsze wyraźnie oznaczane."
+  }
+}
