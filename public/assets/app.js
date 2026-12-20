@@ -608,7 +608,7 @@ window.__BOOT_APP__ = function () {
       : (['trilogue', 'agree', 'formal', 'signed'].includes(eu.phase) ? 'eu_trilogue'
       : (x.hys?.st === 'OPEN' ? 'consult' : 'eu_work'))));
     const dt = x.ld || x.d || '';
-    const isLaw = !!x.act;
+    const isLaw = !!x.act || eu.phase === 'signed';
     const typeLabel = nat.kind === 'dir'
       ? (isLaw ? 'Dyrektywa UE' : 'Projekt dyrektywy')
       : (nat.kind === 'reg'
