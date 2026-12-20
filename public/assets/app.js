@@ -1,6 +1,6 @@
-/* NowaLegislacja (v5)
+/* LegisPulse (v8)
  * Bilingual PL+EN search, interactive link-embedded A-to-Z stepper, smart Polish Senate ping-pong states,
- * adopted EU delegated/implementing acts, right-sidebar voting visualizations, and 0ms Sejm hydration.
+ * adopted EU delegated/implementing acts, 27-state EU voting visualizations, and 0ms Sejm hydration.
  */
 window.__BOOT_APP__ = function () {
   'use strict';
@@ -8,7 +8,7 @@ window.__BOOT_APP__ = function () {
   window.__APP_BOOTED__ = true;
 
   const D = window.__LAW_DATA__;
-  const CFG = window.__SITE_CONFIG__ || { brand: 'NowaLegislacja' };
+  const CFG = window.__SITE_CONFIG__ || { brand: 'LegisPulse' };
   const TODAY = D.today || (D.generated || '').slice(0, 10);
   const $ = (s, ctx = document) => ctx.querySelector(s);
   const $$ = (s, ctx = document) => [...ctx.querySelectorAll(s)];
@@ -23,6 +23,20 @@ window.__BOOT_APP__ = function () {
     return `${dd}.${m}.${y}`;
   }
   function diffDays(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
+  function plPlural(n, one, few, many) {
+    const abs = Math.abs(Number(n) || 0);
+    if (abs === 1) return `${n} ${one}`;
+    const m10 = abs % 10, m100 = abs % 100;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} ${few}`;
+    return `${n} ${many}`;
+  }
+  const EU_COUNTRY_PL = {
+    PL: 'Polska', DE: 'Niemcy', FR: 'Francja', IT: 'Włochy', ES: 'Hiszpania', NL: 'Holandia',
+    BE: 'Belgia', CZ: 'Czechy', SE: 'Szwecja', AT: 'Austria', PT: 'Portugalia', GR: 'Grecja',
+    HU: 'Węgry', RO: 'Rumunia', BG: 'Bułgaria', DK: 'Dania', FI: 'Finlandia', SK: 'Słowacja',
+    IE: 'Irlandia', HR: 'Chorwacja', LT: 'Litwa', SI: 'Słowenia', LV: 'Łotwa', EE: 'Estonia',
+    CY: 'Cypr', LU: 'Luksemburg', MT: 'Malta',
+  };
   function trunc(s, n) {
     const str = String(s || '').trim();
     if (str.length <= n) return str;
@@ -520,11 +534,31 @@ window.__BOOT_APP__ = function () {
     return { txt: 'W Sejmie', dot: 'blue', open: true };
   }
 
+  function nextUpcomingDate(arr) {
+    let best = '';
+    for (const d of arr || []) {
+      if (d && /^\d{4}-\d{2}-\d{2}/.test(d) && d.slice(0, 10) >= TODAY) {
+        const iso = d.slice(0, 10);
+        if (!best || iso < best) best = iso;
+      }
+    }
+    return best;
+  }
+
   const ALL = [];
   for (const x of D.eu) {
     const st = euStatus(x);
+    const eu = analyzeEuState(x);
+    const nat = actNature(x);
     const actNum = x.act ? actHuman(x.act) : '';
     const alias = EU_ALIASES[x.id] || '';
+    const isLate = !!(x.cj?.length || (x.dl?.length && x.dl[0] < TODAY && x.nim === 0));
+    const stageKey = isLate ? 'late'
+      : (eu.phase === 'withdrawn' ? 'stopped'
+      : (eu.phase === 'oj' ? 'published'
+      : (['trilogue', 'agree', 'formal', 'signed'].includes(eu.phase) ? 'eu_trilogue'
+      : (x.hys?.st === 'OPEN' ? 'consult' : 'eu_work'))));
+    const dt = x.ld || x.d || '';
     ALL.push({
       uid: 'eu:' + x.id,
       kind: 'eu',
@@ -533,12 +567,18 @@ window.__BOOT_APP__ = function () {
       sub: [comHuman(x.com), x.act || ''].filter(Boolean).join(' · '),
       title: x.t,
       titleEn: x.te || x.hys?.te || '',
-      date: x.ld || x.d || '',
+      date: dt,
+      year: (dt || x.id || '').slice(0, 4),
+      deadline: nextUpcomingDate([...(x.dl || []), ...(x.eif || []), x.hys?.st === 'OPEN' ? x.hys.ce : '']),
+      stageKey,
+      actTypeKey: nat.kind,
+      dg: x.hys?.dg || '',
       stTxt: st.txt,
       stDot: st.dot,
       open: st.open,
       hasHys: !!x.hys,
       hasPl: !!(x.wp?.length || x.sj?.length),
+      hasEuPlLink: !!(x.wp?.length || x.sj?.length),
       secCount: (x.sec || []).length,
       hayPl: norm(`${x.id} ${x.id.replace('/COD', '(COD)')} ${x.com} ${comHuman(x.com)} ${x.act} ${actNum} ${x.t} ${x.hys?.t || ''} ${x.hys?.dg || ''} ${(x.wp || []).join(' ')} ${(x.sj || []).map(n => 'druk ' + n).join(' ')}`),
       hayEn: norm(`${x.te || ''} ${x.hys?.te || ''} ${alias}`),
@@ -548,6 +588,7 @@ window.__BOOT_APP__ = function () {
   for (const s of (D.secondaryActs || [])) {
     const sid = s.id || s.c;
     const st = secActStatus(s);
+    const stageKey = s.st === 'OBJECTION' ? 'stopped' : (s.st === 'PUBLISHED' ? 'published' : 'sec_work');
     ALL.push({
       uid: 'sec:' + sid,
       kind: 'sec',
@@ -558,11 +599,17 @@ window.__BOOT_APP__ = function () {
       title: s.t,
       titleEn: s.te || '',
       date: s.d || '',
+      year: (s.d || '').slice(0, 4),
+      deadline: nextUpcomingDate([s.sEnd]),
+      stageKey,
+      actTypeKey: s.k === 'del' ? 'del' : 'impl',
+      dg: s.dg || '',
       stTxt: st.txt,
       stDot: st.dot,
       open: st.open,
       hasHys: false,
       hasPl: false,
+      hasEuPlLink: false,
       hayPl: norm(`${sid} ${s.c} ${s.cc || ''} ${actHuman(s.c)} ${s.base} ${s.bCode || ''} ${s.proc} ${s.dg || ''} ${s.t} delegowany wykonawczy regdel komitologia`),
       hayEn: norm(`${s.te || ''} ${s.bTitle || ''} ${s.sum || ''} delegated implementing`),
       raw: s,
@@ -580,11 +627,17 @@ window.__BOOT_APP__ = function () {
       title: c.t,
       titleEn: c.te || '',
       date: c.d || '',
+      year: (c.d || '').slice(0, 4),
+      deadline: '',
+      stageKey: 'sec_work',
+      actTypeKey: 'impl',
+      dg: '',
       stTxt: st.txt,
       stDot: st.dot,
       open: st.open,
       hasHys: false,
       hasPl: false,
+      hasEuPlLink: false,
       hayPl: norm(`${c.c} ${c.cm} ${c.proc} ${c.t} ${c.base} wykonawczy komitologia`),
       hayEn: norm(`${c.t} ${c.base} implementing comitology`),
       raw: c,
@@ -593,6 +646,7 @@ window.__BOOT_APP__ = function () {
   for (const x of D.wplip) {
     const isOpen = !x.st;
     const isWithdrawn = x.st === 'Wycofany';
+    const stageKey = isWithdrawn ? 'stopped' : (x.sj ? 'pl_sejm' : (x.st ? 'published' : 'pl_gov'));
     ALL.push({
       uid: 'wp:' + x.n,
       kind: 'wp',
@@ -602,11 +656,17 @@ window.__BOOT_APP__ = function () {
       title: x.t,
       titleEn: '',
       date: x.d || '',
+      year: (x.d || '').slice(0, 4),
+      deadline: '',
+      stageKey,
+      actTypeKey: 'pl_bill',
+      dg: '',
       stTxt: isWithdrawn ? 'Wycofany' : (x.sj ? `W Sejmie · Druk ${x.sj}` : (x.st ? 'Przyjęty przez RM' : 'Etap rządowy')),
       stDot: isWithdrawn ? '' : (x.sj ? 'blue' : (x.st ? 'green' : 'amber')),
       open: isOpen,
       hasHys: false,
       hasPl: true,
+      hasEuPlLink: !!(x.eu?.length || x.typ === 'C'),
       hayPl: norm(`${x.n} ${x.org} ${x.t} ${x.g} ${(x.eu || []).join(' ')} ${x.sj || ''}`),
       hayEn: '',
       raw: x,
@@ -614,6 +674,15 @@ window.__BOOT_APP__ = function () {
   }
   for (const x of D.sejm) {
     const st = sejmStatus(x);
+    const pk = polishActKind(x);
+    const sn = x.sn;
+    const stageKey = x.du ? 'published'
+      : (!pk.isBill ? (x.p ? 'published' : 'pl_sejm')
+      : (sn?.veto ? 'stopped'
+      : (((sn?.senBack && !sn?.senDone && !sn?.toPrez && !sn?.prez) || sn?.inSen || (sn?.sen && !sn?.senBack && !sn?.senDone)) ? 'pl_senat'
+      : (sn?.prez ? 'published'
+      : ((sn?.toPrez || sn?.senDone) ? 'pl_prez' : 'pl_sejm')))));
+    const dt = x.prom || x.cd || x.d || '';
     ALL.push({
       uid: 'sejm:' + x.n,
       kind: 'sejm',
@@ -622,12 +691,18 @@ window.__BOOT_APP__ = function () {
       sub: [x.typ, x.ue ? 'wdraża UE' : '', x.du || ''].filter(Boolean).join(' · '),
       title: x.t,
       titleEn: '',
-      date: x.prom || x.cd || x.d || '',
+      date: dt,
+      year: (dt || '').slice(0, 4),
+      deadline: nextUpcomingDate([x.eif]),
+      stageKey,
+      actTypeKey: pk.isBill ? 'pl_bill' : 'pl_other',
+      dg: '',
       stTxt: st.txt,
       stDot: st.dot,
       open: st.open,
       hasHys: false,
       hasPl: true,
+      hasEuPlLink: !!(x.ue || x.eu?.length),
       hayPl: norm(`druk ${x.n} ${x.t} ${x.to || ''} ${x.du} ${x.eli} ${x.wp || ''} ${(x.eu || []).join(' ')} ${x.ue ? 'ue unia europejska' : ''}`),
       hayEn: '',
       raw: x,
@@ -659,24 +734,24 @@ window.__BOOT_APP__ = function () {
   function icsEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
   function downloadICS(events, filename) {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//NowaLegislacja//PL', 'CALSCALE:GREGORIAN'];
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LegisPulse//PL', 'CALSCALE:GREGORIAN'];
     events.forEach((ev, i) => {
       const dt = (ev.d || '').replace(/-/g, '');
       if (!/^\d{8}$/.test(dt)) return;
       const next = new Date(new Date(ev.d).getTime() + 86400000).toISOString().slice(0, 10).replace(/-/g, '');
-      lines.push('BEGIN:VEVENT', `UID:nl-${dt}-${i}@nowalegislacja`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${next}`, `SUMMARY:${icsEsc(ev.t)}`, ...(ev.u ? [`URL:${ev.u}`] : []), 'END:VEVENT');
+      lines.push('BEGIN:VEVENT', `UID:lp-${dt}-${i}@legispulse`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${next}`, `SUMMARY:${icsEsc(ev.t)}`, ...(ev.u ? [`URL:${ev.u}`] : []), 'END:VEVENT');
     });
     lines.push('END:VCALENDAR');
     const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = filename || 'nowalegislacja-terminy.ics';
+    a.download = filename || 'legispulse-terminy.ics';
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   }
 
   /* ---------- Bilingual Search Engine (PL + EN across ALL records) ---------- */
-  const searchState = { q: '', scope: 'all', openOnly: false, hysOnly: false, stage: '', org: '', limit: 25 };
+  const searchState = { q: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 };
 
   function isHotSejm(s) {
     if (!s || s.du) return false;
@@ -690,19 +765,33 @@ window.__BOOT_APP__ = function () {
     );
   }
 
-  function runSearch(q, scope = 'all', openOnly = false, hysOnly = false, stage = '', org = '') {
+  function runSearch(opts = {}) {
+    const q = opts.q || '';
+    const scope = opts.scope || 'all';
+    const stage = opts.stage || '';
+    const actType = opts.actType || '';
+    const year = opts.year || '';
+    const sort = opts.sort || 'newest';
+    const org = opts.org || '';
+    const dg = opts.dg || '';
     const nq = norm(q);
     const tokens = nq ? nq.split(/\s+/).filter(Boolean) : [];
     const out = [];
     for (let i = 0; i < ALL.length; i++) {
       const it = ALL[i];
       if (scope !== 'all' && it.kind !== scope) continue;
-      if (openOnly && !it.open) continue;
-      if (hysOnly && !it.hasHys) continue;
-      if (stage === 'hot' && !(it.kind === 'sejm' && isHotSejm(it.raw))) continue;
+      if (stage === 'open' && !it.open) continue;
+      else if (stage === 'hot' && !(it.kind === 'sejm' && isHotSejm(it.raw))) continue;
+      else if (stage && stage !== 'open' && stage !== 'hot' && it.stageKey !== stage) continue;
+      if (actType === 'eu_pl' && !it.hasEuPlLink) continue;
+      else if (actType && actType !== 'eu_pl' && it.actTypeKey !== actType) continue;
+      if (year === '2021-2023') {
+        if (!it.year || it.year > '2023') continue;
+      } else if (year && it.year !== year) continue;
       if (org && !(it.kind === 'wp' && (it.raw.org || '') === org)) continue;
+      if (dg && it.dg !== dg) continue;
+
       if (!tokens.length) {
-        if (scope === 'all' && it.kind === 'sec') continue; // keep default feed focused unless searching or filtering secondary acts
         out.push({ it, score: 0, matchedEn: false });
         continue;
       }
@@ -724,7 +813,22 @@ window.__BOOT_APP__ = function () {
       if (it.hasHys) score += 3;
       out.push({ it, score, matchedEn: !inPl && !!inEn });
     }
-    if (tokens.length) out.sort((a, b) => b.score - a.score || (b.it.date || '').localeCompare(a.it.date || ''));
+
+    if (sort === 'oldest') {
+      out.sort((a, b) => (a.it.date || '9999').localeCompare(b.it.date || '9999'));
+    } else if (sort === 'deadline') {
+      out.sort((a, b) => {
+        const da = a.it.deadline || '9999-99-99';
+        const db = b.it.deadline || '9999-99-99';
+        if (da !== db) return da.localeCompare(db);
+        return (b.it.date || '').localeCompare(a.it.date || '');
+      });
+    } else if (sort === 'relevance' || (tokens.length && sort === 'auto')) {
+      out.sort((a, b) => b.score - a.score || (b.it.date || '').localeCompare(a.it.date || ''));
+    } else {
+      // 'newest'
+      out.sort((a, b) => (b.it.date || '').localeCompare(a.it.date || ''));
+    }
     return out;
   }
 
@@ -819,8 +923,8 @@ window.__BOOT_APP__ = function () {
       <div class="vote-pills">
         <span>Za: <b style="color:var(--green)">${yes ?? 0}</b></span>
         <span>Przeciw: <b style="color:var(--red)">${no ?? 0}</b></span>
-        <span>Wstrz.: <b>${abstain ?? 0}</b></span>
-        ${notPart != null ? `<span>Brak: ${notPart}</span>` : ''}
+        <span>Wstrzymali się: <b>${abstain ?? 0}</b></span>
+        ${notPart != null ? `<span>Nie głosowali: ${notPart}</span>` : ''}
       </div>
       ${detailsHtml || ''}
     </div>`;
@@ -842,11 +946,25 @@ window.__BOOT_APP__ = function () {
     const topMin = Object.entries(minCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const maxMin = topMin[0]?.[1] || 1;
 
+    // Top 5 active European Commission Directorates-General (Have Your Say initiatives) + secondary acts split
+    const dgCounts = {};
+    let totalHysFb = 0;
+    for (const x of D.eu) {
+      if (x.hys?.dg) dgCounts[x.hys.dg] = (dgCounts[x.hys.dg] || 0) + 1;
+      if (x.hys?.fb) totalHysFb += x.hys.fb;
+    }
+    const topDg = Object.entries(dgCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const maxDg = topDg[0]?.[1] || 1;
+    const cntDel = (D.secondaryActs || []).filter(s => s.k === 'del').length;
+    const cntImpl = (D.secondaryActs || []).filter(s => s.k !== 'del').length;
+    const cntComit = comitNormalized.length;
+    const secSum = cntDel + cntImpl + cntComit || 1;
+
     const openTop = D.openConsultations.slice(0, 3);
     const recentEu = ALL.filter(a => a.kind === 'eu').slice(0, 2);
     const recentSejm = ALL.filter(a => a.kind === 'sejm' && a.raw.typ === 'projekt ustawy').slice(0, 1);
     const recentFeed = [...recentEu, ...recentSejm].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    const totalCore = D.eu.length + D.wplip.length + D.sejm.length;
+    const totalAll = ALL.length;
 
     setTimeout(() => {
       const inp = $('#lp-q');
@@ -858,7 +976,7 @@ window.__BOOT_APP__ = function () {
         const val = inp.value.trim();
         clr.classList.toggle('hide', !val);
         if (!val) { dd.classList.add('hide'); dd.innerHTML = ''; return; }
-        const hits = runSearch(val, 'all', false, false);
+        const hits = runSearch({ q: val, scope: 'all', sort: 'relevance' });
         const top = hits.slice(0, 6);
         if (!top.length) {
           dd.innerHTML = `<div style="padding:14px 16px" class="small muted">Brak trafień dla „${esc(val)}”. Wciśnij Enter, żeby przejść do pełnej wyszukiwarki.</div>`;
@@ -868,7 +986,6 @@ window.__BOOT_APP__ = function () {
               <div class="rrow-meta" style="margin-bottom:2px">
                 <span class="rrow-src ${it.kind === 'eu' || it.kind === 'sec' ? 'eu' : 'pl'}">${it.kind === 'eu' ? 'UE' : (it.kind === 'sec' ? (it.raw.k === 'del' ? 'Akt delegowany UE' : 'Akt wykonawczy UE') : (it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP'))}</span>
                 <span>·</span><span>${esc(it.code)}</span>
-                ${it.hasHys ? '<span class="rrow-chip">Have Your Say</span>' : ''}
               </div>
               <div class="small" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</div>
               ${matchedEn && it.titleEn ? `<div class="rrow-en">EN: ${esc(it.titleEn)}</div>` : ''}
@@ -938,7 +1055,7 @@ window.__BOOT_APP__ = function () {
             <div>
               <div class="feed-col-head">
                 <h3>Ostatnie ruchy</h3>
-                <a class="xs ext-link" href="#/projekty">Wszystkie ${totalCore.toLocaleString('pl-PL')} →</a>
+                <a class="xs ext-link" href="#/projekty">Wszystkie ${totalAll.toLocaleString('pl-PL')} →</a>
               </div>
               ${recentFeed.map(it => `<a class="feed-row" href="${it.href}">
                 <div>
@@ -958,20 +1075,56 @@ window.__BOOT_APP__ = function () {
             <div>
               <div class="eyebrow mb-1">Ryzyko nagłych zmian prawa w Polsce</div>
               <div class="big-stat">${avgOverdueDays || '402'}<span>dni</span></div>
-              <p class="small muted mt-2" style="max-width:44ch;line-height:1.6">Tyle wynosi średnie opóźnienie Polski przy <b>${overdueNT.length} zaległych dyrektywach UE</b> (${D.infringements.length} skarg KE w TSUE). Zaległe akty są później często uchwalane w Sejmie RP w trybie przyspieszonym (mediana: <b>${D.stats.sejmUeDur?.median || '44'} dni</b> vs ~${D.stats.epCodDur ? Math.round(D.stats.epCodDur.median / 30) : '17'} mies. w UE).</p>
+              <p class="small muted mt-2" style="max-width:46ch;line-height:1.6">Tyle wynosi średnie opóźnienie Polski przy <b>${overdueNT.length} zaległych dyrektywach UE</b> (${D.infringements.length} skarg KE w TSUE). Zaległe akty są później często uchwalane w Sejmie RP w trybie przyspieszonym (mediana: <b>${D.stats.sejmUeDur?.median || '44'} dni</b> wobec około ${D.stats.epCodDur ? Math.round(D.stats.epCodDur.median / 30) : '17'} miesięcy w UE).</p>
               <div class="mt-2" style="display:flex;gap:8px;flex-wrap:wrap">
                 <a class="btn sm" href="#/opoznienia">Zaległe dyrektywy (${overdueNT.length}) →</a>
                 <a class="btn sm" href="#/opoznienia?tab=tsue">Skargi w TSUE (${D.infringements.length}) →</a>
               </div>
             </div>
             <div>
+              <div class="eyebrow mb-1">Statystyki Komisji Europejskiej</div>
+              <div class="big-stat" style="color:var(--eu)">${(totalHysFb / 1e6).toFixed(2).replace('.', ',')}<span>mln opinii</span></div>
+              <p class="small muted mt-2" style="margin-bottom:4px;line-height:1.55">Zebranych w konsultacjach Komisji Europejskiej (Have Your Say) dla <b>${D.eu.filter(x => x.hys).length} wniosków UE</b>. Oprócz głównych ustaw KE wydaje akty wykonawcze i delegowane bezpośrednio wiążące firmy:</p>
+              <div class="ke-split-bar" aria-label="Podział aktów delegowanych i wykonawczych KE">
+                <span style="width:${((cntImpl / secSum) * 100).toFixed(1)}%;background:var(--brand)" title="Akty wykonawcze (art. 291 TFUE): ${cntImpl}"></span>
+                <span style="width:${((cntDel / secSum) * 100).toFixed(1)}%;background:var(--eu)" title="Akty delegowane (art. 290 TFUE): ${cntDel}"></span>
+                <span style="width:${((cntComit / secSum) * 100).toFixed(1)}%;background:#C27803" title="Projekty w Komitologii: ${cntComit}"></span>
+              </div>
+              <div class="ke-split-leg">
+                <span><i style="background:var(--brand)"></i><b>${cntImpl}</b> wykonawczych</span>
+                <span><i style="background:var(--eu)"></i><b>${cntDel}</b> delegowanych</span>
+                <span><i style="background:#C27803"></i><b>${cntComit}</b> w Komitologii</span>
+              </div>
+              <div class="mt-2" style="display:flex;gap:8px;flex-wrap:wrap">
+                <a class="btn sm" href="#/projekty?scope=sec">Akty del. i wyk. (${cntDel + cntImpl + cntComit}) →</a>
+                <a class="btn sm" href="#/konsultacje">Otwarte konsultacje (${D.openConsultations.length}) →</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-pair">
+            <div>
               <div class="feed-col-head" style="margin-bottom:4px">
-                <h3>Gdzie powstaje najwięcej przepisów (Wykaz RM)</h3>
+                <h3>Najaktywniejsze dyrekcje Komisji Europejskiej</h3>
+                <a class="xs ext-link" href="#/projekty?scope=eu">Sprawy UE →</a>
+              </div>
+              <p class="xs muted" style="margin:0 0 8px">Kliknij dyrekcję generalną KE, aby odfiltrować projekty z tego obszaru.</p>
+              <div class="min-bars">
+                ${topDg.map(([dg, cnt]) => `<a class="min-row" href="#/projekty?scope=eu&dg=${encodeURIComponent(dg)}">
+                  <span class="min-name">${esc(dgName(dg))}</span>
+                  <span class="min-track"><span class="min-fill eu" style="width:${Math.round((cnt / maxDg) * 100)}%"></span></span>
+                  <span class="min-cnt">${cnt}</span>
+                </a>`).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="feed-col-head" style="margin-bottom:4px">
+                <h3>Gdzie powstaje najwięcej przepisów w Polsce</h3>
                 <a class="xs ext-link" href="#/projekty?scope=wp">Wykaz RM →</a>
               </div>
               <p class="xs muted" style="margin:0 0 8px">Kliknij resort, aby odfiltrować otwarte projekty rządowe wpływające na daną branżę.</p>
               <div class="min-bars">
-                ${topMin.map(([org, cnt]) => `<a class="min-row" href="#/projekty?scope=wp&org=${encodeURIComponent(org)}&open=1">
+                ${topMin.map(([org, cnt]) => `<a class="min-row" href="#/projekty?scope=wp&org=${encodeURIComponent(org)}&stage=open">
                   <span class="min-name">${esc(org)}</span>
                   <span class="min-track"><span class="min-fill" style="width:${Math.round((cnt / maxMin) * 100)}%"></span></span>
                   <span class="min-cnt">${cnt}</span>
@@ -989,17 +1142,24 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
-  /* ---------- VIEW 2: FULL BILINGUAL SEARCH (#/projekty) ---------- */
+  /* ---------- VIEW 2: FULL BILINGUAL SEARCH (#/projekty) — UNIFIED DROPDOWN FILTERS ---------- */
   function vSearch(qStr) {
     const params = new URLSearchParams(qStr || '');
     if (params.has('q')) searchState.q = params.get('q') || '';
     if (params.has('scope')) searchState.scope = params.get('scope') || 'all';
-    if (params.has('hys')) searchState.hysOnly = params.get('hys') === '1';
-    searchState.openOnly = params.has('open') ? params.get('open') === '1' : false;
-    searchState.stage = params.get('stage') || '';
+    if (params.has('stage')) searchState.stage = params.get('stage') || '';
+    else if (params.get('open') === '1') searchState.stage = 'open';
+    else if (qStr) searchState.stage = '';
+    if (params.has('type')) searchState.actType = params.get('type') || '';
+    if (params.has('year')) searchState.year = params.get('year') || '';
+    if (params.has('sort')) searchState.sort = params.get('sort') || 'newest';
+    else if (params.get('q')) searchState.sort = 'relevance';
     searchState.org = params.get('org') || '';
+    searchState.dg = params.get('dg') || '';
 
-    const totalCore = D.eu.length + D.wplip.length + D.sejm.length;
+    const secTotal = (D.secondaryActs || []).length + comitNormalized.length;
+    const totalAll = ALL.length;
+    const SORT_LABELS = { newest: 'od najnowszych', oldest: 'od najstarszych', deadline: 'najbliższy termin', relevance: 'trafność' };
 
     setTimeout(() => {
       const inp = $('#q-input');
@@ -1007,26 +1167,57 @@ window.__BOOT_APP__ = function () {
       const listEl = $('#q-list');
       const barEl = $('#q-bar');
       const moreWrap = $('#q-more');
-      const extraWrap = $('#q-extra-chip');
+      const activeWrap = $('#q-active-chips');
+      const selScope = $('#f-scope');
+      const selStage = $('#f-stage');
+      const selType = $('#f-type');
+      const selYear = $('#f-year');
+      const selSort = $('#f-sort');
+
+      function syncSelectStyles() {
+        selScope?.classList.toggle('active', searchState.scope !== 'all');
+        selStage?.classList.toggle('active', !!searchState.stage);
+        selType?.classList.toggle('active', !!searchState.actType);
+        selYear?.classList.toggle('active', !!searchState.year);
+        selSort?.classList.toggle('active', searchState.sort !== 'newest');
+      }
 
       function renderResults() {
-        const res = runSearch(searchState.q, searchState.scope, searchState.openOnly, searchState.hysOnly, searchState.stage, searchState.org);
+        syncSelectStyles();
+        const res = runSearch(searchState);
         clearBtn.classList.toggle('hide', !searchState.q);
-        if (extraWrap) {
+
+        const hasAnyFilter = !!(searchState.q || searchState.scope !== 'all' || searchState.stage || searchState.actType || searchState.year || searchState.org || searchState.dg || searchState.sort !== 'newest');
+        if (activeWrap) {
           const chips = [];
-          if (searchState.stage === 'hot') chips.push(`<button type="button" class="pill on" id="clr-stage">Ostatnia prosta (Senat / Prezydent) ×</button>`);
           if (searchState.org) chips.push(`<button type="button" class="pill on" id="clr-org">Resort: ${esc(searchState.org)} ×</button>`);
-          extraWrap.innerHTML = chips.join('');
-          $('#clr-stage')?.addEventListener('click', () => { searchState.stage = ''; renderResults(); });
+          if (searchState.dg) chips.push(`<button type="button" class="pill on" id="clr-dg">Dyrekcja KE: ${esc(dgName(searchState.dg))} ×</button>`);
+          if (searchState.stage === 'hot') chips.push(`<button type="button" class="pill on" id="clr-hot">Ostatnia prosta (Senat / Prezydent) ×</button>`);
+          if (hasAnyFilter) chips.push(`<button type="button" class="btn sm" id="clr-all-f">Wyczyść filtry</button>`);
+          activeWrap.innerHTML = chips.join('');
           $('#clr-org')?.addEventListener('click', () => { searchState.org = ''; renderResults(); });
+          $('#clr-dg')?.addEventListener('click', () => { searchState.dg = ''; renderResults(); });
+          $('#clr-hot')?.addEventListener('click', () => { searchState.stage = ''; if (selStage) selStage.value = ''; renderResults(); });
+          $('#clr-all-f')?.addEventListener('click', () => {
+            Object.assign(searchState, { q: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 });
+            if (inp) inp.value = '';
+            if (selScope) selScope.value = 'all';
+            if (selStage) selStage.value = '';
+            if (selType) selType.value = '';
+            if (selYear) selYear.value = '';
+            if (selSort) selSort.value = 'newest';
+            renderResults();
+          });
         }
+
         const shown = res.slice(0, searchState.limit);
+        const sortTxt = SORT_LABELS[searchState.sort] || 'od najnowszych';
         barEl.innerHTML = searchState.q
-          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”</span><span>Wyszukiwanie PL + EN · sortowanie: trafność</span>`
-          : `<span>Realne sprawy w filtrze · <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>Dane z ${fmt(TODAY)}</span>`;
+          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”</span><span>Wyszukiwanie PL + EN · sortowanie: ${sortTxt}</span>`
+          : `<span>Sprawy w bieżącym filtrze · <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>Sortowanie: ${sortTxt} · dane z ${fmt(TODAY)}</span>`;
 
         if (!shown.length) {
-          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników dla „<b>${esc(searchState.q)}</b>” w bieżącym filtrze. Możesz wpisać polską lub angielską nazwę (np. <code>CBAM</code>, <code>industrial emissions</code>, <code>batteries</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
+          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Możesz wyczyścić filtry albo wpisać polską lub angielską nazwę (np. <code>CBAM</code>, <code>industrial emissions</code>, <code>batteries</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
           moreWrap.innerHTML = '';
           return;
         }
@@ -1037,9 +1228,9 @@ window.__BOOT_APP__ = function () {
               <span>·</span><span>${esc(it.code)}</span>
               ${it.sub ? `<span>·</span><span>${esc(it.sub)}</span>` : ''}
               ${it.date ? `<span>·</span><span>${fmt(it.date)}</span>` : ''}
-              ${it.kind === 'eu' && it.hasHys ? '<span class="rrow-chip">Have Your Say</span>' : ''}
-              ${it.kind === 'eu' && it.secCount ? `<span class="rrow-chip pl">${it.secCount} aktów wyk./del.</span>` : ''}
-              ${it.kind === 'eu' && it.hasPl ? '<span class="rrow-chip pl">Wdrożenie PL</span>' : ''}
+              ${searchState.sort === 'deadline' && it.deadline ? `<span class="rrow-chip">Termin: ${fmt(it.deadline)}</span>` : ''}
+              ${it.kind === 'eu' && it.secCount ? `<span class="rrow-chip pl">${plPlural(it.secCount, 'akt wyk./del.', 'akty wyk./del.', 'aktów wyk./del.')}</span>` : ''}
+              ${it.kind === 'eu' && it.hasPl ? '<span class="rrow-chip pl">Wdrożenie w Polsce</span>' : ''}
             </div>
             <div class="rrow-title">${esc(it.title)}</div>
             ${(matchedEn || searchState.scope === 'sec') && it.titleEn ? `<div class="rrow-en">EN: ${esc(it.titleEn)}</div>` : ''}
@@ -1056,20 +1247,38 @@ window.__BOOT_APP__ = function () {
         $('#btn-more')?.addEventListener('click', () => { searchState.limit += 30; renderResults(); });
       }
 
-      inp.addEventListener('input', () => { searchState.q = inp.value; searchState.limit = 25; renderResults(); });
-      clearBtn.addEventListener('click', () => { inp.value = ''; searchState.q = ''; searchState.limit = 25; inp.focus(); renderResults(); });
-      $('#scope-pills').addEventListener('click', e => {
-        const b = e.target.closest('[data-scope]');
-        if (!b) return;
-        searchState.scope = b.dataset.scope;
-        if (searchState.scope !== 'sejm') searchState.stage = '';
-        if (searchState.scope !== 'wp') searchState.org = '';
+      inp.addEventListener('input', () => {
+        const hadQ = !!searchState.q.trim();
+        searchState.q = inp.value;
+        if (searchState.q.trim() && !hadQ && searchState.sort === 'newest') {
+          searchState.sort = 'relevance';
+          if (selSort) selSort.value = 'relevance';
+        } else if (!searchState.q.trim() && searchState.sort === 'relevance') {
+          searchState.sort = 'newest';
+          if (selSort) selSort.value = 'newest';
+        }
         searchState.limit = 25;
-        $$('#scope-pills [data-scope]').forEach(x => x.classList.toggle('on', x === b));
         renderResults();
       });
-      $('#open-only').addEventListener('change', e => { searchState.openOnly = e.target.checked; searchState.limit = 25; renderResults(); });
-      $('#hys-only').addEventListener('change', e => { searchState.hysOnly = e.target.checked; searchState.limit = 25; renderResults(); });
+      clearBtn.addEventListener('click', () => {
+        inp.value = '';
+        searchState.q = '';
+        if (searchState.sort === 'relevance') { searchState.sort = 'newest'; if (selSort) selSort.value = 'newest'; }
+        searchState.limit = 25;
+        inp.focus();
+        renderResults();
+      });
+      selScope.addEventListener('change', () => {
+        searchState.scope = selScope.value;
+        if (searchState.scope !== 'wp') searchState.org = '';
+        if (searchState.scope !== 'eu' && searchState.scope !== 'all') searchState.dg = '';
+        searchState.limit = 25;
+        renderResults();
+      });
+      selStage.addEventListener('change', () => { searchState.stage = selStage.value; searchState.limit = 25; renderResults(); });
+      selType.addEventListener('change', () => { searchState.actType = selType.value; searchState.limit = 25; renderResults(); });
+      selYear.addEventListener('change', () => { searchState.year = selYear.value; searchState.limit = 25; renderResults(); });
+      selSort.addEventListener('change', () => { searchState.sort = selSort.value; searchState.limit = 25; renderResults(); });
       renderResults();
     }, 0);
 
@@ -1084,24 +1293,69 @@ window.__BOOT_APP__ = function () {
           <button type="button" id="q-clear" class="search-clear hide" aria-label="Wyczyść">×</button>
         </div>
 
-        <div class="filter-strip">
-          <div class="filter-group" id="scope-pills">
-            <button type="button" class="pill ${searchState.scope === 'all' ? 'on' : ''}" data-scope="all">Wszystko <span class="cnt">${totalCore.toLocaleString('pl-PL')}</span></button>
-            <button type="button" class="pill ${searchState.scope === 'eu' ? 'on' : ''}" data-scope="eu">Unia Europejska <span class="cnt">${D.eu.length.toLocaleString('pl-PL')}</span></button>
-            <button type="button" class="pill ${searchState.scope === 'sec' ? 'on' : ''}" data-scope="sec">Akty del. / wyk. UE <span class="cnt">${((D.secondaryActs || []).length + comitNormalized.length).toLocaleString('pl-PL')}</span></button>
-            <button type="button" class="pill ${searchState.scope === 'wp' ? 'on' : ''}" data-scope="wp">Wykaz RM <span class="cnt">${D.wplip.length.toLocaleString('pl-PL')}</span></button>
-            <button type="button" class="pill ${searchState.scope === 'sejm' ? 'on' : ''}" data-scope="sejm">Sejm RP <span class="cnt">${D.sejm.length.toLocaleString('pl-PL')}</span></button>
-            <span id="q-extra-chip" class="filter-group"></span>
-          </div>
-          <div class="filter-group">
-            <label class="xs muted" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
-              <input type="checkbox" id="open-only" ${searchState.openOnly ? 'checked' : ''}> w toku
-            </label>
-            <label class="xs muted" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
-              <input type="checkbox" id="hys-only" ${searchState.hysOnly ? 'checked' : ''}> z Have Your Say
-            </label>
-          </div>
+        <div class="filter-toolbar" aria-label="Filtry wyszukiwania">
+          <label class="fctrl">
+            <span class="fctrl-lbl">Rejestr</span>
+            <select id="f-scope" class="fselect">
+              <option value="all" ${searchState.scope === 'all' ? 'selected' : ''}>Wszystko (${totalAll.toLocaleString('pl-PL')})</option>
+              <option value="eu" ${searchState.scope === 'eu' ? 'selected' : ''}>Unia Europejska (${D.eu.length.toLocaleString('pl-PL')})</option>
+              <option value="sec" ${searchState.scope === 'sec' ? 'selected' : ''}>Akty del. / wyk. UE (${secTotal.toLocaleString('pl-PL')})</option>
+              <option value="wp" ${searchState.scope === 'wp' ? 'selected' : ''}>Wykaz RM (${D.wplip.length.toLocaleString('pl-PL')})</option>
+              <option value="sejm" ${searchState.scope === 'sejm' ? 'selected' : ''}>Sejm RP (${D.sejm.length.toLocaleString('pl-PL')})</option>
+            </select>
+          </label>
+          <label class="fctrl">
+            <span class="fctrl-lbl">Etap ścieżki</span>
+            <select id="f-stage" class="fselect">
+              <option value="" ${!searchState.stage ? 'selected' : ''}>Wszystkie etapy</option>
+              <option value="open" ${searchState.stage === 'open' ? 'selected' : ''}>W toku (otwarte)</option>
+              <option value="consult" ${searchState.stage === 'consult' ? 'selected' : ''}>Konsultacje KE (otwarte)</option>
+              <option value="eu_work" ${searchState.stage === 'eu_work' ? 'selected' : ''}>Wniosek KE · Rada / PE</option>
+              <option value="eu_trilogue" ${searchState.stage === 'eu_trilogue' ? 'selected' : ''}>Trilogi i przyjęcie w UE</option>
+              <option value="sec_work" ${searchState.stage === 'sec_work' ? 'selected' : ''}>Kontrola aktów / Komitologia</option>
+              <option value="pl_gov" ${searchState.stage === 'pl_gov' ? 'selected' : ''}>Etap rządowy (RM / RCL)</option>
+              <option value="pl_sejm" ${searchState.stage === 'pl_sejm' ? 'selected' : ''}>Sejm RP</option>
+              <option value="pl_senat" ${searchState.stage === 'pl_senat' ? 'selected' : ''}>Senat / poprawki Senatu</option>
+              <option value="pl_prez" ${searchState.stage === 'pl_prez' ? 'selected' : ''}>Prezydent RP</option>
+              <option value="published" ${searchState.stage === 'published' ? 'selected' : ''}>Przyjęte / opublikowane</option>
+              <option value="late" ${searchState.stage === 'late' ? 'selected' : ''}>Po terminie / skarga TSUE</option>
+              <option value="stopped" ${searchState.stage === 'stopped' ? 'selected' : ''}>Wycofane / weto / sprzeciw</option>
+            </select>
+          </label>
+          <label class="fctrl">
+            <span class="fctrl-lbl">Rodzaj i wpływ</span>
+            <select id="f-type" class="fselect">
+              <option value="" ${!searchState.actType ? 'selected' : ''}>Każdy rodzaj</option>
+              <option value="dir" ${searchState.actType === 'dir' ? 'selected' : ''}>Dyrektywy UE (wdrożenie PL)</option>
+              <option value="reg" ${searchState.actType === 'reg' ? 'selected' : ''}>Rozporządzenia UE (bezpośrednie)</option>
+              <option value="del" ${searchState.actType === 'del' ? 'selected' : ''}>Akty delegowane (art. 290)</option>
+              <option value="impl" ${searchState.actType === 'impl' ? 'selected' : ''}>Akty wykonawcze (art. 291)</option>
+              <option value="pl_bill" ${searchState.actType === 'pl_bill' ? 'selected' : ''}>Projekty ustaw w Polsce</option>
+              <option value="eu_pl" ${searchState.actType === 'eu_pl' ? 'selected' : ''}>Powiązane UE ↔ Polska</option>
+            </select>
+          </label>
+          <label class="fctrl">
+            <span class="fctrl-lbl">Rok</span>
+            <select id="f-year" class="fselect">
+              <option value="" ${!searchState.year ? 'selected' : ''}>Wszystkie lata</option>
+              <option value="2026" ${searchState.year === '2026' ? 'selected' : ''}>2026</option>
+              <option value="2025" ${searchState.year === '2025' ? 'selected' : ''}>2025</option>
+              <option value="2024" ${searchState.year === '2024' ? 'selected' : ''}>2024</option>
+              <option value="2021-2023" ${searchState.year === '2021-2023' ? 'selected' : ''}>2021–2023</option>
+            </select>
+          </label>
+          <label class="fctrl">
+            <span class="fctrl-lbl">Sortowanie</span>
+            <select id="f-sort" class="fselect">
+              <option value="newest" ${searchState.sort === 'newest' ? 'selected' : ''}>Od najnowszych</option>
+              <option value="oldest" ${searchState.sort === 'oldest' ? 'selected' : ''}>Od najstarszych</option>
+              <option value="deadline" ${searchState.sort === 'deadline' ? 'selected' : ''}>Najbliższy termin</option>
+              <option value="relevance" ${searchState.sort === 'relevance' ? 'selected' : ''}>Trafność wyszukiwania</option>
+            </select>
+          </label>
         </div>
+
+        <div id="q-active-chips" class="active-filter-row"></div>
       </section>
 
       <div class="results-bar" id="q-bar"></div>
@@ -1111,16 +1365,13 @@ window.__BOOT_APP__ = function () {
   }
 
   /* ---------- VIEW 3: EU PROCEDURE DETAIL (#/eu/:id) — TREATY-ACCURATE PATHWAYS (COD / CNS / APP / NLE / BUD) ---------- */
-  let euViewLang = 'pl';
-
   function vEU(procIdEnc) {
     const procId = decodeURIComponent(procIdEnc || '');
     const x = euById.get(procId);
     if (!x) return `<div class="wrap-narrow"><div class="page-head"><a class="back-link" href="#/projekty">← Wróć do wyszukiwarki</a><h1>Nie znaleziono procedury ${esc(procId)}</h1></div></div>`;
 
-    const isEn = euViewLang === 'en' && !!(x.te || x.hys?.te);
-    const L_UP = isEn ? 'EN' : 'PL';
-    const L_LO = isEn ? 'en' : 'pl';
+    const L_UP = 'PL';
+    const L_LO = 'pl';
     const uid = 'eu:' + x.id;
     const ev = x.ev || [];
     const pm = procTypeMeta(x.id);
@@ -1468,8 +1719,7 @@ window.__BOOT_APP__ = function () {
 
     setTimeout(() => { if (pm.tp === 'COD' || lastEP) loadLiveVotesSidebar(x.id); }, 0);
 
-    const displayTitle = isEn ? (x.te || x.t) : x.t;
-    const altTitle = isEn ? x.t : (x.te && x.te !== x.t ? x.te : '');
+    const altTitle = x.te && x.te !== x.t ? x.te : '';
 
     return `<div class="view"><div class="wrap">
       <div class="doc-head">
@@ -1477,15 +1727,11 @@ window.__BOOT_APP__ = function () {
         <div class="doc-top-bar">
           <div class="doc-ids">UNIA EUROPEJSKA · ${esc(x.id)} · ${esc(comHuman(x.com))}${x.act ? ' · ' + esc(actHuman(x.act)) : ''}</div>
           <div class="filter-group">
-            ${x.te ? `<div class="lang-sw" role="group" aria-label="Język tytułu i linków UE">
-              <button type="button" class="${!isEn ? 'on' : ''}" onclick="window.__setEuLang('pl')">PL</button>
-              <button type="button" class="${isEn ? 'on' : ''}" onclick="window.__setEuLang('en')">EN</button>
-            </div>` : ''}
             ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Terminy (.ics)</button>` : ''}
             <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
           </div>
         </div>
-        ${renderDocTitle(displayTitle, isEn ? 'PL' : 'EN', altTitle)}
+        ${renderDocTitle(x.t, 'Tytuł oryginalny (EN)', altTitle)}
 
         <!-- 4 ALIGNED SUMMARY CARDS -->
         <div class="sum-cards">
@@ -1507,7 +1753,7 @@ window.__BOOT_APP__ = function () {
           <div class="scard">
             <div class="scard-k">Kto prowadzi</div>
             <div class="scard-v">${esc(hys?.dg ? dgName(hys.dg) : (pm.tp === 'NLE' && !lastEP ? 'Komisja i Rada UE' : 'Komisja, Rada UE i PE'))}</div>
-            <div class="scard-s">${secActs.length + linkedComit.length ? `<a href="javascript:void(0)" onclick="document.getElementById('eu-sec')?.scrollIntoView({behavior:'smooth'})">Akty del./wyk. (${secActs.length + linkedComit.length}) ↓</a>` : `Procedura ${esc(x.id)}`}</div>
+            <div class="scard-s">${secActs.length + linkedComit.length ? `<a href="javascript:void(0)" onclick="document.getElementById('eu-sec')?.scrollIntoView({behavior:'smooth'})">Akty delegowane i wykonawcze (${secActs.length + linkedComit.length}) ↓</a>` : `Procedura ${esc(x.id)}`}</div>
           </div>
         </div>
 
@@ -1545,7 +1791,7 @@ window.__BOOT_APP__ = function () {
             ${hys?.sum
               ? renderDescription(hys.sum, hysUrl(hys.id, L_LO), 'Pełny opis w Have Your Say')
               : renderDescription(`Akt w procedurze ${x.id} (${pm.label}, ${comHuman(x.com)}, złożony ${fmt(x.d)}). ${nature.note}. Pełny tekst oraz uzasadnienie dostępne są w oficjalnym rejestrze EUR-Lex.`, eurlexAct || eurlexProp, 'Otwórz pełny tekst w EUR-Lex')}
-            ${hys ? `<p class="xs muted mt-1" style="margin-bottom:0">Pakiet konsultacyjny Have Your Say: <b>${esc(isEn && hys.te ? hys.te : hys.t)}</b> (#${hys.id}).</p>` : ''}
+            ${hys ? `<p class="xs muted mt-1" style="margin-bottom:0">Pakiet konsultacyjny Have Your Say: <b>${esc(hys.t)}</b> (#${hys.id}).</p>` : ''}
           </section>
 
           <section class="dsec" id="eu-sec">
@@ -1560,7 +1806,7 @@ window.__BOOT_APP__ = function () {
                 const sst = secActStatus(fullSec);
                 return `<a class="doc-item ${idx >= 6 ? 'hide sec-more' : ''}" href="#/akt/${encodeURIComponent(sid)}">
                   <div>
-                    <div class="doc-item-t">${esc(isEn && sa.te ? sa.te : sa.t)}</div>
+                    <div class="doc-item-t">${esc(sa.t)}</div>
                     <div class="doc-item-m">${fmt(sa.d)} · ${esc(fullSec.cc || sa.c)} · ${esc(sst.txt)}</div>
                   </div>
                   <span class="sec-tag ${sa.k}">${sa.k === 'del' ? 'Art. 290 · Delegowany' : 'Art. 291 · Wykonawczy'} →</span>
@@ -1574,7 +1820,7 @@ window.__BOOT_APP__ = function () {
                 <span class="sec-tag impl">Art. 291 · Projekt →</span>
               </a>`).join('')}
             </div>
-            ${secActs.length > 6 ? `<button type="button" class="btn sm mt-2" onclick="this.remove();document.querySelectorAll('.sec-more').forEach(el=>el.classList.remove('hide'))">Pokaż wszystkie akty del./wyk. (${secActs.length})</button>` : ''}`
+            ${secActs.length > 6 ? `<button type="button" class="btn sm mt-2" onclick="this.remove();document.querySelectorAll('.sec-more').forEach(el=>el.classList.remove('hide'))">Pokaż wszystkie akty delegowane i wykonawcze (${secActs.length})</button>` : ''}`
             : `<p class="small muted" style="margin:0">${x.act ? 'Dla tego aktu nie opublikowano jeszcze powiązanych aktów delegowanych ani wykonawczych w EUR-Lex / RegDel.' : 'Akty delegowane (art. 290 TFUE) i wykonawcze (art. 291 TFUE) pojawiają się po przyjęciu aktu podstawowego.'} <a class="ext-link" href="#/konsultacje">Zobacz akty delegowane i komitologię →</a></p>`}
           </section>
         </div>
@@ -1583,12 +1829,12 @@ window.__BOOT_APP__ = function () {
           <div class="side-card">
             <h3>Terminy i tempo prac</h3>
             <div class="kv-list">
-              <div class="kv-row"><span class="k">Procedura UE</span><span class="v">${esc(pm.tp)}</span></div>
-              <div class="kv-row"><span class="k">Termin transpozycji</span><span class="v" style="color:${isLate ? 'var(--red)' : 'inherit'}">${x.dl?.length ? x.dl.map(fmt).join(', ') : (isReg ? 'stos. bezp.' : (showPlTrack ? 'po przyjęciu' : 'nie dotyczy'))}</span></div>
-              ${isDir || x.nim != null ? `<div class="kv-row"><span class="k">Zgłoszenia Polski (NIM)</span><span class="v">${x.nim == null ? '—' : (x.nim > 0 ? x.nim + ' aktów' : '0 (brak)')}</span></div>` : ''}
-              <div class="kv-row"><span class="k">Daty stosowania UE</span><span class="v">${x.eif?.length ? x.eif.map(fmt).join(', ') : '—'}</span></div>
-              ${pm.tp === 'COD' && D.stats.epCodDur ? `<div class="kv-row"><span class="k">Mediana COD w UE</span><span class="v">~${Math.round(D.stats.epCodDur.median / 30)} mies.</span></div>` : ''}
-              ${showPlTrack ? `<div class="kv-row"><span class="k">Mediana w Sejmie RP</span><span class="v">${D.stats.sejmUeDur?.median || 44} dni (ustawy UE)</span></div>` : ''}
+              <div class="kv-row full"><span class="k">Procedura unijna</span><span class="v">${esc(pm.label)} (${esc(pm.tp)})</span></div>
+              <div class="kv-row full"><span class="k">Termin wdrożenia w Polsce</span><span class="v ${x.dl?.length ? 'mono-v' : ''}" style="color:${isLate ? 'var(--red)' : 'inherit'}">${x.dl?.length ? x.dl.map(fmt).join(', ') : (isReg ? 'Stosowanie bezpośrednie (bez transpozycji)' : (showPlTrack ? 'Zostanie ustalony po przyjęciu aktu' : 'Nie dotyczy tego rodzaju aktu'))}</span></div>
+              ${isDir || x.nim != null ? `<div class="kv-row full"><span class="k">Krajowe akty wdrożeniowe (Polska)</span><span class="v">${x.nim == null ? 'Brak danych w EUR-Lex' : (x.nim > 0 ? plPlural(x.nim, 'zgłoszony akt', 'zgłoszone akty', 'zgłoszonych aktów') : 'Brak zgłoszeń (0 aktów)')}</span></div>` : ''}
+              <div class="kv-row full"><span class="k">Data stosowania w Unii Europejskiej</span><span class="v ${x.eif?.length ? 'mono-v' : ''}">${x.eif?.length ? x.eif.map(fmt).join(', ') : 'Nie określono jeszcze w EUR-Lex'}</span></div>
+              ${pm.tp === 'COD' && D.stats.epCodDur ? `<div class="kv-row full"><span class="k">Typowy czas przyjęcia w UE (mediana)</span><span class="v">około ${plPlural(Math.round(D.stats.epCodDur.median / 30), 'miesiąc', 'miesiące', 'miesięcy')}</span></div>` : ''}
+              ${showPlTrack ? `<div class="kv-row full"><span class="k">Typowy czas prac w Sejmie RP (mediana)</span><span class="v">${plPlural(D.stats.sejmUeDur?.median || 44, 'dzień', 'dni', 'dni')} (ustawy wdrażające prawo UE)</span></div>` : ''}
             </div>
             ${icsEvents.length ? `<button type="button" class="btn sm mt-2" style="width:100%" onclick="window.__dlDocICS()">${ICO_CAL} Eksportuj terminy (.ics)</button>` : ''}
           </div>
@@ -1898,7 +2144,7 @@ window.__BOOT_APP__ = function () {
     </div></div>`;
   }
 
-  /* Compact Live HowTheyVote card rendered in right sidebar only when a vote exists */
+  /* Enhanced Live HowTheyVote card rendered in right sidebar: 27 EU Member States grid + Poland highlight + EP groups */
   const voteCache = new Map();
   async function loadLiveVotesSidebar(procId) {
     const slot = $('#eu-side-vote');
@@ -1914,30 +2160,100 @@ window.__BOOT_APP__ = function () {
       const r2 = await fetchTimeout(`https://howtheyvote.eu/api/votes/${main.id}`, 7000);
       if (!r2.ok) return;
       const d = await r2.json();
+
+      // Overall Parliament totals
+      const allTot = d.stats?.total || { FOR: 0, AGAINST: 0, ABSTENTION: 0, DID_NOT_VOTE: 0 };
+
+      // Polish MEPs by national party
       const pl = (d.member_votes || []).filter(v => v.member?.country?.code === 'POL');
-      const tot = { FOR: 0, AGAINST: 0, ABSTENTION: 0, DID_NOT_VOTE: 0 };
+      const plTot = { FOR: 0, AGAINST: 0, ABSTENTION: 0, DID_NOT_VOTE: 0 };
       const byP = {};
       for (const v of pl) {
         const pos = v.position || 'DID_NOT_VOTE';
-        tot[pos] = (tot[pos] || 0) + 1;
+        plTot[pos] = (plTot[pos] || 0) + 1;
         const p = v.member?.national_party?.short_label || v.member?.national_party?.label || v.member?.group?.short_label || 'Inni';
         if (!byP[p]) byP[p] = { party: p, FOR: 0, AGAINST: 0, ABSTENTION: 0 };
         if (byP[p][pos] != null) byP[p][pos]++;
       }
       const parties = Object.values(byP).sort((a, b) => (b.FOR + b.AGAINST + b.ABSTENTION) - (a.FOR + a.AGAINST + a.ABSTENTION));
-      const detailsHtml = `<details class="cmt-details">
-        <summary>Polscy europosłowie wg partii (${parties.length})</summary>
+
+      // 27 EU Member States grid (sort PL first, then by MEP count desc)
+      const countries = (d.stats?.by_country || []).map(c => {
+        const iso = (c.country?.iso_alpha_2 || '').toUpperCase();
+        const st = c.stats || {};
+        const f = st.FOR || 0, a = st.AGAINST || 0, ab = st.ABSTENTION || 0;
+        const active = f + a + ab;
+        let cls = 'none';
+        if (active > 0) {
+          if (f / active >= 0.6) cls = 'for';
+          else if (a / active >= 0.6) cls = 'against';
+          else cls = 'split';
+        }
+        return { iso, name: EU_COUNTRY_PL[iso] || c.country?.label || iso, f, a, ab, total: active + (st.DID_NOT_VOTE || 0), cls };
+      }).filter(c => c.iso);
+      countries.sort((x, y) => (y.iso === 'PL' ? 1 : 0) - (x.iso === 'PL' ? 1 : 0) || y.total - x.total);
+
+      const cntFor = countries.filter(c => c.cls === 'for').length;
+      const cntAgainst = countries.filter(c => c.cls === 'against').length;
+
+      const countryGridHtml = countries.length ? `
+        <div class="vote-pl-pill">
+          <span><b>Polska (PE):</b></span>
+          <span class="mono xs"><b style="color:var(--green)">${plTot.FOR} za</b> · <b style="color:var(--red)">${plTot.AGAINST} przeciw</b>${plTot.ABSTENTION ? ' · ' + plTot.ABSTENTION + ' wstrz.' : ''}</span>
+        </div>
+        <div class="cgrid-head">
+          <span>Głosy wg 27 państw UE</span>
+          <span>${cntFor} za · ${cntAgainst} przeciw</span>
+        </div>
+        <div class="cgrid">
+          ${countries.map(c => `<span class="ctile ${c.cls} ${c.iso === 'PL' ? 'is-pl' : ''}" title="${esc(c.name)} (${esc(c.iso)}): ${c.f} za, ${c.a} przeciw, ${c.ab} wstrzymali się">${esc(c.iso)}</span>`).join('')}
+        </div>
+        <div class="cgrid-leg">
+          <span><i style="background:#1C7C54"></i>Większość za</span>
+          <span><i style="background:#C04A38"></i>Przeciw</span>
+          <span><i style="background:#D99026"></i>Podział</span>
+        </div>
+        <div class="xs muted mt-1" style="line-height:1.4">Rozkład europosłów z 27 państw (najedź na kod kraju). Rządy w Radzie UE głosują jawnie dopiero przy formalnym przyjęciu aktu.</div>` : '';
+
+      // EP political groups mini-bars
+      const groups = (d.stats?.by_group || []).map(g => {
+        const st = g.stats || {};
+        const f = st.FOR || 0, a = st.AGAINST || 0, ab = st.ABSTENTION || 0;
+        const act = f + a + ab || 1;
+        return { code: g.group?.short_label || g.group?.code || '?', f, a, ab, act, sum: f + a + ab };
+      }).filter(g => g.sum > 0).sort((x, y) => y.sum - x.sum);
+
+      const groupsHtml = groups.length ? `<details class="cmt-details">
+        <summary>Frakcje w Parlamencie Europejskim (${groups.length})</summary>
+        <div class="mt-1">${groups.map(g => `<div class="grp-row">
+          <span class="mono" style="font-weight:700">${esc(g.code)}</span>
+          <span class="grp-bar">
+            <span style="width:${((g.f / g.act) * 100).toFixed(0)}%;background:var(--green)"></span>
+            <span style="width:${((g.a / g.act) * 100).toFixed(0)}%;background:var(--red)"></span>
+            <span style="width:${((g.ab / g.act) * 100).toFixed(0)}%;background:#D99026"></span>
+          </span>
+          <span class="mono xs muted">${g.f}/${g.a}</span>
+        </div>`).join('')}</div>
+      </details>` : '';
+
+      const partiesHtml = parties.length ? `<details class="cmt-details">
+        <summary>Polscy europosłowie według partii (${parties.length})</summary>
         <div class="kv-list mt-1">${parties.map(p => `<div class="kv-row" style="padding-bottom:4px">
           <span class="k" style="color:var(--ink)"><b>${esc(p.party)}</b></span>
           <span class="v xs"><span style="color:var(--green)">+${p.FOR}</span> / <span style="color:var(--red)">-${p.AGAINST}</span>${p.ABSTENTION ? ' / ~' + p.ABSTENTION : ''}</span>
         </div>`).join('')}</div>
-      </details>`;
+      </details>` : '';
+
+      const useTotal = (allTot.FOR + allTot.AGAINST + allTot.ABSTENTION) > 0;
       const html = renderVoteCardHTML({
-        title: `Głosowanie w PE (PL · ${pl.length})`,
+        title: useTotal ? `Głosowanie w PE (27 państw)` : `Głosowanie w PE (Polska · ${pl.length})`,
         date: (d.timestamp || '').slice(0, 10),
-        yes: tot.FOR, no: tot.AGAINST, abstain: tot.ABSTENTION, notPart: tot.DID_NOT_VOTE,
+        yes: useTotal ? allTot.FOR : plTot.FOR,
+        no: useTotal ? allTot.AGAINST : plTot.AGAINST,
+        abstain: useTotal ? allTot.ABSTENTION : plTot.ABSTENTION,
+        notPart: useTotal ? allTot.DID_NOT_VOTE : plTot.DID_NOT_VOTE,
         extUrl: `https://howtheyvote.eu/votes/${d.id}`, extLabel: 'HowTheyVote',
-        detailsHtml,
+        detailsHtml: countryGridHtml + partiesHtml + groupsHtml,
       });
       voteCache.set(procId, html);
       const curSlot = $('#eu-side-vote');
@@ -2362,13 +2678,13 @@ window.__BOOT_APP__ = function () {
 
         <aside>
           <div class="side-card">
-            <h3>Daty i tempo prac</h3>
+            <h3>Terminy i tempo prac</h3>
             <div class="kv-list">
-              <div class="kv-row"><span class="k">Wpływ do Sejmu</span><span class="v">${fmt(x.d)}</span></div>
-              ${x.cd ? `<div class="kv-row"><span class="k">Zakończenie w Sejmie</span><span class="v">${fmt(x.cd)}</span></div>` : ''}
-              ${x.prom ? `<div class="kv-row"><span class="k">Ogłoszenie w Dz.U.</span><span class="v">${fmt(x.prom)}</span></div>` : ''}
-              ${x.eif ? `<div class="kv-row"><span class="k">Wejście w życie</span><span class="v" style="color:var(--green)">${fmt(x.eif)}</span></div>` : ''}
-              ${pk.isBill ? `<div class="kv-row"><span class="k">Mediana w Sejmie RP</span><span class="v">${x.ue ? (D.stats.sejmUeDur?.median || 44) + ' dni (wdraż. UE)' : (D.stats.sejmPlDur?.median || 56) + ' dni (krajowe)'}</span></div>` : ''}
+              <div class="kv-row full"><span class="k">Wpływ projektu do Sejmu</span><span class="v mono-v">${fmt(x.d)}</span></div>
+              ${x.cd ? `<div class="kv-row full"><span class="k">Zakończenie prac w Sejmie</span><span class="v mono-v">${fmt(x.cd)}</span></div>` : ''}
+              ${x.prom ? `<div class="kv-row full"><span class="k">${x.eli?.startsWith('MP/') ? 'Ogłoszenie w Monitorze Polskim' : 'Ogłoszenie w Dzienniku Ustaw'}</span><span class="v mono-v">${fmt(x.prom)}</span></div>` : ''}
+              ${x.eif ? `<div class="kv-row full"><span class="k">Wejście w życie</span><span class="v mono-v" style="color:var(--green)">${fmt(x.eif)}</span></div>` : ''}
+              ${pk.isBill ? `<div class="kv-row full"><span class="k">Typowy czas prac w Sejmie RP (mediana)</span><span class="v">${x.ue ? plPlural(D.stats.sejmUeDur?.median || 44, 'dzień', 'dni', 'dni') + ' (ustawy wdrażające prawo UE)' : plPlural(D.stats.sejmPlDur?.median || 56, 'dzień', 'dni', 'dni') + ' (ustawy krajowe)'}</span></div>` : ''}
             </div>
           </div>
 
@@ -2668,7 +2984,7 @@ window.__BOOT_APP__ = function () {
         <tr><td><b>Rejestr RegDel (KE / PE / Rada)</b></td><td class="small">Akty delegowane UE (art. 290 TFUE): grupy ekspertów, okresy kontroli PE i Rady, przedłużenia i sprzeciwy (weta)</td><td class="small">Decyzja 2011/833/UE</td></tr>
         <tr><td><b>Rejestr Komitologii (KE)</b></td><td class="small">Projekty aktów wykonawczych (art. 291 TFUE, rozp. 182/2011) i wyniki głosowań komitetów państw członkowskich</td><td class="small">Decyzja 2011/833/UE</td></tr>
         <tr><td><b>Komisja Europejska · Have Your Say</b></td><td class="small">Deterministyczne mapowanie COM → inicjatywa (ID, DG, pełne streszczenie PL, liczba opinii), otwarte konsultacje i głosy polskich organizacji</td><td class="small">Decyzja 2011/833/UE</td></tr>
-        <tr><td><b>HowTheyVote.eu (dane PE)</b></td><td class="small">Głosowania imienne polskich europosłów z podziałem na partie (ładowane na żywo)</td><td class="small">Otwarta licencja</td></tr>
+        <tr><td><b>HowTheyVote.eu (dane PE)</b></td><td class="small">Głosowania imienne w Parlamencie Europejskim: rozkład 27 państw UE, frakcje oraz polscy europosłowie według partii (ładowane na żywo)</td><td class="small">Otwarta licencja</td></tr>
         <tr><td><b>KPRM · Wykaz prac legislacyjnych RM</b></td><td class="small">Wszystkie ${s.wplipTotal} wpisów UC/UD/UDER/RD z oficjalnego pliku CSV</td><td class="small">Informacja publiczna</td></tr>
         <tr><td><b>Sejm RP · API Sejmu i Dziennik Ustaw (RCL)</b></td><td class="small">Wszystkie ${s.sejmTotal} procesów X kadencji, karty druków i uchwały Senatu (sejm.gov.pl), teksty po III czytaniu (orka.sejm.gov.pl), ogłoszone akty (dziennikustaw.gov.pl)</td><td class="small">Art. 4 pr. aut.</td></tr>
       </tbody></table></div>
@@ -2698,13 +3014,12 @@ window.__BOOT_APP__ = function () {
   }
 
   window.__toggleWatch = toggleWatch;
-  window.__setEuLang = lang => { euViewLang = lang; route(); };
   window.__openDrawer = () => { renderDrawer(); $('#overlay').classList.add('open'); $('#drawer').classList.add('open'); };
   window.__closeDrawer = () => { $('#overlay').classList.remove('open'); $('#drawer').classList.remove('open'); };
-  window.__dlDocICS = () => downloadICS(window.__docICS || [], 'nowalegislacja-terminy.ics');
+  window.__dlDocICS = () => downloadICS(window.__docICS || [], 'legispulse-terminy.ics');
   window.__dlOpenICS = () => downloadICS(D.openConsultations.map(o => ({ d: o.end, t: 'Koniec konsultacji KE: ' + o.t, u: o.u })), 'konsultacje-ke.ics');
   window.__dlCalOne = i => { const e = (window.__calList || D.calendar)[i]; if (e) downloadICS([e], `termin-${e.d}.ics`); };
-  window.__dlCalAll = () => downloadICS(window.__calList || D.calendar, 'nowalegislacja-kalendarz.ics');
+  window.__dlCalAll = () => downloadICS(window.__calList || D.calendar, 'legispulse-kalendarz.ics');
 
   function route() {
     window.__closeDrawer();

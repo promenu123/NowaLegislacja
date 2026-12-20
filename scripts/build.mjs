@@ -79,6 +79,19 @@ function renderShell({ standalone }) {
     ? buildStandaloneScripts()
     : `<script src="assets/data.js?v=${dataVer}"></script>\n  <script src="assets/app.js?v=${jsVer}"></script>`;
 
+  const secPaths = `<path d="M24.2 8.8C23.7 6.1 21.1 4.5 18 4.5C14.3 4.5 11.8 6.5 11.8 9.2C11.8 11.8 13.8 13.3 18.1 15.1C22.4 16.9 24.6 18.1 24.6 20.1C24.6 21.6 22.1 22.6 18 22.6C14.6 22.6 12.1 20.8 11.5 18.4"/><path d="M11.8 27.2C12.3 29.9 14.9 31.5 18 31.5C21.7 31.5 24.2 29.5 24.2 26.8C24.2 24.2 22.2 22.7 17.9 20.9C13.6 19.1 11.4 17.9 11.4 15.9C11.4 14.4 13.9 13.4 18 13.4C21.4 13.4 23.9 15.2 24.5 17.6"/>`;
+  const logoSvg = `<svg class="brand-svg" width="32" height="32" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <clipPath id="lp-top"><polygon points="0,0 34.4,0 0,34.4"/></clipPath>
+            <clipPath id="lp-bot"><polygon points="1.6,36 36,1.6 36,36"/></clipPath>
+          </defs>
+          <g clip-path="url(#lp-bot)" stroke="#152224" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g>
+          <g transform="translate(1.1 -1.5)" clip-path="url(#lp-top)" stroke="#1E5B5E" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g>
+          <circle cx="29.6" cy="6.4" r="3" fill="#E0533C"/>
+        </svg>`;
+  const faviconRaw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="#152224"/><defs><clipPath id="t"><polygon points="0,0 33.8,0 0,33.8"/></clipPath><clipPath id="b"><polygon points="2.2,36 36,2.2 36,36"/></clipPath></defs><g clip-path="url(#b)" fill="none" stroke="#F3F6F6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g><g transform="translate(1.3 -1.6)" clip-path="url(#t)" fill="none" stroke="#62C7C9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g><circle cx="29.6" cy="6.4" r="3.2" fill="#E0533C"/></svg>`;
+  const faviconHref = `data:image/svg+xml,${encodeURIComponent(faviconRaw)}`;
+
   return `<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -86,15 +99,15 @@ function renderShell({ standalone }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
   <meta name="description" content="${desc}">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E5B5E'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23F3F6F6' font-family='sans-serif' font-weight='700' font-size='16'%3E§%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="${faviconHref}">
   ${headStyles}
 </head>
 <body>
   <header class="site-header">
     <div class="wrap header-row">
       <a class="brand" href="#/">
-        <span class="brand-mark" aria-hidden="true">§</span>
-        <span>${config.brand}</span>
+        ${logoSvg}
+        <span class="brand-word"><span>Legis</span><span class="brand-pulse">Pulse</span></span>
       </a>
       <nav class="main-nav" aria-label="Nawigacja">
         <a href="#/" data-r="">Start</a>
