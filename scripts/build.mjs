@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,11 @@ const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
 const js = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
 
 const safeJson = obj => JSON.stringify(obj).replace(/<\//g, '<\\/');
+const dataBundle = `window.__SITE_CONFIG__=${safeJson(config)};window.__LAW_DATA__=${safeJson(dataset)};`;
+const shortHash = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
+const cssVer = shortHash(css);
+const jsVer = shortHash(js);
+const dataVer = shortHash(dataBundle);
 
 function buildInlinedFontsCss() {
   const fcssPath = path.join(FONTS_DIR, 'fonts.css');
@@ -68,10 +74,10 @@ function renderShell({ standalone }) {
   const desc = 'Sprawdź, na jakim etapie jest projekt z Brukseli lub ustawa w Polsce. Dane z baz UE (CELLAR, Have Your Say, Komitologia) i polskich rejestrów (Wykaz prac RM, Sejm, ELI).';
   const headStyles = standalone
     ? `<style>${buildInlinedFontsCss()}\n${css}</style>`
-    : `<link rel="stylesheet" href="assets/fonts/fonts.css">\n  <link rel="stylesheet" href="assets/styles.css">`;
+    : `<link rel="stylesheet" href="assets/fonts/fonts.css">\n  <link rel="stylesheet" href="assets/styles.css?v=${cssVer}">`;
   const scripts = standalone
     ? buildStandaloneScripts()
-    : `<script src="assets/data.js"></script>\n  <script src="assets/app.js"></script>`;
+    : `<script src="assets/data.js?v=${dataVer}"></script>\n  <script src="assets/app.js?v=${jsVer}"></script>`;
 
   return `<!DOCTYPE html>
 <html lang="pl">
