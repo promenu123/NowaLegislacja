@@ -273,9 +273,18 @@ window.__BOOT_APP__ = function () {
       if (x.act[5] === 'R') return { kind: 'reg', label: 'Rozporządzenie UE', note: 'Stosowane bezpośrednio w całej UE' };
       return { kind: 'dec', label: 'Decyzja UE', note: pm.tp === 'NLE' ? 'Akt Rady UE (bezpośrednio wiążący)' : 'Wiążąca wobec adresatów' };
     }
-    const tl = `${x.t || ''} ${x.te || ''}`.toLowerCase();
-    if (tl.includes('dyrektyw') || tl.includes('directive')) return { kind: 'dir', label: 'Projekt dyrektywy UE', note: 'Po przyjęciu wymaga wdrożenia w Polsce' };
-    if (tl.includes('rozporządzeni') || tl.includes('regulation')) return { kind: 'reg', label: 'Projekt rozporządzenia UE', note: 'Po przyjęciu stosowane bezpośrednio w PL' };
+    const pick = (s, rxDec, rxReg, rxDir) => {
+      const hits = [['dec', s.search(rxDec)], ['reg', s.search(rxReg)], ['dir', s.search(rxDir)]]
+        .filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]);
+      return hits[0]?.[0] || '';
+    };
+    const headPl = String(x.t || '').slice(0, 95).toLowerCase();
+    const headEn = String(x.te || '').slice(0, 95).toLowerCase();
+    const k = pick(headPl, /\bdecyzj/, /\brozporządzeni/, /\bdyrektyw/)
+      || pick(headEn, /\bdecision\b/, /\bregulation\b/, /\bdirective\b/)
+      || 'dec';
+    if (k === 'dir') return { kind: 'dir', label: 'Projekt dyrektywy UE', note: 'Po przyjęciu wymaga wdrożenia w Polsce' };
+    if (k === 'reg') return { kind: 'reg', label: 'Projekt rozporządzenia UE', note: 'Po przyjęciu stosowane bezpośrednio w PL' };
     return { kind: 'dec', label: pm.tp === 'BUD' ? 'Projekt budżetu UE' : 'Projekt decyzji / aktu UE', note: pm.short };
   }
   function lawTrackerUrl(procId, lang = 'pl') {
@@ -775,7 +784,7 @@ window.__BOOT_APP__ = function () {
             <div class="lp-search-wrap">
               <div class="search-box">
                 <span class="muted">${ICO_SEARCH}</span>
-                <input id="lp-q" type="text" placeholder="Wpisz nazwę projektu (PL lub EN), nr procedury UE, UC lub druk Sejmu…" autocomplete="off">
+                <input id="lp-q" type="text" placeholder="Szukaj (PL / EN): temat, nr procedury UE, UC lub druk Sejmu…" autocomplete="off">
                 <button type="button" id="lp-clr" class="search-clear hide" aria-label="Wyczyść">×</button>
                 <a class="btn dark" href="#/projekty" onclick="const v=document.getElementById('lp-q').value.trim();if(v){this.href='#/projekty?q='+encodeURIComponent(v)}">Szukaj</a>
               </div>
