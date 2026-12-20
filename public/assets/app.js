@@ -410,8 +410,7 @@ window.__BOOT_APP__ = function () {
       (sn.senBack && !sn.senDone && !sn.toPrez && !sn.prez) ||
       sn.inSen ||
       (sn.sen && !sn.senBack && !sn.senDone) ||
-      sn.toPrez ||
-      (sn.senDone && !sn.prez)
+      (!sn.prez && (sn.toPrez || sn.senDone))
     );
   }
 
@@ -461,7 +460,7 @@ window.__BOOT_APP__ = function () {
       .replace(/\s*\(Tekst o znaczeniu dla EOG\)\s*$/i, '')
       .replace(/\s*\(Text with EEA relevance\)\s*$/i, '')
       .trim();
-    if (s.length <= 165) return { short: s, collapsed: false };
+    if (s.length <= 188) return { short: s, collapsed: false };
     const cut = s.slice(0, 165);
     const clauseIdx = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf('; '), cut.lastIndexOf(' oraz '), cut.lastIndexOf(' w odniesieniu '));
     const wordIdx = cut.lastIndexOf(' ');
@@ -762,7 +761,7 @@ window.__BOOT_APP__ = function () {
               </div>
               <p class="xs muted" style="margin:0 0 8px">Kliknij resort, aby odfiltrować otwarte projekty rządowe wpływające na daną branżę.</p>
               <div class="min-bars">
-                ${topMin.map(([org, cnt]) => `<a class="min-row" href="#/projekty?scope=wp&org=${encodeURIComponent(org)}">
+                ${topMin.map(([org, cnt]) => `<a class="min-row" href="#/projekty?scope=wp&org=${encodeURIComponent(org)}&open=1">
                   <span class="min-name">${esc(org)}</span>
                   <span class="min-track"><span class="min-fill" style="width:${Math.round((cnt / maxMin) * 100)}%"></span></span>
                   <span class="min-cnt">${cnt}</span>
@@ -786,6 +785,7 @@ window.__BOOT_APP__ = function () {
     if (params.has('q')) searchState.q = params.get('q') || '';
     if (params.has('scope')) searchState.scope = params.get('scope') || 'all';
     if (params.has('hys')) searchState.hysOnly = params.get('hys') === '1';
+    searchState.openOnly = params.has('open') ? params.get('open') === '1' : false;
     searchState.stage = params.get('stage') || '';
     searchState.org = params.get('org') || '';
 
@@ -1767,7 +1767,7 @@ window.__BOOT_APP__ = function () {
             <span class="track-note">${linkedSj ? `Skierowany do Sejmu jako druk nr ${linkedSj.n}` : 'Etap rządowy (KPRM / RCL)'}</span>
           </div>
           ${renderStepTrack(steps)}
-          <div class="atoz-foot"><span><b>Status w KPRM:</b> ${esc(x.st || 'w toku prac rządowych')} · <b>Planowane przyjęcie RM:</b> ${esc(x.pl || 'nie podano')}.</span></div>
+          <div class="atoz-foot"><span><b>Status w KPRM:</b> ${esc(x.st || 'w toku prac rządowych')} · <b>Planowane przyjęcie RM:</b> ${esc((x.pl || 'nie podano').replace(/\.+$/, ''))}.</span></div>
         </div>
       </div>
 
