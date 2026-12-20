@@ -79,17 +79,11 @@ function renderShell({ standalone }) {
     ? buildStandaloneScripts()
     : `<script src="assets/data.js?v=${dataVer}"></script>\n  <script src="assets/app.js?v=${jsVer}"></script>`;
 
-  const secPaths = `<path d="M24.2 8.8C23.7 6.1 21.1 4.5 18 4.5C14.3 4.5 11.8 6.5 11.8 9.2C11.8 11.8 13.8 13.3 18.1 15.1C22.4 16.9 24.6 18.1 24.6 20.1C24.6 21.6 22.1 22.6 18 22.6C14.6 22.6 12.1 20.8 11.5 18.4"/><path d="M11.8 27.2C12.3 29.9 14.9 31.5 18 31.5C21.7 31.5 24.2 29.5 24.2 26.8C24.2 24.2 22.2 22.7 17.9 20.9C13.6 19.1 11.4 17.9 11.4 15.9C11.4 14.4 13.9 13.4 18 13.4C21.4 13.4 23.9 15.2 24.5 17.6"/>`;
-  const logoSvg = `<svg class="brand-svg" width="32" height="32" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <clipPath id="lp-top"><polygon points="0,0 34,0 0,34"/></clipPath>
-            <clipPath id="lp-bot"><polygon points="2.2,36 36,2.2 36,36"/></clipPath>
-          </defs>
-          <g clip-path="url(#lp-bot)" stroke="#152224" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g>
-          <g transform="translate(1.1 -2.1)" clip-path="url(#lp-top)" stroke="#1E5B5E" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g>
-          <circle cx="29.8" cy="6.2" r="3.1" fill="#E0533C"/>
+  const logoSvg = `<svg class="brand-svg" width="38" height="22" viewBox="0 0 54 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M2.5 4.5H51.5L48.2 9.4H5.8L2.5 4.5Z" fill="#152224"/>
+          <path d="M2.5 25.5L5.8 20.6H16.4L27 10.6L37.6 20.6H48.2L51.5 25.5H35.2L27 17.5L18.8 25.5H2.5Z" fill="#1E5B5E"/>
         </svg>`;
-  const faviconRaw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="#152224"/><defs><clipPath id="t"><polygon points="0,0 33.4,0 0,33.4"/></clipPath><clipPath id="b"><polygon points="2.8,36 36,2.8 36,36"/></clipPath></defs><g clip-path="url(#b)" fill="none" stroke="#F3F6F6" stroke-width="4.9" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g><g transform="translate(1.2 -2.2)" clip-path="url(#t)" fill="none" stroke="#62C7C9" stroke-width="4.9" stroke-linecap="round" stroke-linejoin="round">${secPaths}</g><circle cx="29.8" cy="6.2" r="3.3" fill="#E0533C"/></svg>`;
+  const faviconRaw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="#152224"/><g transform="translate(3 8) scale(0.5556)"><path d="M2.5 4.5H51.5L48.2 9.4H5.8L2.5 4.5Z" fill="#F3F6F6"/><path d="M2.5 25.5L5.8 20.6H16.4L27 10.6L37.6 20.6H48.2L51.5 25.5H35.2L27 17.5L18.8 25.5H2.5Z" fill="#62C7C9"/></g></svg>`;
   const faviconHref = `data:image/svg+xml,${encodeURIComponent(faviconRaw)}`;
 
   return `<!DOCTYPE html>
