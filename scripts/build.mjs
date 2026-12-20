@@ -80,7 +80,7 @@ function renderShell({ standalone }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
   <meta name="description" content="${desc}">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B4D3E'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23FAF8F4' font-family='sans-serif' font-weight='700' font-size='16'%3E§%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E5B5E'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23F3F6F6' font-family='sans-serif' font-weight='700' font-size='16'%3E§%3C/text%3E%3C/svg%3E">
   ${headStyles}
 </head>
 <body>
@@ -105,7 +105,7 @@ function renderShell({ standalone }) {
     </div>
   </header>
 
-  <main id="app"><div class="wrap" style="padding:64px 0;color:#6A706B">Ładowanie 5 479 spraw z UE i Polski…</div></main>
+  <main id="app"><div class="wrap" style="padding:64px 0;color:#607477">Ładowanie bazy spraw z UE i Polski…</div></main>
 
   <footer class="site-footer">
     <div class="wrap footer-row">

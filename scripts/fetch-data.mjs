@@ -313,14 +313,16 @@ async function main() {
   const euMap = new Map();
   const councilDocsByProc = new Map(); // proc -> latest public ST doc for mandate/general approach/trilogue
   for (let yr = 2021; yr <= 2026; yr++) {
-    const baseRows = await sparql(P + `SELECT ?proc ?com ?act ?date ?status WHERE {
+    const baseRows = await sparql(P + `SELECT ?proc ?com ?act ?act2 ?date ?status ?adoptedFlag WHERE {
       ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
       ?d cdm:dossier_initiated_by_act_preparatory ?pw .
       ?pw cdm:resource_legal_id_celex ?com .
       FILTER(STRSTARTS(?com, "5${yr}PC"))
       OPTIONAL { ?pw cdm:work_date_document ?date }
       OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
-      OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act . FILTER(STRSTARTS(?act, "3")) }
+      OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
+      OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
+      OPTIONAL { ?d cdm:dossier_contains_work ?aw2 . ?aw2 cdm:resource_legal_id_celex ?act2 . FILTER(REGEX(STR(?act2), "^3202[1-6][RLD]")) }
     }`);
     const [plRows, enRows, evRows] = await Promise.all([
       sparql(P + `SELECT ?com ?title WHERE {
@@ -346,15 +348,17 @@ async function main() {
 
     for (const r of baseRows) {
       const id = r.proc;
+      const bestAct = (r.act && /^3\d{4}[RLD]/.test(r.act)) ? r.act : ((r.act2 && /^3\d{4}[RLD]/.test(r.act2)) ? r.act2 : '');
+      const isAdp = (r.status || '').split('/').pop() === 'PROP_ADOPTED' || r.adoptedFlag === '1' || r.adoptedFlag === 'true' || !!bestAct;
       if (!euMap.has(id)) {
         const stRaw = (r.status || '').split('/').pop();
         euMap.set(id, {
           id,
           com: r.com,
-          act: r.act || '',
+          act: bestAct,
           d: r.date || '',
           ld: r.date || '',
-          st: stRaw === 'PROP_ADOPTED' || r.act ? 'adopted' : (stRaw === 'PROP_WITHDRAWN' ? 'withdrawn' : 'pending'),
+          st: isAdp ? 'adopted' : (stRaw === 'PROP_WITHDRAWN' ? 'withdrawn' : 'pending'),
           t: plByCom.get(r.com) || '',
           te: enByCom.get(r.com) || '',
           ev: [],
@@ -371,7 +375,8 @@ async function main() {
         });
       } else {
         const cur = euMap.get(id);
-        if (!cur.act && r.act) { cur.act = r.act; cur.st = 'adopted'; }
+        if (!cur.act && bestAct) { cur.act = bestAct; cur.st = 'adopted'; }
+        else if (isAdp && cur.st === 'pending') cur.st = 'adopted';
         if (!cur.t && plByCom.get(r.com)) cur.t = plByCom.get(r.com);
         if (!cur.te && enByCom.get(r.com)) cur.te = enByCom.get(r.com);
         if (r.com < cur.com) { cur.com = r.com; if (r.date && (!cur.d || r.date < cur.d)) cur.d = r.date; }
@@ -384,12 +389,29 @@ async function main() {
       const code = (er.c || '').split('/').pop();
       if (!er.d || !code) continue;
       rec.ev.push([er.d, code]);
+      if (code === 'PUB_OJ' && rec.st === 'pending') rec.st = 'adopted';
       if (er.doc) {
         if (!councilDocsByProc.has(er.proc)) councilDocsByProc.set(er.proc, []);
         councilDocsByProc.get(er.proc).push([er.d, code, er.doc]);
       }
     }
     console.error(`  ${yr}: ${baseRows.length} procs, ${plRows.length} PL, ${enRows.length} EN, ${evRows.length} events`);
+  }
+
+  // Fallback recovery (non-OPTIONAL batch) for recently adopted NLE/COD procedures whose CELEX is only under dossier_contains_work
+  const missingActIds = [...euMap.values()].filter(r => !r.act && r.st !== 'withdrawn').map(r => r.id);
+  for (let i = 0; i < missingActIds.length; i += 60) {
+    const vals = missingActIds.slice(i, i + 60).map(id => `"${id}"^^xsd:string`).join(' ');
+    const rows = await sparql(P + `SELECT DISTINCT ?proc ?act WHERE {
+      VALUES ?proc { ${vals} }
+      ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+      ?d cdm:dossier_contains_work ?aw . ?aw cdm:resource_legal_id_celex ?act .
+      FILTER(REGEX(STR(?act), "^3202[1-6][RLD]"))
+    }`);
+    for (const r of rows) {
+      const rec = euMap.get(r.proc);
+      if (rec && !rec.act) { rec.act = r.act; rec.st = 'adopted'; }
+    }
   }
 
   // CRITICAL (Point 4): Fetch OFFICIAL FINAL PL & EN titles for ALL adopted EU acts (?aw = 3202x...)
@@ -409,6 +431,7 @@ async function main() {
     if (rec.ev.length) rec.ld = rec.ev[rec.ev.length - 1][0];
 
     const isSigned = rec.ev.some(([, c]) => c === 'SIGN_byEP_CONSIL' || c === 'ADP_ACT_byCONSIL' || c === 'PUB_OJ');
+    if (rec.ev.some(([, c]) => c === 'PUB_OJ') && rec.st === 'pending') rec.st = 'adopted';
     if (rec.act) {
       if (actPlMap.has(rec.act)) rec.t = actPlMap.get(rec.act);
       if (actEnMap.has(rec.act)) rec.te = actEnMap.get(rec.act);
@@ -632,7 +655,7 @@ async function main() {
       t: title,
       typ: clean(r['Typ dokumentu']).split('–')[0].trim(),
       org: clean(r['Organ odpowiedzialny']),
-      pl: clean(r['Planowane przyjęcie przez RM']).slice(0, 60),
+      pl: clean(r['Planowane przyjęcie przez RM']).slice(0, 180),
       st: clean(r['Status realizacji']).slice(0, 40),
       d: clean(r['Data publikacji']).slice(0, 10),
       g: capSent(goal, 760),
@@ -641,8 +664,6 @@ async function main() {
       eu: linkedEu,
       sj: '',
     };
-    const nk = normKey(title);
-    if (nk.length > 22 && !wplipByNormTitle.has(nk)) wplipByNormTitle.set(nk, obj);
     return obj;
   });
 
@@ -657,7 +678,7 @@ async function main() {
     }
     const title = clean(p.title);
     const finalTitle = clean(p.titleFinal || '');
-    const obj = {
+    return {
       n: String(p.number),
       t: (p.passed && p.ELI && finalTitle) ? `Ustawa ${finalTitle}` : title,
       to: title,
@@ -676,21 +697,13 @@ async function main() {
       // Compact pre-hydrated snapshot so recent/UE bills render in 0ms even without live API call!
       sn: null,
     };
-    if (obj.ini === 'r') {
-      const nk = normKey(title);
-      const wpMatch = wplipByNormTitle.get(nk);
-      if (wpMatch) {
-        obj.wp = wpMatch.n;
-        if (!wpMatch.sj) wpMatch.sj = obj.n;
-      }
-    }
-    return obj;
   });
 
-  // ELI details for enacted EU bills (~90 calls) + recent enacted bills for official titles
-  const ueWithEli = sejm.filter(s => s.ue && s.eli);
+  // ELI details for ALL enacted Sejm bills (fills promulgation, entryIntoForce & dated official titles for domestic + EU laws!)
+  const allWithEli = sejm.filter(s => s.eli);
   let eliEuLinks = 0;
-  await mapPool(ueWithEli, 16, async s => {
+  console.error(`  Fetching ELI promulgation & entry-into-force dates for ${allWithEli.length} enacted Sejm laws...`);
+  await mapPool(allWithEli, 10, async s => {
     const eli = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/${s.eli}`, 'application/json', 2, 15000);
     if (!eli) return;
     if (eli.title) s.t = clean(eli.title);
@@ -765,7 +778,7 @@ async function main() {
       v: lastVote ? {
         y: lastVote.yes ?? 0, n: lastVote.no ?? 0, a: lastVote.abstain ?? 0, np: lastVote.notParticipating ?? 0,
         sit: lastVote.sitting || 0, num: lastVote.votingNumber || 0, d: (lastVote.date || '').slice(0, 10),
-        pdf: (lastVote.links || []).find(l => l.rel === 'pdf' || /pdf$/i.test(l.href || ''))?.href || '',
+        pdf: (lastVote.links || []).find(l => l.rel === 'pdf' || /pdf$/i.test(l.href || ''))?.href || (lastVote.sitting && lastVote.votingNumber ? `https://api.sejm.gov.pl/sejm/term10/votings/${lastVote.sitting}/${lastVote.votingNumber}/pdf` : ''),
       } : null,
     };
 
@@ -783,6 +796,71 @@ async function main() {
       }
     }
   });
+
+  // Smart chronological + RM-adoption-date + title/content-token 1-to-1 WPLiP <-> Sejm matcher (eliminates backward & generic-title mismatches!)
+  const MONTHS_PL = { stycznia:'01', lutego:'02', marca:'03', kwietnia:'04', maja:'05', czerwca:'06', lipca:'07', sierpnia:'08', wrzesnia:'09', pazdziernika:'10', listopada:'11', grudnia:'12' };
+  const parseRmDate = pl => {
+    const s = clean(pl).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+    const m = s.match(/(\d{1,2})\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia)\s+(202\d)/);
+    if (m) return `${m[3]}-${MONTHS_PL[m[2]]}-${m[1].padStart(2, '0')}`;
+    const m2 = s.match(/(\d{2})\.(\d{2})\.(202\d)/);
+    if (m2) return `${m2[3]}-${m2[2]}-${m2[1]}`;
+    return '';
+  };
+  const STOP_TOK = new Set(['ustawy','ustawa','zmianie','projekt','rzadowy','niektorych','innych','ustaw','sprawie','dnia','oraz','przez','ktore','ktorych','dotyczy','celu','zakresie','zasad','zasady','przepisow','przepisy','systemu','polskiej','rzeczypospolitej','nowe','wprowadza','regulacje','zmiany']);
+  const tokensOf = s => new Set(normKey(s).split(' ').filter(w => w.length >= 4 && !STOP_TOK.has(w)));
+  const jaccard = (a, b) => {
+    if (!a.size || !b.size) return 0;
+    let inter = 0;
+    for (const x of a) if (b.has(x)) inter++;
+    return inter / (a.size + b.size - inter);
+  };
+  const wpMeta = wplip
+    .filter(w => !/Wycofany/i.test(w.st || ''))
+    .map(w => ({
+      w,
+      nk: normKey(w.t),
+      tt: tokensOf(w.t),
+      ct: tokensOf(`${w.t} ${w.g} ${w.es}`),
+      rmDate: parseRmDate(w.pl),
+      done: /Zrealizowany/i.test(w.st || '') || /ZREALIZOWANY|przyjęła/i.test(w.pl || ''),
+    }));
+  const pairScores = [];
+  for (const s of sejm) {
+    if (s.ini !== 'r') continue;
+    const snk = normKey(s.to || s.t);
+    const stt = tokensOf(s.to || s.t);
+    const sct = tokensOf(`${s.to || s.t} ${s.sn?.desc || ''}`);
+    for (const m of wpMeta) {
+      // HARD chronological guard: Wykaz RM entry cannot be published AFTER the bill already reached Sejm (allow 3-day gov.pl publishing lag only)
+      if (m.w.d && s.d && diffDays(m.w.d, s.d) < -3) continue;
+      // If RM adoption date is known, it must precede Sejm arrival by -3..+45 days!
+      let rmBonus = 0;
+      if (m.rmDate && s.d) {
+        const dd = diffDays(m.rmDate, s.d);
+        if (dd < -5 || dd > 60) continue;
+        if (dd >= -2 && dd <= 14) rmBonus = 55;
+        else rmBonus = 30;
+      }
+      const exactTitle = snk.length > 20 && snk === m.nk;
+      const tJac = exactTitle ? 1 : jaccard(stt, m.tt);
+      if (!exactTitle && tJac < 0.42) continue;
+      const cJac = jaccard(sct, m.ct);
+      let score = (exactTitle ? 55 : tJac * 45) + rmBonus + cJac * 40;
+      if (m.done) score += 10;
+      else if (s.d && diffDays(s.d, TODAY) > 90) score -= 22;
+      if (s.eu.length && m.w.eu.some(id => s.eu.includes(id))) score += 30;
+      if (score >= 58) pairScores.push({ s, w: m.w, score });
+    }
+  }
+  pairScores.sort((a, b) => b.score - a.score);
+  const usedSj = new Set(), usedWp = new Set();
+  for (const { s, w } of pairScores) {
+    if (usedSj.has(s.n) || usedWp.has(w.n)) continue;
+    usedSj.add(s.n); usedWp.add(w.n);
+    s.wp = w.n;
+    w.sj = s.n;
+  }
 
   // Bridge WPLiP -> Sejm -> EU
   for (const w of wplip) {
