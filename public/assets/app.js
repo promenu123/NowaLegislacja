@@ -1829,7 +1829,7 @@ window.__BOOT_APP__ = function () {
           <div class="side-card">
             <h3>Terminy i tempo prac</h3>
             <div class="kv-list">
-              <div class="kv-row full"><span class="k">Procedura unijna</span><span class="v">${esc(pm.label)} (${esc(pm.tp)})</span></div>
+              <div class="kv-row full"><span class="k">Procedura unijna</span><span class="v">${esc(pm.label)}</span></div>
               <div class="kv-row full"><span class="k">Termin wdrożenia w Polsce</span><span class="v ${x.dl?.length ? 'mono-v' : ''}" style="color:${isLate ? 'var(--red)' : 'inherit'}">${x.dl?.length ? x.dl.map(fmt).join(', ') : (isReg ? 'Stosowanie bezpośrednie (bez transpozycji)' : (showPlTrack ? 'Zostanie ustalony po przyjęciu aktu' : 'Nie dotyczy tego rodzaju aktu'))}</span></div>
               ${isDir || x.nim != null ? `<div class="kv-row full"><span class="k">Krajowe akty wdrożeniowe (Polska)</span><span class="v">${x.nim == null ? 'Brak danych w EUR-Lex' : (x.nim > 0 ? plPlural(x.nim, 'zgłoszony akt', 'zgłoszone akty', 'zgłoszonych aktów') : 'Brak zgłoszeń (0 aktów)')}</span></div>` : ''}
               <div class="kv-row full"><span class="k">Data stosowania w Unii Europejskiej</span><span class="v ${x.eif?.length ? 'mono-v' : ''}">${x.eif?.length ? x.eif.map(fmt).join(', ') : 'Nie określono jeszcze w EUR-Lex'}</span></div>
@@ -2195,6 +2195,7 @@ window.__BOOT_APP__ = function () {
 
       const cntFor = countries.filter(c => c.cls === 'for').length;
       const cntAgainst = countries.filter(c => c.cls === 'against').length;
+      const cntSplit = countries.filter(c => c.cls === 'split').length;
 
       const countryGridHtml = countries.length ? `
         <div class="vote-pl-pill">
@@ -2203,7 +2204,7 @@ window.__BOOT_APP__ = function () {
         </div>
         <div class="cgrid-head">
           <span>Głosy wg 27 państw UE</span>
-          <span>${cntFor} za · ${cntAgainst} przeciw</span>
+          <span>${cntFor} za${cntAgainst ? ' · ' + cntAgainst + ' przeciw' : ''}${cntSplit ? ' · ' + cntSplit + ' podział' : ''}</span>
         </div>
         <div class="cgrid">
           ${countries.map(c => `<span class="ctile ${c.cls} ${c.iso === 'PL' ? 'is-pl' : ''}" title="${esc(c.name)} (${esc(c.iso)}): ${c.f} za, ${c.a} przeciw, ${c.ab} wstrzymali się">${esc(c.iso)}</span>`).join('')}
