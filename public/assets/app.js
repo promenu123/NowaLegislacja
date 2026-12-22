@@ -2690,7 +2690,7 @@ window.__BOOT_APP__ = function () {
         <div class="atoz-card">
           <div class="track-head">
             <span class="track-title eu">${esc(trackTitle)}</span>
-            <span class="track-note">${isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'Dziennik Urzędowy UE · EUR-Lex' : 'Rejestr Komitologii / EUR-Lex')}</span>
+            <span class="track-note">${isRts ? 'ESA (EBA/ESMA/EIOPA) · RegDel / EUR-Lex' : (isIts ? 'ESA (EBA/ESMA/EIOPA) · EUR-Lex' : (isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'Dziennik Urzędowy UE · EUR-Lex' : 'Rejestr Komitologii / EUR-Lex')))}</span>
           </div>
           ${renderStepTrack(steps)}
           <div class="atoz-foot">
@@ -2702,10 +2702,10 @@ window.__BOOT_APP__ = function () {
       <div class="detail-grid">
         <div>
           <section class="dsec">
-            <div class="dsec-head"><h2>Przedmiot i kontekst prawny</h2><span class="xs muted">${isDel ? 'RegDel / EUR-Lex' : (isCouncilImpl ? 'Rada UE / EUR-Lex' : 'Komitologia / EUR-Lex')}</span></div>
+            <div class="dsec-head"><h2>Przedmiot i kontekst prawny</h2><span class="xs muted">${isRts ? 'ESA / RegDel / EUR-Lex' : (isIts ? 'ESA / EUR-Lex' : (isDel ? 'RegDel / EUR-Lex' : (isCouncilImpl ? 'Rada UE / EUR-Lex' : 'Komitologia / EUR-Lex')))}</span></div>
             ${s.sum
               ? renderDescription(s.sum, regUrl || eurlexUrl, regUrl ? 'Pełna karta w rejestrze RegDel' : 'Tekst w EUR-Lex')
-              : renderDescription(`${isDel ? 'Akt delegowany Komisji Europejskiej wydawany na podstawie upoważnienia zawartego w akcie podstawowym (art. 290 TFUE).' : (isCouncilImpl ? 'Akt wykonawczy Rady Unii Europejskiej przyjmowany bezpośrednio przez Radę na podstawie art. 291 ust. 2 TFUE (bez procedury komitologicznej).' : 'Akt wykonawczy Komisji Europejskiej przyjmowany w trybie komitologii (art. 291 TFUE, rozp. 182/2011).')} ${s.bTitle ? 'Akt podstawowy: ' + s.bTitle + '.' : ''}`, regUrl || s.u || eurlexUrl, regUrl ? 'Otwórz w rejestrze RegDel' : (s.u ? 'Otwórz w Rejestrze Komitologii' : 'Otwórz w EUR-Lex'))}
+              : renderDescription(`${isRts ? 'Regulacyjny standard techniczny (RTS) opracowany i skonsultowany przez właściwy europejski urząd nadzoru (EBA, EIOPA lub ESMA) oraz przyjęty przez Komisję Europejską jako akt delegowany z prawem sprzeciwu PE i Rady (art. 10–14 rozporządzeń ESA, art. 290 TFUE).' : (isIts ? 'Wykonawczy standard techniczny (ITS) opracowany i skonsultowany przez właściwy europejski urząd nadzoru (EBA, EIOPA lub ESMA) oraz przyjęty przez Komisję Europejską bez procedury komitologicznej (art. 15 rozporządzeń ESA, art. 291 TFUE).' : (isDel ? 'Akt delegowany Komisji Europejskiej wydawany na podstawie upoważnienia zawartego w akcie podstawowym (art. 290 TFUE).' : (isCouncilImpl ? 'Akt wykonawczy Rady Unii Europejskiej przyjmowany bezpośrednio przez Radę na podstawie art. 291 ust. 2 TFUE (bez procedury komitologicznej).' : 'Akt wykonawczy Komisji Europejskiej przyjmowany w trybie komitologii (art. 291 TFUE, rozp. 182/2011).')))} ${s.bTitle ? 'Akt podstawowy: ' + s.bTitle + '.' : ''}`, regUrl || s.u || eurlexUrl, regUrl ? 'Otwórz w rejestrze RegDel' : (s.u ? 'Otwórz w Rejestrze Komitologii' : 'Otwórz w EUR-Lex'))}
           </section>
 
           ${ev.length ? `<section class="dsec">
