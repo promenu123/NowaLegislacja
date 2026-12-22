@@ -954,7 +954,7 @@ async function main() {
     }
     const flat = [];
     const cmts = new Set();
-    let lastVote = null, textAfter3 = '', senPrint = '', d3 = '', consult = '', urgent = 0;
+    let lastVote = null, textAfter3 = '', senPrint = '', d3 = '', consult = '', urgent = det.urgencyStatus === 'URGENT' ? 1 : 0;
     let toPrez = '', prezSig = '', vetoDate = '', vetoPr = '', vetoRepPr = '', vetoRes = '', vetoResD = '';
     let tkPre = '', tkPost = '', hasSenPos = false, senDate = '', senPos = '', senBackDate = '', senDone = false;
     let inVeto = false;
