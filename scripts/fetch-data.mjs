@@ -446,8 +446,10 @@ async function main() {
       .sort((a, b) => a[0].localeCompare(b[0]));
     if (rec.ev.length) rec.ld = rec.ev[rec.ev.length - 1][0];
 
-    const isSigned = rec.ev.some(([, c]) => c === 'SIGN_byEP_CONSIL' || c === 'ADP_ACT_byCONSIL' || c === 'PUB_OJ');
-    if (rec.ev.some(([, c]) => c === 'PUB_OJ') && rec.st === 'pending') rec.st = 'adopted';
+    const isWithdrawn = rec.st === 'withdrawn' || rec.ev.some(([, c]) => c === 'WDW_byCOM' || c === 'WITHDRAW_byCOM');
+    if (isWithdrawn) rec.st = 'withdrawn';
+    const isSigned = !isWithdrawn && rec.ev.some(([, c]) => c === 'SIGN_byEP_CONSIL' || c === 'SIGN_BUD_byEP' || c === 'ADP_ACT_byCONSIL' || c === 'PUB_OJ');
+    if (!isWithdrawn && rec.ev.some(([, c]) => c === 'PUB_OJ') && rec.st === 'pending') rec.st = 'adopted';
     if (rec.act) {
       if (actPlMap.has(rec.act)) rec.t = actPlMap.get(rec.act);
       if (actEnMap.has(rec.act)) rec.te = actEnMap.get(rec.act);
@@ -500,11 +502,12 @@ async function main() {
 
   /* 2. ALL Adopted EU Delegated & Implementing Acts (2021–2026) + Live RegDel Delegated Acts (Art. 290 TFUE) */
   console.error('2/9 Fetching ALL adopted EU delegated & implementing acts + live RegDel Art. 290 scrutiny statuses...');
-  const secRows = await sparql(P + `SELECT DISTINCT ?base ?sub ?date WHERE {
+  const secRows = await sparql(P + `SELECT DISTINCT ?base ?sub ?date ?author WHERE {
     ?bw cdm:resource_legal_id_celex ?base . FILTER(REGEX(?base, "^3202[1-6][RL]"))
     ?sw cdm:resource_legal_based_on_resource_legal ?bw .
     ?sw cdm:resource_legal_id_celex ?sub . FILTER(REGEX(?sub, "^3202[1-6][RLD]"))
     OPTIONAL { ?sw cdm:work_date_document ?date }
+    OPTIONAL { ?sw cdm:work_created_by_agent ?author . FILTER(?author IN (<http://publications.europa.eu/resource/authority/corporate-body/CONSIL>, <http://publications.europa.eu/resource/authority/corporate-body/COM>)) }
   } ORDER BY DESC(?date)`);
   const subCelexes = [...new Set(secRows.map(r => r.sub))];
   console.error(`  Found ${subCelexes.length} unique secondary EU acts linked to base acts; fetching PL + EN titles...`);
@@ -526,15 +529,19 @@ async function main() {
   for (const r of secRows) {
     const tPl = secPlMap.get(r.sub) || secEnMap.get(r.sub) || r.sub;
     const tEn = secEnMap.get(r.sub) || '';
-    const isDel = /delegowan|delegated/i.test(tPl + ' ' + tEn);
-    const isImpl = /wykonawcz|implementing/i.test(tPl + ' ' + tEn);
+    const head = `${tPl.slice(0, 65)} | ${tEn.slice(0, 65)}`;
+    const isDel = /^(rozporządzenie|dyrektywa|decyzja)\s+delegowan|\|\s*(commission\s+)?delegated\b/i.test(head);
+    const isImpl = /^(rozporządzenie|dyrektywa|decyzja)\s+wykonawcz|\|\s*(commission|council)\s+implementing\b/i.test(head);
     if (!isDel && !isImpl) continue; // keep strictly delegated & implementing acts
     const k = isDel ? 'del' : 'impl';
+    const authCode = (r.author || '').split('/').pop();
+    const isCouncilAuth = authCode === 'CONSIL' || /^council\s+implementing\b/i.test(tEn);
     if (!secondaryMap.has(r.sub)) {
       secondaryMap.set(r.sub, {
         id: r.sub,
         c: r.sub,
         k,
+        ...(isCouncilAuth ? { auth: 'CONSIL' } : {}),
         d: (r.date || '').slice(0, 10),
         t: tPl,
         te: tEn,
@@ -543,6 +550,8 @@ async function main() {
         st: 'PUBLISHED',
         ph: 'PUBLICATION',
       });
+    } else if (isCouncilAuth) {
+      secondaryMap.get(r.sub).auth = 'CONSIL';
     }
     const pid = procByAct.get(r.base);
     if (pid && euMap.has(pid)) {
@@ -837,9 +846,18 @@ async function main() {
     }
     const title = clean(p.title);
     const finalTitle = clean(p.titleFinal || '');
+    const rawEli = clean(p.ELI || '');
+    const eliM = rawEli.match(/^(DU|MP)\/(\d{4})\/(\d+)/i);
+    const cleanEli = eliM ? `${eliM[1].toUpperCase()}/${eliM[2]}/${eliM[3]}` : '';
+    const isBillDoc = (p.documentType || '').toLowerCase() === 'projekt ustawy' && !cleanEli.startsWith('MP/');
+    let displayTitle = title;
+    if (p.passed && cleanEli && finalTitle) {
+      if (isBillDoc) displayTitle = /^ustawa\b/i.test(finalTitle) ? finalTitle : `Ustawa ${finalTitle}`;
+      else displayTitle = /^uchwała\b/i.test(finalTitle) ? finalTitle : `Uchwała Sejmu ${finalTitle}`;
+    }
     return {
       n: String(p.number),
-      t: (p.passed && p.ELI && finalTitle) ? `Ustawa ${finalTitle}` : title,
+      t: displayTitle,
       to: title,
       typ: p.documentType || '',
       ini: detectSejmInitiator(title, p.documentType),
@@ -847,7 +865,7 @@ async function main() {
       d: (p.processStartDate || '').slice(0, 10),
       cd: (p.closureDate || '').slice(0, 10),
       p: p.passed ? 1 : 0,
-      eli: p.ELI || '',
+      eli: cleanEli,
       du: p.displayAddress || '',
       prom: '',
       eif: '',

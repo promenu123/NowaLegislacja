@@ -181,18 +181,26 @@ window.__BOOT_APP__ = function () {
     ENDORS_DEC_NGT_INST_byEP: 'Mandat PE do trilogów',
     ENDORSE_CMT_DEC_NGTINST_byEP_PLEN: 'Mandat PE do trilogów',
     REF_toCMT_NGTINST_byEP_PLEN: 'Mandat PE (odesłane do trilogów)',
+    RJ_CMTDEC_NGTINST_byEP_PLEN: 'Odrzucono mandat PE (plenarna)',
     ADP_AGREE_1ST_byEP_CMT: 'Zgoda komisji PE (trilog)',
     ADP_R1_byEP: 'Stanowisko PE (I czyt.)',
     ADP_R1_POS_byEP: 'Stanowisko PE (I czyt.)',
     ADP_R2_byEP: 'Stanowisko PE (II czyt.)',
     APR_R2_POS_CONSIL_byEP: 'Zatwierdzenie PE (II czyt.)',
-    ANN_POSR1CONSIL_byEP: 'Stanowisko Rady w PE (II czyt.)',
+    ANN_POSR1CONSIL_byEP: 'II czytanie PE (3+1 mies.)',
+    ADP_CCPOSR1CONSIL_byCOM: 'Komunikat KE (II czyt.)',
+    ADP_OPR2AMEPE_byCOM: 'Opinia KE do poprawek PE (II czyt.)',
     ADP_POS_byEP: 'Stanowisko PE',
     AMEND_R1_byEP: 'Poprawki PE (I czyt.)',
+    AMEND_R2_byEP: 'Poprawki PE (II czyt.)',
     AMEND_byEP: 'Poprawki PE',
     DEC_byEP: 'Decyzja / opinia PE',
     VOTE_byEP: 'Głosowanie w PE',
     VOTE_byEP_CMT: 'Głosowanie komisji PE',
+    DEC_BUDACT_byCONSIL: 'Stanowisko Rady (budżet)',
+    POS_BUDACT_byEP: 'Stanowisko PE (budżet)',
+    SIGN_BUD_byEP: 'Podpis przewodniczącego PE',
+    APR_DEC_byCONSIL: 'Zatwierdzenie przez Radę UE',
     SIGN_byEP_CONSIL: 'Podpis PE i Rady',
     PUB_OJ: 'Publikacja w Dz.Urz. UE',
     WITHDRAW_byCOM: 'Wycofany przez KE',
@@ -210,7 +218,7 @@ window.__BOOT_APP__ = function () {
     if (code.includes('VOTE')) return 'Głosowanie PE';
     if (code.includes('REP')) return 'Sprawozdanie PE';
     if (code.includes('CONSIL')) return 'Rada UE';
-    if (code.includes('EP')) return 'Parlament Europejski';
+    if (/(^|_)(by|to)EP(_|$)|^EP_|_EP(_|$)/.test(code)) return 'Parlament Europejski';
     return code.replace(/_/g, ' ');
   }
 
@@ -374,15 +382,20 @@ window.__BOOT_APP__ = function () {
       councilBaseProcs.get(b).add(e.id);
     }
   }
-  function isSharedCouncilDoc(doc) {
+  function councilShareCount(doc) {
     const b = baseCouncilDoc(doc);
-    return !!(b && (councilBaseProcs.get(b)?.size || 0) >= 2);
+    return b ? (councilBaseProcs.get(b)?.size || 0) : 0;
+  }
+  function isSharedCouncilDoc(doc) {
+    return councilShareCount(doc) >= 2;
   }
 
   function isCouncilImplAct(s) {
     if (!s || s.k !== 'impl' || s.isComit) return false;
+    if (s.auth === 'CONSIL') return true;
     const tPl = String(s.t || '');
     const tEn = String(s.te || '');
+    if (/^council\s+implementing\b/i.test(tEn)) return true;
     if (/\bkomisj[ia]\b|\bcommission\b/i.test(tPl.slice(0, 70) + ' ' + tEn.slice(0, 70))) return false;
     return /\b(rozporządzenie|decyzja)\s+wykonawcz[ea]\s+rady\b/i.test(tPl) || /\bcouncil\s+implementing\s+(regulation|decision)\b/i.test(tEn);
   }
@@ -419,7 +432,7 @@ window.__BOOT_APP__ = function () {
     }
     if (s.ph === 'SCRUTINY') return { txt: `Okres kontroli PE/Rady (${s.sc || '2 mies.'})`, dot: 'amber', open: true };
     if (s.ph === 'PLANNING' || (s.d && s.d > TODAY) || /plans to\b/i.test(s.sum || '')) return { txt: 'Planowany (KE / grupa eksp.)', dot: 'blue', open: true };
-    return { txt: 'W toku (rejestr RegDel)', dot: 'blue', open: true };
+    return { txt: 'Brak danych z rejestru', dot: 'blue', open: true };
   }
 
   // Unified lookup for ALL Delegated Acts (Art. 290 TFUE) & Implementing Acts (Art. 291 TFUE / Comitology)
@@ -465,7 +478,9 @@ window.__BOOT_APP__ = function () {
     const epEvs = ev.filter(([, c]) => isEpEv(c));
     const triNegEvs = ev.filter(([, c]) => c === 'NGT_INST_byEP_CONSIL_COM');
     const triAgrEvs = ev.filter(([, c]) => /AGRPROV|AGREE/.test(c));
-    const formalEvs = ev.filter(([, c]) => /^(ADP_R1_POS_byEP|APR_R1_byCONSIL|ADP_R1_POS_byCONSIL|APR_R2_POS_CONSIL_byEP|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|ADP_R3_byCONSIL|SIGN_byEP_CONSIL|ADP_ACT_byCONSIL|ADP_FRM_byCONSIL)$/.test(c));
+    const triCouncilAgr = [...ev].reverse().find(([, c]) => /^(ENDORSE_AGRPROV_COREPER_byCONSIL|ENDORSE_AGRPROV_SPCO_byCONSIL|ENDORSE_AGRPROV_byCONSIL|ENDORS_AGREE_PROVIS_COREPER_byCONSIL)$/.test(c)) || null;
+    const triEpAgr = [...ev].reverse().find(([, c]) => /^(APR_AGRPROV_CONSIL_byEP_CMT|ADP_AGREE_1ST_byEP_CMT)$/.test(c)) || null;
+    const formalEvs = ev.filter(([, c]) => /^(ADP_R1_POS_byEP|APR_R1_byCONSIL|ADP_R1_POS_byCONSIL|APR_R2_POS_CONSIL_byEP|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|AMEND_R2_byEP|ADP_R3_byCONSIL|SIGN_byEP_CONSIL|SIGN_BUD_byEP|ADP_ACT_byCONSIL|ADP_FRM_byCONSIL|APR_DEC_byCONSIL)$/.test(c));
 
     const lastCouncil = councilEvs.slice(-1)[0] || null;
     const lastEP = epEvs.slice(-1)[0] || null;
@@ -474,28 +489,38 @@ window.__BOOT_APP__ = function () {
     const lastFormal = formalEvs.slice(-1)[0] || null;
 
     const councilMandateEv = [...ev].reverse().find(([, c]) => /^(ADP_MAND_NGT_INST_COREPER_byCONSIL|ADP_APPRGEN_byCONSIL|ADP_GENAPP_byCONSIL|ADP_NEGMAN_SPCOM_byCONSIL|ADP_R1_POS_byCONSIL)$/.test(c)) || null;
+    const partCouncilMandateEv = [...ev].reverse().find(([, c]) => /^(PART_APPRGEN_byCONSIL|ADP_PARNEGM_byCOREPER)$/.test(c)) || null;
     const fullCouncilMandate = !!councilMandateEv;
-    const partCouncilMandate = ev.some(([, c]) => /^(PART_APPRGEN_byCONSIL|ADP_PARNEGM_byCOREPER)$/.test(c));
-    const hasCouncilMandate = fullCouncilMandate || partCouncilMandate;
+    const partCouncilMandate = !!partCouncilMandateEv;
+    const hasCouncilMandate = fullCouncilMandate;
 
+    // Chronological EP mandate tracking: plenary rejection (RJ_CMTDEC_NGTINST_byEP_PLEN) rolls back mandate until re-granted!
     let epMandateIdx = -1;
     let epMandateEv = null;
+    let epMandateRejected = false;
     ev.forEach((e, i) => {
-      if (/^(ENDORSE_CMT_DEC_NGTINST_byEP_PLEN|ENDORS_DEC_NGT_INST_byEP|REF_toCMT_NGTINST_byEP_PLEN|ADP_R1_POS_byEP)$/.test(e[1])) {
+      if (e[1] === 'RJ_CMTDEC_NGTINST_byEP_PLEN') {
+        epMandateIdx = -1;
+        epMandateEv = null;
+        epMandateRejected = true;
+      } else if (/^(ENDORSE_CMT_DEC_NGTINST_byEP_PLEN|ENDORS_DEC_NGT_INST_byEP|REF_toCMT_NGTINST_byEP_PLEN|ADP_R1_POS_byEP)$/.test(e[1])) {
         epMandateIdx = i;
         epMandateEv = e;
+        epMandateRejected = false;
       }
     });
     const hasEpMandate = epMandateIdx >= 0;
+    const hasEpDecision = ev.some(([, c]) => /^(DEC_byEP|ADP_R1_POS_byEP|POS_BUDACT_byEP|SIGN_BUD_byEP)$/.test(c));
+    const inSecondReading = ev.some(([, c]) => /^(ADP_R1_POS_byCONSIL|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|AMEND_R2_byEP|APR_R2_POS_CONSIL_byEP)$/.test(c));
 
     const hasTrilogueNeg = triNegEvs.length > 0;
     const hasTrilogueAgree = triAgrEvs.length > 0;
-    const hasSigned = ev.some(([, c]) => c === 'SIGN_byEP_CONSIL' || c === 'ADP_ACT_byCONSIL' || c === 'ADP_FRM_byCONSIL') || (x.st === 'adopted' && !hasOJ);
+    const hasSigned = ev.some(([, c]) => /^(SIGN_byEP_CONSIL|SIGN_BUD_byEP|ADP_ACT_byCONSIL|ADP_FRM_byCONSIL|APR_DEC_byCONSIL)$/.test(c)) || (x.st === 'adopted' && !hasOJ);
 
     let formalIdx = -1;
     let lateAprIdx = -1;
     ev.forEach(([, c], i) => {
-      if (/^(SIGN_byEP_CONSIL|ADP_R1_POS_byCONSIL|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|APR_R2_POS_CONSIL_byEP|ADP_R3_byCONSIL)$/.test(c)) formalIdx = i;
+      if (/^(SIGN_byEP_CONSIL|SIGN_BUD_byEP|ADP_R1_POS_byCONSIL|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|AMEND_R2_byEP|APR_R2_POS_CONSIL_byEP|ADP_R3_byCONSIL)$/.test(c)) formalIdx = i;
       if (/^(APR_R1_byCONSIL|ADP_R1_POS_byEP)$/.test(c)) lateAprIdx = i;
     });
     const hasFormalStep = formalIdx >= 0 || (lateAprIdx > epMandateIdx && (hasTrilogueAgree || lateAprIdx === ev.length - 1));
@@ -508,17 +533,17 @@ window.__BOOT_APP__ = function () {
       if (hasFormalStep) phase = 'formal';
       else if (hasTrilogueAgree) phase = 'agree';
       else if (hasTrilogueNeg) phase = 'trilogue';
-      else if (hasCouncilMandate && hasEpMandate) phase = 'ready_trilogue';
+      else if (fullCouncilMandate && hasEpMandate) phase = 'ready_trilogue';
       else if (lastCouncil || lastEP) phase = 'chamber_work';
     } else if (lastCouncil || lastEP) {
       phase = 'chamber_work';
     }
 
     return {
-      tp, hasOJ, isWithdrawn, hasSigned, phase,
-      lastCouncil, lastEP, lastTriNeg, lastTriAgr, lastFormal,
-      councilMandateEv, fullCouncilMandate, partCouncilMandate, hasCouncilMandate,
-      epMandateEv, hasEpMandate, hasTrilogueNeg, hasTrilogueAgree, hasFormalStep,
+      tp, hasOJ, isWithdrawn, hasSigned, phase, inSecondReading, hasEpDecision,
+      lastCouncil, lastEP, lastTriNeg, lastTriAgr, triCouncilAgr, triEpAgr, lastFormal,
+      councilMandateEv, partCouncilMandateEv, fullCouncilMandate, partCouncilMandate, hasCouncilMandate,
+      epMandateEv, epMandateRejected, hasEpMandate, hasTrilogueNeg, hasTrilogueAgree, hasFormalStep,
     };
   }
 
@@ -534,17 +559,22 @@ window.__BOOT_APP__ = function () {
         return { txt: `W Sejmie · Druk ${x.sj[0]}`, dot: 'blue', open: true };
       }
       if (x.dl?.length && x.dl[0] >= TODAY) return { txt: `Wdrożenie do ${fmt(x.dl[0])}`, dot: 'amber', open: true };
-      return { txt: 'Przyjęty w UE', dot: 'green', open: false };
+      return { txt: 'Opublikowany w Dz.Urz. UE', dot: 'green', open: false };
     }
     if (eu.phase === 'signed') return { txt: 'Podpisany · czeka na Dz.Urz. UE', dot: 'green', open: true };
     if (eu.tp === 'COD') {
-      if (eu.phase === 'formal') return { txt: 'Przyjęcie formalne (PE i Rada)', dot: 'blue', open: true };
-      if (eu.phase === 'agree') return { txt: 'Porozumienie z trilogów', dot: 'blue', open: true };
+      if (eu.phase === 'formal') return { txt: eu.inSecondReading ? 'II czytanie w PE / Radzie' : 'Przyjęcie formalne (PE i Rada)', dot: 'blue', open: true };
+      if (eu.phase === 'agree') {
+        if (eu.triCouncilAgr && eu.triEpAgr) return { txt: 'Porozumienie z trilogów (Rada i PE)', dot: 'blue', open: true };
+        if (eu.triCouncilAgr) return { txt: 'Porozumienie z trilogów (COREPER)', dot: 'blue', open: true };
+        if (eu.triEpAgr) return { txt: 'Porozumienie z trilogów (komisja PE)', dot: 'blue', open: true };
+        return { txt: 'Porozumienie z trilogów', dot: 'blue', open: true };
+      }
       if (eu.phase === 'trilogue') return { txt: 'Trilogi w toku', dot: 'blue', open: true };
       if (eu.phase === 'ready_trilogue') return { txt: 'Gotowy do trilogów', dot: 'blue', open: true };
       if (eu.phase === 'chamber_work') {
         if (eu.fullCouncilMandate && !eu.hasEpMandate) return { txt: 'W toku · Parlament Europejski', dot: 'blue', open: true };
-        if (eu.hasEpMandate && !eu.fullCouncilMandate) return { txt: 'W toku · Rada UE', dot: 'blue', open: true };
+        if (eu.hasEpMandate && !eu.fullCouncilMandate) return { txt: eu.partCouncilMandate ? 'W toku · Rada UE (mandat częściowy)' : 'W toku · Rada UE', dot: 'blue', open: true };
         if (eu.lastCouncil && eu.lastEP) return { txt: 'Prace w Radzie UE i PE', dot: 'blue', open: true };
         if (eu.lastCouncil) return { txt: 'W toku · Rada UE', dot: 'blue', open: true };
         if (eu.lastEP) return { txt: 'W toku · Parlament Europejski', dot: 'blue', open: true };
@@ -1526,16 +1556,18 @@ window.__BOOT_APP__ = function () {
     const eurlexProp = `https://eur-lex.europa.eu/legal-content/${L_UP}/TXT/?uri=CELEX:${x.com}`;
     const eurlexAct = x.act ? `https://eur-lex.europa.eu/legal-content/${L_UP}/TXT/?uri=CELEX:${x.act}` : null;
     const ojDate = ev.find(([, c]) => c === 'PUB_OJ')?.[0] || (x.act ? x.ld : '');
-    const propEv = ev.find(([, c]) => c === 'ADP_PROPLEG_byCOM');
-    const propDate = propEv ? propEv[0] : x.d;
+    // Live OEIL check confirmed x.d (work_date_document) is the official Commission proposal adoption date (ADP_PROPLEG_byCOM is +1d interinstitutional transmission)
+    const propEv = ev.find(([, c]) => c === 'ADP_PROPLEG_byCOM' || c === 'ADP_byCOM');
+    const propDate = x.d || (propEv ? propEv[0] : '');
 
     // Direct verified UNIQUE Consilium PDFs (excluding shared COREPER meeting agendas like ST 17193 2026!) -> fast EU Law Tracker / OEIL (<400ms) -> EUR-Lex fallback
     const fastProcUrl = ltUrl || oeil || procUrl || '';
     const inTrilogueOrLater = ['ready_trilogue', 'trilogue', 'agree', 'formal', 'signed', 'oj'].includes(eu.phase);
     const pastTrilogue = ['agree', 'formal', 'signed', 'oj'].includes(eu.phase);
-    const triShared = isSharedCouncilDoc(x.tdoc);
+    const triShareCount = councilShareCount(x.tdoc);
+    const triShared = triShareCount >= 2;
     const councilShared = isSharedCouncilDoc(x.cdoc);
-    const hasUniqueTriPdf = !!(x.tdoc && x.tpdf && !triShared);
+    const hasUniqueTriPdf = !!(x.tdoc && x.tpdf && !triShared && (hasTrilogueAgree || pastTrilogue));
     const hasUniqueCouncilPdf = !!(x.cdoc && x.cpdf && !councilShared);
     const triLinkUrl = hasUniqueTriPdf ? consiliumPdfUrl(x.tdoc) : fastProcUrl;
     const triLinkLabel = hasUniqueTriPdf
@@ -1543,15 +1575,29 @@ window.__BOOT_APP__ = function () {
       : (inTrilogueOrLater ? (ltUrl ? 'Law Tracker' : 'Przebieg trilogów') : '');
     const councilDocUrl = hasUniqueCouncilPdf ? consiliumPdfUrl(x.cdoc) : fastProcUrl;
     const councilDocLabel = hasUniqueCouncilPdf
-      ? (pm.tp === 'COD' ? 'Mandat Rady (PDF)' : 'Dokument Rady (PDF)')
+      ? ((pm.tp === 'COD' && (eu.fullCouncilMandate || eu.partCouncilMandate)) ? 'Mandat Rady (PDF)' : 'Dokument Rady (PDF)')
       : (lastCouncil ? (ltUrl ? 'Law Tracker' : (oeil ? 'Karta OEIL' : 'Procedura UE')) : '');
-    const triAgreeMeta = !lastTriAgr ? 'Porozumienie wstępne'
-      : (lastTriAgr[1] === 'APR_AGRPROV_CONSIL_byEP_CMT' ? 'Zatw. w komisji PE'
-      : (lastTriAgr[1] === 'ENDORSE_AGRPROV_COREPER_byCONSIL' ? 'Zatw. w COREPER' : 'Porozumienie wstępne'));
+    const { triCouncilAgr, triEpAgr } = eu;
+    const triAgreeMeta = (triCouncilAgr && triEpAgr)
+      ? `Rada ${fmt(triCouncilAgr[0])} · PE ${fmt(triEpAgr[0])}`
+      : (triCouncilAgr ? 'Zatw. COREPER/Rada'
+      : (triEpAgr ? 'Zatw. komisja PE' : 'Porozumienie wstępne'));
+    const triAgreeDate = (triCouncilAgr && triEpAgr) ? '' : (triCouncilAgr?.[0] || triEpAgr?.[0] || lastTriAgr?.[0] || '');
 
     // Dynamic Polish track rule:
     const directRegNoPl = isReg && !firstWp && !firstSj;
     const showPlTrack = !directRegNoPl && (isDir || !!firstWp || !!firstSj);
+    const eifFirst = x.eif?.[0] || '';
+    const eifFuture = !!(eifFirst && eifFirst > TODAY);
+    const directRegStep = (idx) => ({
+      idx, n: 'Stosowanie w PL',
+      s: (hasOJ && !eifFuture) ? 'done' : ((hasOJ && eifFuture) ? 'cur' : 'pend'),
+      meta: hasOJ ? (eifFuture ? 'vacatio legis' : 'bezpośrednie') : 'po Dz.Urz. UE',
+      d: eifFirst,
+      url: eurlexAct || '',
+      linkLabel: eurlexAct ? 'Tekst UE' : '',
+      ext: true,
+    });
 
     // Build Treaty-Accurate Track 1 based on EU procedure code (COD vs CNS/APP vs NLE vs BUD)
     let trackEu = [];
@@ -1584,8 +1630,8 @@ window.__BOOT_APP__ = function () {
           s: councilDone ? 'done' : (lastCouncil ? 'cur' : 'pend'),
           meta: councilDone
             ? (eu.councilMandateEv ? evShort(eu.councilMandateEv[1]) : (lastCouncil ? evShort(lastCouncil[1]) : 'Mandat Rady UE'))
-            : (lastCouncil ? evShort(lastCouncil[1]) : 'oczekuje'),
-          d: (councilDone && eu.councilMandateEv) ? eu.councilMandateEv[0] : (lastCouncil ? lastCouncil[0] : ''),
+            : (eu.partCouncilMandateEv ? 'Mandat częściowy Rady' : (lastCouncil ? evShort(lastCouncil[1]) : 'oczekuje')),
+          d: (councilDone && eu.councilMandateEv) ? eu.councilMandateEv[0] : (eu.partCouncilMandateEv ? eu.partCouncilMandateEv[0] : (lastCouncil ? lastCouncil[0] : '')),
           url: councilDocUrl,
           linkLabel: councilDocLabel,
           ext: true,
@@ -1595,7 +1641,7 @@ window.__BOOT_APP__ = function () {
           s: epDone ? 'done' : (lastEP ? 'cur' : 'pend'),
           meta: epDone
             ? (eu.epMandateEv ? evShort(eu.epMandateEv[1]) : (lastEP ? evShort(lastEP[1]) : 'Mandat PE'))
-            : (lastEP ? evShort(lastEP[1]) : 'oczekuje'),
+            : (eu.epMandateRejected ? 'Mandat odrzucony na plenarnej' : (lastEP ? evShort(lastEP[1]) : 'oczekuje')),
           d: (epDone && eu.epMandateEv) ? eu.epMandateEv[0] : (lastEP ? lastEP[0] : ''),
           url: oeil || '',
           linkLabel: lastEP ? 'Karta PE' : '',
@@ -1611,7 +1657,7 @@ window.__BOOT_APP__ = function () {
               : (eu.phase === 'ready_trilogue'
                 ? 'Gotowe do trilogów'
                 : (pastTrilogue ? 'Zakończone' : 'przed trilogiem'))),
-          d: lastTriAgr ? lastTriAgr[0] : (lastTriNeg ? lastTriNeg[0] : ''),
+          d: hasTrilogueAgree ? triAgreeDate : (lastTriNeg ? lastTriNeg[0] : ''),
           url: (inTrilogueOrLater || hasUniqueTriPdf) ? triLinkUrl : '',
           linkLabel: (inTrilogueOrLater || hasUniqueTriPdf) ? triLinkLabel : '',
           ext: true,
@@ -1639,17 +1685,7 @@ window.__BOOT_APP__ = function () {
           ext: true,
         },
       ];
-      if (directRegNoPl) {
-        trackEu.push({
-          idx: 8, n: 'Stosowanie w PL',
-          s: hasOJ ? 'done' : 'pend',
-          meta: hasOJ ? 'bezpośrednie' : 'po Dz.Urz. UE',
-          d: x.eif?.[0] || '',
-          url: eurlexAct || '',
-          linkLabel: eurlexAct ? 'Tekst UE' : '',
-          ext: true,
-        });
-      }
+      if (directRegNoPl) trackEu.push(directRegStep(8));
       trackEuTitle = directRegNoPl
         ? `Ścieżka unijna (COD · 8 etapów · stosowanie bezpośrednie w Polsce)`
         : (showPlTrack
@@ -1658,7 +1694,7 @@ window.__BOOT_APP__ = function () {
     } else if (pm.tp === 'CNS' || pm.tp === 'APP') {
       // Art. 289(2) TFUE — Special Legislative Procedure: NO trilogues! Council decides after EP opinion (CNS) or consent (APP)
       const epStepName = pm.tp === 'APP' ? 'Zgoda PE (APP)' : 'Opinia PE (CNS)';
-      const councilAdoptEv = ev.find(([, c]) => /ADP_FRM_byCONSIL|ADP_ACT_byCONSIL/.test(c));
+      const councilAdoptEv = ev.find(([, c]) => /ADP_FRM_byCONSIL|ADP_ACT_byCONSIL|APR_DEC_byCONSIL/.test(c));
       trackEu = [
         {
           idx: 1, n: 'Konsultacje KE',
@@ -1680,7 +1716,7 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 3, n: epStepName,
-          s: hasOJ || hasSigned || councilAdoptEv ? 'done' : (lastEP ? 'cur' : 'pend'),
+          s: eu.hasEpDecision || hasOJ || hasSigned || councilAdoptEv ? 'done' : (lastEP ? 'cur' : 'pend'),
           meta: lastEP ? evShort(lastEP[1]) : (pm.tp === 'APP' ? 'wymagana zgoda PE' : 'konsultacja (niewiążąca)'),
           d: lastEP ? lastEP[0] : '',
           url: oeil || '',
@@ -1706,37 +1742,28 @@ window.__BOOT_APP__ = function () {
           ext: true,
         },
       ];
-      if (directRegNoPl) {
-        trackEu.push({
-          idx: 6, n: 'Stosowanie w PL',
-          s: hasOJ ? 'done' : 'pend',
-          meta: hasOJ ? 'bezpośrednie' : 'po Dz.Urz. UE',
-          d: x.eif?.[0] || '',
-          url: eurlexAct || '',
-          linkLabel: eurlexAct ? 'Tekst UE' : '',
-          ext: true,
-        });
-      }
+      if (directRegNoPl) trackEu.push(directRegStep(6));
       trackEuTitle = `Specjalna procedura ustawodawcza (${pm.tp} · bez trilogów · ${plPlural(trackEu.length, 'etap', 'etapy', 'etapów')})`;
     } else if (pm.tp === 'BUD') {
       // Art. 314 TFUE — EU Budgetary Procedure (4 steps)
       const budCon = ev.find(([, c]) => /DEC_BUDACT_byCONSIL|APR_DEC_byCONSIL|RECPN_PROP_COM_byCONSIL/.test(c));
       const budEp = ev.find(([, c]) => /POS_BUDACT_byEP|SIGN_BUD_byEP/.test(c));
+      const budSign = ev.find(([, c]) => c === 'SIGN_BUD_byEP');
       trackEu = [
         { idx: 1, n: 'Projekt budżetu KE', s: propDate ? 'done' : 'pend', meta: comHuman(x.com), d: propDate, url: eurlexProp, linkLabel: 'Tekst COM', ext: true },
         { idx: 2, n: 'Stanowisko Rady UE', s: hasOJ || hasSigned || budCon ? 'done' : (lastCouncil ? 'cur' : 'pend'), meta: budCon ? 'Stanowisko Rady' : 'Rada UE', d: budCon ? budCon[0] : '', url: oeil || procUrl || '', linkLabel: oeil ? 'Karta OEIL' : (procUrl ? 'Procedura UE' : ''), ext: true },
-        { idx: 3, n: 'Głosowanie w PE', s: hasOJ || hasSigned || budEp ? 'done' : (lastEP ? 'cur' : 'pend'), meta: budEp ? 'Przyjęte w PE' : 'Parlament UE', d: budEp ? budEp[0] : '', url: oeil || '', linkLabel: oeil ? 'Karta PE' : '', ext: true },
+        { idx: 3, n: 'Głosowanie i podpis PE', s: hasOJ || hasSigned || budEp ? 'done' : (lastEP ? 'cur' : 'pend'), meta: budSign ? 'Podpis przewodniczącego PE' : (budEp ? 'Stanowisko PE' : 'Parlament UE'), d: (budSign || budEp)?.[0] || '', url: oeil || '', linkLabel: oeil ? 'Karta PE' : '', ext: true },
         { idx: 4, n: 'Dz.Urz. UE', s: hasOJ ? 'done' : (eu.phase === 'signed' ? 'cur' : 'pend'), meta: x.act ? actHuman(x.act) : (eu.phase === 'signed' ? 'czeka na publikację' : 'Publikacja budżetu'), d: ojDate, url: eurlexAct || oeil || procUrl || '', linkLabel: eurlexAct ? 'Dz.Urz. UE' : '', ext: true },
       ];
       trackEuTitle = 'Procedura budżetowa UE (BUD · art. 314 TFUE · 4 etapy)';
     } else {
       // NLE — Non-Legislative Council Procedure (NO trilogues; include EP step ONLY if EP participates!)
-      const councilAdoptEv = ev.find(([, c]) => /ADP_FRM_byCONSIL|ADP_ACT_byCONSIL/.test(c));
+      const councilAdoptEv = ev.find(([, c]) => /ADP_FRM_byCONSIL|ADP_ACT_byCONSIL|APR_DEC_byCONSIL/.test(c));
       const hasEpInNle = !!lastEP;
       let idx = 1;
       trackEu.push({ idx: idx++, n: 'Wniosek KE', s: propDate ? 'done' : 'pend', meta: comHuman(x.com), d: propDate, url: eurlexProp, linkLabel: 'Tekst COM', ext: true });
       if (hasEpInNle) {
-        trackEu.push({ idx: idx++, n: 'Zgoda / opinia PE', s: hasOJ || hasSigned || councilAdoptEv ? 'done' : 'cur', meta: evShort(lastEP[1]), d: lastEP[0], url: oeil || '', linkLabel: 'Karta PE', ext: true });
+        trackEu.push({ idx: idx++, n: 'Zgoda / opinia PE', s: eu.hasEpDecision || hasOJ || hasSigned || councilAdoptEv ? 'done' : 'cur', meta: evShort(lastEP[1]), d: lastEP[0], url: oeil || '', linkLabel: 'Karta PE', ext: true });
       }
       trackEu.push({
         idx: idx++, n: 'Prace w Radzie UE',
@@ -1765,14 +1792,27 @@ window.__BOOT_APP__ = function () {
         linkLabel: eurlexAct ? 'Dz.Urz. UE' : '',
         ext: true,
       });
-      if (directRegNoPl) {
-        trackEu.push({ idx: idx++, n: 'Stosowanie w PL', s: hasOJ ? 'done' : 'pend', meta: hasOJ ? 'bezpośrednie' : 'po Dz.Urz. UE', d: x.eif?.[0] || '', url: eurlexAct || '', linkLabel: eurlexAct ? 'Tekst UE' : '', ext: true });
-      }
+      if (directRegNoPl) trackEu.push(directRegStep(idx++));
       trackEuTitle = `Procedura nieustawodawcza Rady UE (NLE · ${hasEpInNle ? 'z udziałem PE' : 'bez udziału PE'} · ${plPlural(trackEu.length, 'etap', 'etapy', 'etapów')})`;
     }
 
+    // Withdrawn EU procedure (WDW_byCOM / WITHDRAW_byCOM): freeze all uncompleted stages as 'na'
+    const wdwEv = isWithdrawn ? [...ev].reverse().find(([, c]) => /WDW_byCOM|WITHDRAW_byCOM/.test(c)) : null;
+    if (isWithdrawn) {
+      for (const st of trackEu) {
+        if (st.s === 'cur') {
+          st.s = 'na';
+          st.meta = st.meta ? `${st.meta} (przerwane)` : 'wycofany przez KE';
+        } else if (st.s === 'pend') {
+          st.s = 'na';
+          st.meta = 'nie dotyczy (wycofany)';
+          st.d = '';
+        }
+      }
+    }
+
     // Track 2: Polish Implementation / Transposition (ONLY when directive OR linked Polish bill exists!)
-    const plDone = !!(firstSj?.du || (isDir && x.nim > 0) || (directRegNoPl && hasOJ));
+    const plDone = !!(firstSj?.du || (isDir && x.nim > 0) || (directRegNoPl && hasOJ && !eifFuture));
     const plPriorDone = !!(isDir && x.nim > 0 && !firstSj && !firstWp);
     const sn = firstSj?.sn || null;
     const plSenDone = !!(sn?.senDone || sn?.toPrez || sn?.prez || firstSj?.du);
@@ -2001,7 +2041,7 @@ window.__BOOT_APP__ = function () {
           </div>` : ''}
 
           <div class="atoz-foot">
-            <span><b>Ostatni krok:</b> ${esc(lastSummary)}${directRegNoPl ? (hasOJ ? ' Rozporządzenie obowiązuje w Polsce bezpośrednio — jeśli rząd doda ustawę uzupełniającą, ścieżka polska rozwinie się automatycznie.' : ' Po publikacji w Dz.Urz. UE rozporządzenie będzie stosowane w Polsce bezpośrednio.') : ''}${isLate ? ` <span style="color:var(--red);font-weight:700">Termin wdrożenia minął ${fmt(dl)} (${diffDays(dl, TODAY)} dni temu).</span>` : ''}</span>
+            <span><b>Ostatni krok:</b> ${esc(lastSummary)}${isWithdrawn ? ` Wniosek wycofany przez Komisję Europejską${wdwEv?.[0] ? ' (' + fmt(wdwEv[0]) + ')' : ''} — dalsze etapy nie dotyczą.` : (directRegNoPl ? (hasOJ ? (eifFuture ? ` Rozporządzenie opublikowane w Dz.Urz. UE — zacznie być stosowane w Polsce bezpośrednio od ${fmt(eifFirst)} (vacatio legis).` : ' Rozporządzenie obowiązuje w Polsce bezpośrednio — jeśli rząd doda ustawę uzupełniającą, ścieżka polska rozwinie się automatycznie.') : ' Po publikacji w Dz.Urz. UE rozporządzenie będzie stosowane w Polsce bezpośrednio.') : '')}${isLate ? ` <span style="color:var(--red);font-weight:700">Termin wdrożenia minął ${fmt(dl)} (${diffDays(dl, TODAY)} dni temu).</span>` : ''}</span>
             ${plPingPong ? '<span class="pingpong-note">↩ Ustawa była w Senacie i wróciła do Sejmu z poprawkami</span>' : ''}
           </div>
         </div>
@@ -2089,7 +2129,7 @@ window.__BOOT_APP__ = function () {
               ${x.tdoc ? (hasUniqueTriPdf
                 ? `<div class="kv-row"><span class="k">Dokument porozumienia</span><span class="v"><a class="ext-link" href="${esc(consiliumPdfUrl(x.tdoc))}" target="_blank" rel="noopener">${esc(x.tdoc)} (PDF) ${ICO_EXT}</a></span></div>`
                 : (x.tpdf
-                  ? `<div class="kv-row"><span class="k">Porządek COREPER</span><span class="v"><a class="ext-link" href="${esc(consiliumPdfUrl(x.tdoc))}" target="_blank" rel="noopener">${esc(x.tdoc)} (PDF) ${ICO_EXT}</a></span></div>`
+                  ? `<div class="kv-row"><span class="k">Porządek COREPER</span><span class="v"><a class="ext-link" href="${esc(consiliumPdfUrl(x.tdoc))}" target="_blank" rel="noopener">${esc(x.tdoc)} (PDF) ${ICO_EXT}</a>${triShared ? ` <span class="muted">(wspólny dla ${triShareCount} spraw)</span>` : ''}</span></div>`
                   : `<div class="kv-row"><span class="k">Dokument Rady</span><span class="v">${esc(x.tdoc)} <span class="muted">(niepubliczny)</span></span></div>`)) : ''}
               ${hys ? `<div class="kv-row"><span class="k">Have Your Say</span><span class="v">#${hys.id}</span></div>` : ''}
             </div>
@@ -2165,11 +2205,11 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 2, n: 'Konsultacje (4 tyg.)',
-          s: dFb ? 'done' : (notYetAdopted ? 'pend' : (s.st === 'ADOPTED_URGENCY_PROCEDURE' ? 'na' : 'done')),
-          meta: dFb ? 'Have Your Say' : (s.st === 'ADOPTED_URGENCY_PROCEDURE' ? 'tryb pilny' : (notYetAdopted ? 'przed przyjęciem' : 'konsultacje KE')),
+          s: dFb ? 'done' : (notYetAdopted ? 'pend' : 'na'),
+          meta: dFb ? 'Have Your Say' : (s.st === 'ADOPTED_URGENCY_PROCEDURE' || s.st === 'PUBLISHED_URGENCY_PROCEDURE' ? 'tryb pilny (wyłączenie)' : (notYetAdopted ? 'przed przyjęciem' : 'brak wpisu / wyłączenie')),
           d: dFb,
-          url: regUrl,
-          linkLabel: regUrl && dFb ? 'RegDel' : '',
+          url: dFb ? regUrl : '',
+          linkLabel: (dFb && regUrl) ? 'RegDel' : '',
           ext: true,
         },
         {
@@ -2186,7 +2226,7 @@ window.__BOOT_APP__ = function () {
           s: isObjected ? 'late' : (isScrutiny ? 'cur' : (isPublished || s.st === 'SCRUTINY_FINISHED' ? 'done' : 'pend')),
           meta: isObjected
             ? 'Sprzeciw (weto) PE/Rady'
-            : (isScrutiny ? `Okres sprzeciwu (${s.sc || '2 mies.'})` : (isPublished ? `Brak sprzeciwu (${s.sc || '2 mies.'})` : `Okno ${s.sc || '2 mies.'}`)),
+            : (isScrutiny ? `Okres sprzeciwu (${s.sc || '2 mies.'})` : (isPublished ? (s.st === 'PUBLISHED_URGENCY_PROCEDURE' ? 'Tryb pilny (kontrola następcza)' : `Brak sprzeciwu (${s.sc || '2 mies.'})`) : `Okno ${s.sc || '2 mies.'}`)),
           d: dObj || dExt || '',
           url: regUrl,
           linkLabel: regUrl ? (isObjected ? 'Decyzja sprzeciwu' : 'Status kontroli') : '',
@@ -2221,9 +2261,8 @@ window.__BOOT_APP__ = function () {
           s: isPublished ? 'done' : 'cur',
           meta: 'Art. 291 ust. 2 TFUE (bez komitologii)',
           d: pastDate,
-          url: eurlexUrl || '',
+          url: '',
           linkLabel: '',
-          ext: true,
         },
         {
           idx: 3, n: 'Dz.Urz. UE i stosowanie',
@@ -2922,7 +2961,7 @@ window.__BOOT_APP__ = function () {
 
         <div class="atoz-card">
           <div class="track-head">
-            <span class="track-title">Ścieżka legislacyjna w Polsce (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · ${esc(pk.isBill ? (pk.isBudget ? 'ustawa budżetowa' : ini.label) : pk.short)})</span>
+            <span class="track-title">${pk.isBill ? `Ścieżka legislacyjna w Polsce (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · ${esc(pk.isBudget ? 'ustawa budżetowa' : ini.label)})` : `Przebieg sprawy w Sejmie RP (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · tryb nieustawodawczy)`}</span>
             <span class="track-note">${linkedEu.length ? `Wdrażany akt UE: ${linkedEu.map(e => e.id).join(', ')}` : esc(pk.note)}</span>
           </div>
           <div id="sejm-pipe">${renderStepTrack(initSteps)}</div>
@@ -3298,6 +3337,19 @@ window.__BOOT_APP__ = function () {
         <tr><td><a class="ext-link" href="https://www.gov.pl/web/premier/wplip-rm" target="_blank" rel="noopener"><b>KPRM · Wykaz prac legislacyjnych RM</b> ${ICO_EXT}</a></td><td class="small">Wszystkie ${s.wplipTotal} wpisów (ustawy U*, rozporządzenia R*, uchwały/dokumenty I*) z oficjalnego pliku CSV oraz wyszukiwarka <a class="ext-link" href="https://legislacja.rcl.gov.pl/lista" target="_blank" rel="noopener">RCL ${ICO_EXT}</a></td><td class="small">Informacja publiczna</td></tr>
         <tr><td><a class="ext-link" href="https://www.sejm.gov.pl/Sejm10.nsf/proces.xsp" target="_blank" rel="noopener"><b>Sejm RP · Dziennik Ustaw · Monitor Polski</b> ${ICO_EXT}</a></td><td class="small">Wszystkie ${s.sejmTotal} procesów X kadencji (API Sejmu), druki i uchwały Senatu, teksty po III czytaniu, <a class="ext-link" href="https://dziennikustaw.gov.pl/DU" target="_blank" rel="noopener">Dziennik Ustaw ${ICO_EXT}</a> oraz <a class="ext-link" href="https://monitorpolski.gov.pl/MP" target="_blank" rel="noopener">Monitor Polski ${ICO_EXT}</a></td><td class="small">Art. 4 pr. aut.</td></tr>
       </tbody></table></div>
+
+      <h2 class="mb-1" style="font-size:18px;font-weight:800">Podstawy prawne ścieżek legislacyjnych (stan: grudzień 2026)</h2>
+      <p class="small muted mb-2">Logika etapów w ${esc(CFG.brand)} odwzorowuje aktualnie obowiązujące traktaty, rozporządzenia i regulaminy instytucji UE i RP oraz słowniki <a class="ext-link" href="https://op.europa.eu/en/web/eu-vocabularies" target="_blank" rel="noopener">EU Vocabularies ${ICO_EXT}</a> (Event, Procedure, Procedure Phase, Resource Type, Corporate Body).</p>
+      <div class="tablewrap mb-3"><table class="ed"><thead><tr><th>Poziom / akt</th><th>Identyfikator (t.j. / skons.)</th><th>Co reguluje w ścieżce</th></tr></thead><tbody>
+        <tr><td><a class="ext-link" href="https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:12016E/TXT" target="_blank" rel="noopener"><b>TFUE i TUE (z Protokołami nr 1 i 2)</b> ${ICO_EXT}</a></td><td class="mono xs">12016E / 12016M</td><td class="small">Procedura zwykła COD (art. 294), specjalne CNS/APP (art. 289), akty delegowane (art. 290), wykonawcze KE i Rady (art. 291), publikacja (art. 297), budżet (art. 314), pomocniczość 8 tyg.</td></tr>
+        <tr><td><a class="ext-link" href="https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024D3080" target="_blank" rel="noopener"><b>Regulamin KE (Decyzja 2024/3080)</b> ${ICO_EXT}</a></td><td class="mono xs">32024D3080</td><td class="small">Przyjmowanie wniosków COM w Kolegium KE (od XII 2024 r.)</td></tr>
+        <tr><td><a class="ext-link" href="https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:02009D0937-20260101" target="_blank" rel="noopener"><b>Regulamin Rady UE · Regulamin PE (10. kad.)</b> ${ICO_EXT}</a></td><td class="mono xs">02009D0937-20260101</td><td class="small">Grupy robocze, COREPER, mandaty negocjacyjne, czytania w PE (<a class="ext-link" href="https://www.europarl.europa.eu/doceo/document/lastrules/TOC_PL.html" target="_blank" rel="noopener">Regulamin PE ${ICO_EXT}</a>)</td></tr>
+        <tr><td><a class="ext-link" href="https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32011R0182" target="_blank" rel="noopener"><b>Rozp. 182/2011 · Porozumienie 2016</b> ${ICO_EXT}</a></td><td class="mono xs">32011R0182 · 32016Q0512(01)</td><td class="small">Komitologia KE (art. 4–6), trilogi, oceny skutków i tabele korelacji (<a class="ext-link" href="https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32016Q0512(01)" target="_blank" rel="noopener">Porozumienie 2016 ${ICO_EXT}</a>)</td></tr>
+        <tr><td><a class="ext-link" href="https://dziennikustaw.gov.pl/DU/1997/483" target="_blank" rel="noopener"><b>Konstytucja RP</b> ${ICO_EXT}</a></td><td class="mono xs">Dz.U. 1997 poz. 483</td><td class="small">Ustawy (art. 118–123), rozporządzenia RM (art. 92), uchwały RM (art. 93), budżet (art. 219–225), ogłoszenie (art. 88)</td></tr>
+        <tr><td><a class="ext-link" href="https://dziennikustaw.gov.pl/DU/2024/1379" target="_blank" rel="noopener"><b>Ustawa o współpracy w sprawach UE · KSE · Lobbing</b> ${ICO_EXT}</a></td><td class="mono xs">DU/2024/1379 · DU/2024/562 · DU/2026/936</td><td class="small">Most UE → Polska (RM, Prezydent, Sejm, Senat), Komitet ds. Europejskich (<a class="ext-link" href="https://dziennikustaw.gov.pl/DU/2024/562" target="_blank" rel="noopener">KSE ${ICO_EXT}</a>) i Wykaz prac RM (<a class="ext-link" href="https://dziennikustaw.gov.pl/DU/2026/936" target="_blank" rel="noopener">Lobbing ${ICO_EXT}</a>)</td></tr>
+        <tr><td><a class="ext-link" href="https://monitorpolski.gov.pl/MP/2026/404" target="_blank" rel="noopener"><b>Regulaminy RM, Sejmu, Senatu i ZTP</b> ${ICO_EXT}</a></td><td class="mono xs">MP/2026/404 · MP/2026/573 · MP/2025/1251 · DU/2026/300</td><td class="small">14 etapów RCL (RM), tryb sejmowy (<a class="ext-link" href="https://monitorpolski.gov.pl/MP/2026/573" target="_blank" rel="noopener">Sejm ${ICO_EXT}</a>), Senat 30/20 dni (<a class="ext-link" href="https://monitorpolski.gov.pl/MP/2025/1251" target="_blank" rel="noopener">Senat ${ICO_EXT}</a>) i Zasady techniki prawodawczej (<a class="ext-link" href="https://dziennikustaw.gov.pl/DU/2026/300" target="_blank" rel="noopener">ZTP ${ICO_EXT}</a>)</td></tr>
+      </tbody></table></div>
+
       <div class="box small">
         <p style="margin-top:0"><b>Zastrzeżenie prawne:</b> ${esc(CFG.brand)} ma charakter wyłącznie informacyjny i nie stanowi porady prawnej. Wiążące są wyłącznie akty opublikowane w Dzienniku Urzędowym UE, Dzienniku Ustaw RP oraz Monitorze Polskim.</p>
         <p style="margin-bottom:0"><b>Prywatność i RODO:</b> ${esc(opName)}${opEmail ? ' · ' + esc(opEmail) : ''}. Serwis nie używa ciasteczek śledzących, pikseli reklamowych ani zewnętrznych czcionek CDN; lista „Obserwowane” zapisuje się wyłącznie lokalnie w przeglądarce użytkownika.</p>

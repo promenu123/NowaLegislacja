@@ -1,0 +1,31 @@
+{
+  "verifiedAt": "2026-12-22",
+  "eu": [
+    { "name": "Traktat o Unii Europejskiej (TUE)", "baseCelex": "12016M", "latest": "12016M/TXT", "scope": "Kompetencje instytucji, inicjatywa, rewizja traktatów", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:12016M/TXT" },
+    { "name": "Traktat o funkcjonowaniu UE (TFUE)", "baseCelex": "12016E", "latest": "12016E/TXT", "scope": "Art. 288–291, 294 (COD), 297 (Dz.Urz. UE), 314 (budżet)", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:12016E/TXT" },
+    { "name": "Protokół nr 1 i Protokół nr 2 do Traktatów", "baseCelex": "12016E/PRO/02", "latest": "12016E/PRO/02", "scope": "Rola parlamentów narodowych, badanie pomocniczości (8 tyg.)", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:12016E/PRO/02" },
+    { "name": "Regulamin Komisji Europejskiej (Decyzja 2024/3080)", "baseCelex": "32024D3080", "latest": "32024D3080", "scope": "Przyjmowanie wniosków COM w Kolegium KE (od XII 2024)", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024D3080" },
+    { "name": "Regulamin Rady UE (Decyzja 2009/937/UE)", "baseCelex": "32009D0937", "latest": "02009D0937-20260101", "scope": "Grupy robocze, COREPER, podejście ogólne, głosowania Rady", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:02009D0937-20260101" },
+    { "name": "Regulamin Parlamentu Europejskiego (10. kadencja)", "baseCelex": "", "latest": "2024–2029", "scope": "Komisje, sprawozdawcy, mandaty do trilogów, czytania plenarne", "url": "https://www.europarl.europa.eu/doceo/document/lastrules/TOC_PL.html" },
+    { "name": "Rozporządzenie (UE) nr 182/2011 (komitologia)", "baseCelex": "32011R0182", "latest": "32011R0182", "scope": "Procedura doradcza (art. 4) i sprawdzająca (art. 5) aktów wykonawczych KE", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32011R0182" },
+    { "name": "Porozumienie międzyinstytucjonalne o lepszym stanowieniu prawa", "baseCelex": "32016Q0512(01)", "latest": "32016Q0512(01)", "scope": "Trilogi, oceny skutków, akty delegowane/wykonawcze, tabele korelacji", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32016Q0512(01)" },
+    { "name": "Rozporządzenie Rady (UE) nr 216/2013", "baseCelex": "32013R0216", "latest": "02013R0216-20240314", "scope": "Elektroniczna publikacja Dziennika Urzędowego UE (seria L)", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:02013R0216-20240314" }
+  ],
+  "pl": [
+    { "name": "Konstytucja Rzeczypospolitej Polskiej", "baseEli": "DU/1997/483", "latestEli": "DU/1997/483", "scope": "Art. 88, 92, 93, 118–123, 219–225 (ustawy, rozporządzenia, budżet, tryb pilny)", "url": "https://dziennikustaw.gov.pl/DU/1997/483" },
+    { "name": "Ustawa o współpracy RM z Prezydentem RP oraz Sejmem i Senatem w sprawach UE", "baseEli": "DU/2010/1395", "latestEli": "DU/2024/1379", "scope": "Most UE → Polska: stanowisko rządu w Radzie UE, pomocniczość, rola Prezydenta", "url": "https://dziennikustaw.gov.pl/DU/2024/1379" },
+    { "name": "Ustawa o Komitecie do Spraw Europejskich", "baseEli": "DU/2009/1277", "latestEli": "DU/2024/562", "scope": "Koordynacja transpozycji i badanie zgodności projektów z prawem UE (etap 6 RCL)", "url": "https://dziennikustaw.gov.pl/DU/2024/562" },
+    { "name": "Ustawa o działalności lobbingowej w procesie stanowienia prawa", "baseEli": "DU/2005/1414", "latestEli": "DU/2026/936", "scope": "Wykaz prac legislacyjnych RM (UC/UD), zgłoszenia lobbingowe, wysłuchania publiczne", "url": "https://dziennikustaw.gov.pl/DU/2026/936" },
+    { "name": "Regulamin pracy Rady Ministrów (Uchwała nr 190)", "baseEli": "MP/2013/979", "latestEli": "MP/2026/404", "scope": "14 etapów Rządowego Procesu Legislacyjnego (RCL), OSR, projekty wykonujące prawo UE", "url": "https://monitorpolski.gov.pl/MP/2026/404" },
+    { "name": "Regulamin Sejmu Rzeczypospolitej Polskiej", "baseEli": "MP/1992/185", "latestEli": "MP/2026/573", "scope": "I–III czytanie, odrębny tryb dla ustaw UE, stanowisko Senatu, weto Prezydenta", "url": "https://monitorpolski.gov.pl/MP/2026/573" },
+    { "name": "Regulamin Senatu", "baseEli": "MP/1991/11", "latestEli": "MP/2025/1251", "scope": "Termin 30 dni (20 dni dla budżetu), poprawki i odrzucenie ustawy, opiniowanie projektów UE", "url": "https://monitorpolski.gov.pl/MP/2025/1251" },
+    { "name": "Ustawa o ogłaszaniu aktów normatywnych i Zasady techniki prawodawczej", "baseEli": "DU/2000/718", "latestEli": "DU/2026/300", "scope": "Ogłaszanie w Dz.U./M.P., vacatio legis (14 dni), odnośnik nr 1 o wdrażaniu dyrektyw UE", "url": "https://dziennikustaw.gov.pl/DU/2026/300" }
+  ],
+  "vocabularies": [
+    { "name": "Event", "uri": "http://publications.europa.eu/resource/authority/event" },
+    { "name": "Procedure", "uri": "http://publications.europa.eu/resource/authority/procedure" },
+    { "name": "Procedure Phase", "uri": "http://publications.europa.eu/resource/authority/procedure-phase" },
+    { "name": "Resource Type", "uri": "http://publications.europa.eu/resource/authority/resource-type" },
+    { "name": "Corporate Body", "uri": "http://publications.europa.eu/resource/authority/corporate-body" }
+  ]
+}
