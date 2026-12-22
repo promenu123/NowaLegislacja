@@ -624,6 +624,7 @@ function humanEuEvPl(code) {
 
 function classifySectorTags(text) {
   const s = String(text || '');
+  const isEhds = /2025\/327|32025R0327|2022\/0140\/COD|\bC131500\b|HealthData@EU|MyHealth@EU|European Health Data Space|europejskiej przestrzeni danych dotyczących zdrowia/i.test(s);
   const tags = [];
   if (/\bppwr\b|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|\buc100\b|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/i.test(s)) tags.push({ sector: 'industry', tag: 'PPWR / ROP' });
   if (/\bespr\b|2024\/1781|32024R1781|ecodesign for sustainable|ekoprojekt/i.test(s)) tags.push({ sector: 'industry', tag: 'ESPR' });
@@ -631,7 +632,7 @@ function classifySectorTags(text) {
   if (/\beudr\b|2023\/1115|32023R1115|deforestation|wylesian/i.test(s)) tags.push({ sector: 'industry', tag: 'EUDR' });
   if (/2023\/1542|32023R1542|batteries and waste batteries|baterii i zużytych baterii/i.test(s)) tags.push({ sector: 'industry', tag: 'Baterie' });
   if (/\breach\b|1907\/2006|1272\/2008|\bclp\b|chemikali|substancj.*chemiczn/i.test(s)) tags.push({ sector: 'industry', tag: 'REACH / CLP' });
-  if (/cyber resilience|2024\/2847|32024R2847|odporności cybernetyczn|\bcra\b.*(?:product|cyber|module|sbom)/i.test(s)) tags.push({ sector: 'cyber', tag: 'CRA' });
+  if (!isEhds && /cyber resilience|2024\/2847|32024R2847|odporności cybernetyczn|\bcra\b.*(?:product|cyber|module|sbom)/i.test(s)) tags.push({ sector: 'cyber', tag: 'CRA' });
   if (/2022\/2555|32022L2555|\bnis\s?2\b|krajow.*system.*cyberbezpieczeństw|\buc32\b|\bksc\b/i.test(s)) tags.push({ sector: 'cyber', tag: 'NIS2 / KSC' });
   if (/2024\/1689|32024R1689|artificial intelligence|sztucznej inteligencji|\buc71\b|gpai/i.test(s)) tags.push({ sector: 'cyber', tag: 'AI Act' });
   if (/\bdora\b|2022\/2554|32022R2554|operacyjnej odporności cyfrowej/i.test(s)) tags.push({ sector: 'cyber', tag: 'DORA' });

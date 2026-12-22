@@ -4185,11 +4185,11 @@ window.__BOOT_APP__ = function () {
 
     const items = [];
     for (const it of ALL) {
-      // Avoid incidental health EHDS false matches in CRA
+      // Unconditionally exclude EHDS (Reg. 2025/327, Committee C131500) whose official title cites amending Reg. 2024/2847 (CRA)
       const blob = it.kind === 'sec'
-        ? `${it.code} ${it.title} ${it.titleEn || ''} ${it.raw.base || ''} ${it.raw.bTitle || ''}`
+        ? `${it.code} ${it.raw.cm || ''} ${it.title} ${it.titleEn || ''} ${it.raw.base || ''} ${it.raw.bTitle || ''}`
         : `${it.code} ${it.title} ${it.titleEn || ''} ${it.raw.g || ''} ${it.raw.es || ''}`;
-      if (cfg.slug === 'cyber' && /HealthData@EU|MyHealth@EU|European Health Data Space/i.test(blob) && !/2024\/2847|cyber resilience/i.test(it.raw.base || it.title)) continue;
+      if (cfg.slug === 'cyber' && /2025\/327|32025R0327|2022\/0140\/COD|\bC131500\b|HealthData@EU|MyHealth@EU|European Health Data Space|europejskiej przestrzeni danych dotyczących zdrowia/i.test(blob)) continue;
       const tag = matchTag(blob);
       if (tag) items.push({ ...it, rTag: tag });
     }
