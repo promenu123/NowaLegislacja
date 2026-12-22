@@ -12,6 +12,7 @@ window.__BOOT_APP__ = function () {
   const TODAY = D.today || (D.generated || '').slice(0, 10);
   const $ = (s, ctx = document) => ctx.querySelector(s);
   const $$ = (s, ctx = document) => [...ctx.querySelectorAll(s)];
+  let routeSeq = 0;
 
   /* ---------- Utilities ---------- */
   function esc(s) {
@@ -2654,19 +2655,22 @@ window.__BOOT_APP__ = function () {
   /* Enhanced Live HowTheyVote card rendered in right sidebar: 27 EU Member States grid + Poland highlight + EP groups */
   const voteCache = new Map();
   async function loadLiveVotesSidebar(procId) {
+    const mySeq = routeSeq;
     const slot = $('#eu-side-vote');
     if (!slot) return;
     if (voteCache.has(procId)) { slot.innerHTML = voteCache.get(procId); return; }
     const q = procId.replace(/\/([A-Z]+)$/, '($1)');
     try {
       const r1 = await fetchTimeout(`https://howtheyvote.eu/api/votes?q=${encodeURIComponent(q)}&page_size=5`, 7000);
-      if (!r1.ok) return;
+      if (mySeq !== routeSeq || !r1.ok) return;
       const j1 = await r1.json();
+      if (mySeq !== routeSeq) return;
       const main = (j1.results || []).find(v => v.is_main) || (j1.results || [])[0];
       if (!main) { voteCache.set(procId, ''); return; }
       const r2 = await fetchTimeout(`https://howtheyvote.eu/api/votes/${main.id}`, 7000);
-      if (!r2.ok) return;
+      if (mySeq !== routeSeq || !r2.ok) return;
       const d = await r2.json();
+      if (mySeq !== routeSeq) return;
 
       // Overall Parliament totals
       const allTot = d.stats?.total || { FOR: 0, AGAINST: 0, ABSTENTION: 0, DID_NOT_VOTE: 0 };
@@ -3013,15 +3017,19 @@ window.__BOOT_APP__ = function () {
     window.__docICS = icsEvents;
 
     // Quiet background live hydration using exact Sejm API stageType (Veto, PresidentToTribunal, PresidentMotionConsideration, PresidentSignature!)
+    const mySeq = routeSeq;
     setTimeout(async () => {
+      if (mySeq !== routeSeq) return;
       try {
         const [procRes, printRes] = await Promise.all([
           fetchTimeout(`https://api.sejm.gov.pl/sejm/term10/processes/${encodeURIComponent(x.n)}`, 8000),
           printUrl ? fetchTimeout(`https://api.sejm.gov.pl/sejm/term10/prints/${encodeURIComponent(x.n)}`, 8000).catch(() => null) : Promise.resolve(null),
         ]);
+        if (mySeq !== routeSeq) return;
         if (!procRes.ok || procRes.status === 204) throw new Error('HTTP ' + procRes.status);
         const d = await procRes.json();
         const pr = (printRes && printRes.ok && printRes.status !== 204) ? await printRes.json().catch(() => null) : null;
+        if (mySeq !== routeSeq) return;
 
         const flat = [];
         const cmtCodes = new Set();
@@ -3198,6 +3206,7 @@ window.__BOOT_APP__ = function () {
           } else {
             const cmts = await Promise.all(codes.map(c => fetchTimeout(`https://api.sejm.gov.pl/sejm/term10/committees/${c}`, 7000)
               .then(r => (r.ok && r.status !== 204) ? r.json() : null).catch(() => null)));
+            if (mySeq !== routeSeq) return;
             const okCmts = cmts.filter(Boolean);
             if (okCmts.length && $('#sj-who-v')) $('#sj-who-v').textContent = okCmts[0].name;
             cmtWrap.innerHTML = okCmts.length ? okCmts.map(c => {
@@ -3221,6 +3230,7 @@ window.__BOOT_APP__ = function () {
           }
         }
       } catch {
+        if (mySeq !== routeSeq) return;
         if ($('#sj-cmts') && $('#sj-cmts').textContent.includes('Sprawdzanie')) {
           $('#sj-cmts').innerHTML = `<p class="small muted" style="margin:0">Składy i kontakty komisji dostępne są bezpośrednio w <a class="ext-link" href="${esc(sejmUrl)}" target="_blank" rel="noopener">karcie druku nr ${esc(x.n)} na sejm.gov.pl ${ICO_EXT}</a>.</p>`;
         }
@@ -3705,6 +3715,7 @@ window.__BOOT_APP__ = function () {
   window.__dlCalAll = () => downloadICS(window.__calList || D.calendar, 'legispulse-kalendarz.ics');
 
   function route() {
+    routeSeq++;
     window.__closeDrawer();
     const h = location.hash.replace(/^#\/?/, '');
     const [path, q] = h.split('?');
