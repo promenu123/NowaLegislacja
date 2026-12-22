@@ -628,12 +628,17 @@ window.__BOOT_APP__ = function () {
     const hasTrilogueNeg = triNegEvs.length > 0;
     const hasTrilogueAgree = triAgrEvs.length > 0;
     const hasTrueSign = ev.some(([, c]) => /^(SIGN_byEP_CONSIL|SIGN_BUD_byEP)$/.test(c));
-    const hasCouncilAdopt = ev.some(([, c]) => /^(ADP_ACT_byCONSIL|ADP_FRM_byCONSIL|APR_DEC_byCONSIL|APR_R1_byCONSIL|ADP_R3_byCONSIL)$/.test(c)) || (x.st === 'adopted' && !hasOJ);
+    // Under art. 294(4) TFUE, Council approval of EP 1st reading (APR_R1_byCONSIL) only adopts the act AFTER EP vote/position or trilogue agreement and when not superseded by a later EP trilogue mandate (fixes 2023/0439/COD)
+    const idxAprR1 = ev.findIndex(([, c]) => c === 'APR_R1_byCONSIL');
+    const epVoteBeforeAprR1 = idxAprR1 >= 0 && ev.slice(0, idxAprR1).some(([, c]) => /^(VOTE_byEP|ADP_R1_POS_byEP|APR_AGRPROV_CONSIL_byEP_CMT|ENDORSE_AGRPROV_COREPER_byCONSIL|ENDORSE_AGRPROV_byCONSIL)$/.test(c));
+    const epMandateAfterAprR1 = idxAprR1 >= 0 && ev.slice(idxAprR1 + 1).some(([, c]) => /^(ENDORSE_CMT_DEC_NGTINST_byEP_PLEN|ADP_REP_byEP_CMT)$/.test(c));
+    const validAprR1 = idxAprR1 >= 0 && (tp !== 'COD' || (epVoteBeforeAprR1 && !epMandateAfterAprR1));
+    const hasCouncilAdopt = ev.some(([, c]) => /^(ADP_ACT_byCONSIL|ADP_FRM_byCONSIL|APR_DEC_byCONSIL|ADP_R3_byCONSIL)$/.test(c)) || validAprR1 || (x.st === 'adopted' && !hasOJ);
     const hasSigned = hasTrueSign || hasCouncilAdopt;
 
-    // Formal adoption phase: requires Council approval/2nd reading/signature OR EP 1st-reading position AFTER trilogue agreement
+    // Formal adoption phase: requires valid Council approval/2nd reading/signature OR EP 1st-reading position AFTER trilogue agreement
     // (EP 1st-reading position ALONE without trilogue agreement or Council vote stays in chamber_work awaiting Council!)
-    const hasCouncilFormal = ev.some(([, c]) => /^(SIGN_byEP_CONSIL|SIGN_BUD_byEP|APR_R1_byCONSIL|ADP_R3_byCONSIL|ADP_R1_POS_byCONSIL|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|AMEND_R2_byEP|APR_R2_POS_CONSIL_byEP)$/.test(c));
+    const hasCouncilFormal = validAprR1 || ev.some(([, c]) => /^(SIGN_byEP_CONSIL|SIGN_BUD_byEP|ADP_R3_byCONSIL|ADP_R1_POS_byCONSIL|ANN_POSR1CONSIL_byEP|REP_R2_byEP_CMT|AMEND_R2_byEP|APR_R2_POS_CONSIL_byEP)$/.test(c));
     const hasFormalStep = hasCouncilFormal || (!!epR1PosEv && hasTrilogueAgree);
 
     let phase = 'proposal';
@@ -680,12 +685,17 @@ window.__BOOT_APP__ = function () {
     if (eu.phase === 'signed') return { txt: 'Podpisany · czeka na Dz.Urz. UE', dot: 'green', open: true };
     if (eu.phase === 'adopted_unsigned') return { txt: 'Przyjęty · czeka na podpis / Dz.Urz. UE', dot: 'green', open: true };
     if (eu.tp === 'COD') {
-      if (eu.phase === 'formal') return { txt: eu.inConciliation ? 'Komitet Pojednawczy / III czytanie' : (eu.inSecondReading ? 'II czytanie w PE / Radzie' : 'Przyjęcie formalne (PE i Rada)'), dot: 'blue', open: true };
+      if (eu.phase === 'formal') {
+        if (eu.inConciliation) return { txt: 'Komitet Pojednawczy / III czytanie', dot: 'blue', open: true };
+        if (eu.inSecondReading) return { txt: 'II czytanie w PE / Radzie', dot: 'blue', open: true };
+        if (eu.epR1PosEv) return { txt: 'Po głosowaniu PE · czeka na przyjęcie Rady', dot: 'blue', open: true };
+        return { txt: 'W trakcie przyjęcia formalnego (PE i Rada)', dot: 'blue', open: true };
+      }
       if (eu.phase === 'agree') {
-        if (eu.triCouncilAgr && eu.triEpAgr) return { txt: 'Porozumienie z trilogów (Rada i PE)', dot: 'blue', open: true };
-        if (eu.triCouncilAgr) return { txt: 'Porozumienie z trilogów (COREPER)', dot: 'blue', open: true };
-        if (eu.triEpAgr) return { txt: 'Porozumienie z trilogów (komisja PE)', dot: 'blue', open: true };
-        return { txt: 'Porozumienie z trilogów', dot: 'blue', open: true };
+        if (eu.triCouncilAgr && eu.triEpAgr) return { txt: 'Porozumienie wstępne (Rada i PE) · czeka na przyjęcie', dot: 'blue', open: true };
+        if (eu.triCouncilAgr) return { txt: 'Porozumienie wstępne (COREPER) · czeka na przyjęcie', dot: 'blue', open: true };
+        if (eu.triEpAgr) return { txt: 'Porozumienie wstępne (komisja PE) · czeka na przyjęcie', dot: 'blue', open: true };
+        return { txt: 'Porozumienie wstępne · czeka na przyjęcie formalne', dot: 'blue', open: true };
       }
       if (eu.phase === 'trilogue') return { txt: eu.inConciliation ? 'Komitet Pojednawczy (6 tyg.)' : 'Trilogi w toku', dot: 'blue', open: true };
       if (eu.phase === 'ready_trilogue') return { txt: 'Gotowy do trilogów', dot: 'blue', open: true };
@@ -1748,11 +1758,11 @@ window.__BOOT_APP__ = function () {
     const triLinkUrl = hasUniqueTriPdf ? consiliumPdfUrl(x.tdoc) : fastProcUrl;
     const triLinkLabel = hasUniqueTriPdf
       ? 'Tekst poroz. (PDF)'
-      : ((hasTrilogueNeg || hasTrilogueAgree || inConciliation || eu.phase === 'ready_trilogue') ? (ltUrl ? 'Law Tracker' : 'Przebieg trilogów') : '');
+      : ((hasTrilogueNeg || hasTrilogueAgree || inConciliation || eu.phase === 'ready_trilogue') ? (ltUrl ? 'Karta procedury (LT)' : 'Przebieg (OEIL)') : '');
     const councilDocUrl = hasUniqueCouncilPdf ? consiliumPdfUrl(x.cdoc) : fastProcUrl;
     const councilDocLabel = hasUniqueCouncilPdf
       ? ((pm.tp === 'COD' && (eu.fullCouncilMandate || eu.partCouncilMandate)) ? 'Mandat Rady (PDF)' : 'Dokument Rady (PDF)')
-      : (lastCouncil ? (ltUrl ? 'Law Tracker' : (oeil ? 'Karta OEIL' : 'Procedura UE')) : '');
+      : (lastCouncil ? (ltUrl ? 'Karta procedury (LT)' : (oeil ? 'Karta OEIL' : 'Procedura UE')) : '');
     const { triCouncilAgr, triEpAgr } = eu;
     const triAgreeMeta = (triCouncilAgr && triEpAgr)
       ? `Rada ${fmt(triCouncilAgr[0])} · PE ${fmt(triEpAgr[0])}`
@@ -1788,6 +1798,8 @@ window.__BOOT_APP__ = function () {
       const epStepEv = epDone ? (eu.epMandateEv || preTriEpEv) : lastEP;
       const conStepEv = councilDone ? (eu.preCouncilMandateEv || eu.councilMandateEv || preTriConEv) : (eu.partCouncilMandateEv || lastCouncil);
       const triSkipped = pastTrilogue && !hasTrilogueNeg && !hasTrilogueAgree && !inConciliation;
+      const formalDone = eu.phase === 'oj' || eu.phase === 'signed' || eu.phase === 'adopted_unsigned';
+      const formalActive = eu.phase === 'formal' || eu.phase === 'agree';
       trackEu = [
         {
           idx: 1, n: 'Konsultacje KE',
@@ -1815,7 +1827,7 @@ window.__BOOT_APP__ = function () {
             : (eu.epMandateRejected ? 'Mandat odrzucony na plenarnej' : (lastEP ? evShort(lastEP[1]) : 'oczekuje')),
           d: epStepEv ? epStepEv[0] : '',
           url: oeil || '',
-          linkLabel: lastEP ? 'Karta PE' : '',
+          linkLabel: lastEP ? 'Karta PE (OEIL)' : '',
           ext: true,
         },
         {
@@ -1848,17 +1860,17 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 6, n: 'Przyjęcie formalne',
-          s: (eu.phase === 'oj' || eu.phase === 'signed' || eu.phase === 'adopted_unsigned') ? 'done' : ((eu.phase === 'formal' || eu.phase === 'agree') ? 'cur' : 'pend'),
+          s: formalDone ? 'done' : (formalActive ? 'cur' : 'pend'),
           meta: hasTrueSign
             ? 'Podpis PE i Rady'
             : (eu.phase === 'adopted_unsigned'
               ? 'Przyjęty · czeka na podpis'
               : (eu.phase === 'formal' && lastFormal
                 ? evShort(lastFormal[1])
-                : (eu.phase === 'agree' ? 'Głosowanie PE i Rady' : (eu.phase === 'oj' ? 'Przyjęty' : 'oczekuje')))),
-          d: (eu.phase === 'formal' || eu.phase === 'signed' || eu.phase === 'adopted_unsigned' || eu.phase === 'oj') && lastFormal ? lastFormal[0] : '',
-          url: eurlexAct || ((eu.phase === 'formal' || eu.phase === 'agree' || eu.phase === 'signed' || eu.phase === 'adopted_unsigned') ? fastProcUrl : ''),
-          linkLabel: eurlexAct ? 'Tekst aktu' : ((eu.phase === 'formal' || eu.phase === 'agree' || eu.phase === 'signed' || eu.phase === 'adopted_unsigned') ? (ltUrl ? 'Law Tracker' : 'Przebieg przyjęcia') : ''),
+                : (eu.phase === 'agree' ? 'Czeka na głosowanie PE i Rady' : (eu.phase === 'oj' ? 'Przyjęty' : 'oczekuje')))),
+          d: (eu.phase === 'formal' || formalDone) && lastFormal ? lastFormal[0] : '',
+          url: formalDone ? (oeil || eurlexAct || '') : (formalActive ? fastProcUrl : ''),
+          linkLabel: formalDone ? (oeil ? 'Wynik głosowań (OEIL)' : (eurlexAct ? 'Tekst aktu' : '')) : (formalActive ? (ltUrl ? 'Karta procedury (LT)' : 'Karta procedury') : ''),
           ext: true,
         },
         {
@@ -2087,11 +2099,11 @@ window.__BOOT_APP__ = function () {
         linkLabel: firstWp.n,
       },
       {
-        idx: plStartIdx + 1, n: 'Konsultacje i RCL',
+        idx: plStartIdx + 1, n: 'Uzgodnienia RM',
         s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'cur'),
-        meta: wpIsWdw ? 'Wycofany' : 'uzgodnienia RM',
-        url: rclSearchUrl(firstWp.n),
-        linkLabel: 'RCL',
+        meta: wpIsWdw ? 'Wycofany' : 'uzgodnienia międzyresortowe',
+        url: firstWp.u || '',
+        linkLabel: firstWp.u ? 'Karta KPRM' : '',
         ext: true,
       },
       {
@@ -2099,8 +2111,8 @@ window.__BOOT_APP__ = function () {
         s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'pend'),
         meta: wpIsDone ? 'Dokument RM przyjęty' : (wpIsWdw ? 'Wycofany' : (firstWp.pl ? 'plan: ' + trunc(firstWp.pl, 18) : 'w pracach RM')),
         d: '',
-        url: '#/wp/' + encodeURIComponent(firstWp.n),
-        linkLabel: firstWp.n,
+        url: wpIsDone ? ('#/wp/' + encodeURIComponent(firstWp.n)) : '',
+        linkLabel: wpIsDone ? firstWp.n : '',
       },
     ] : [
       {
@@ -3509,26 +3521,26 @@ window.__BOOT_APP__ = function () {
     if (wk.kind === 'reg') {
       // Art. 92 & 146(4)(2) Konstytucji RP: Rozporządzenie RM (4 etapy — bez Sejmu, Senatu i Prezydenta!)
       steps = [
-        { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'gov.pl' : '', ext: true },
+        { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
         { idx: 2, n: 'Konsultacje i RCL', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : 'uzgodnienia w RCL', url: rclSearchUrl(x.n), linkLabel: 'Szukaj w RCL', ext: true },
-        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Rozporządzenie przyjęte' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: x.u || '', linkLabel: x.u ? 'gov.pl' : '', ext: true },
+        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Rozporządzenie przyjęte' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: isDone ? (x.u || '') : '', linkLabel: isDone && x.u ? 'Status KPRM' : '', ext: true },
         { idx: 4, n: 'Dziennik Ustaw', s: (isWithdrawn || isDone) ? 'na' : 'pend', meta: isDone ? 'nr Dz.U. poza Wykazem RM' : (isWithdrawn ? 'nie dotyczy' : 'po podpisie Prezesa RM'), d: '', url: isDone ? 'https://dziennikustaw.gov.pl/DU' : '', linkLabel: isDone ? 'Szukaj w Dz.U.' : '', ext: true },
       ];
     } else if (wk.kind === 'other') {
-      // Art. 93 Konstytucji RP / dokument programowy RM (3 etapy — bez Sejmu, Senatu i Prezydenta!)
+      // Art. 93 Konstytucji RP / dokument programowy RM (3 etapy — dokumenty I* zwykle nie trafiają do RCL!)
       steps = [
-        { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'gov.pl' : '', ext: true },
-        { idx: 2, n: 'Konsultacje i RCL', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : 'uzgodnienia RM', url: rclSearchUrl(x.n), linkLabel: 'Szukaj w RCL', ext: true },
-        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Uchwała / dokument przyjęty' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: x.u || '', linkLabel: x.u ? 'gov.pl' : '', ext: true },
+        { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
+        { idx: 2, n: 'Uzgodnienia RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : 'uzgodnienia międzyresortowe', url: sn?.rclU || '', linkLabel: sn?.rclU ? 'Karta RCL' : '', ext: true },
+        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Uchwała / dokument przyjęty' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: isDone ? (x.u || '') : '', linkLabel: isDone && x.u ? 'Status KPRM' : '', ext: true },
       ];
     } else {
       // Art. 118–122 Konstytucji RP: Rządowy projekt ustawy (7 etapów: Wykaz RM → Konsultacje i RCL → Przyjęcie przez RM → Sejm → Senat → Prezydent → Dz.U.)
       const wdwNoBill = isWithdrawn && !linkedSj;
       const rmDone = isDone || !!linkedSj;
       steps = [
-        { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'gov.pl' : '', ext: true },
+        { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
         { idx: 2, n: 'Konsultacje i RCL', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: sn?.rcl || (isWithdrawn ? 'Wycofany' : 'uzgodnienia w RCL'), url: sn?.rclU || rclSearchUrl(x.n), linkLabel: sn?.rclU ? 'Karta RCL' : 'Szukaj w RCL', ext: true },
-        { idx: 3, n: 'Przyjęcie przez RM', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: rmDone ? 'Przyjęty przez RM' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: x.u || '', linkLabel: x.u ? 'gov.pl' : '', ext: true },
+        { idx: 3, n: 'Przyjęcie przez RM', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: rmDone ? 'Przyjęty przez RM' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: rmDone ? (x.u || '') : '', linkLabel: rmDone && x.u ? 'Status KPRM' : '', ext: true },
         { idx: 4, n: 'Sejm', s: wdwNoBill ? 'na' : ((pingPong || wpVetoActive) ? 'amend' : (linkedSj ? (linkedSj.p || wpInSen || wpSenDone ? 'done' : 'cur') : 'pend')), meta: wdwNoBill ? 'nie dotyczy' : (wpVetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (linkedSj ? `Druk ${linkedSj.n}` : 'oczekuje'))), d: sn?.d3 || linkedSj?.d || '', url: linkedSj ? '#/sejm/' + encodeURIComponent(linkedSj.n) : '', linkLabel: linkedSj ? `Druk ${linkedSj.n}` : '' },
         { idx: 5, n: 'Senat', s: wdwNoBill ? 'na' : (pingPong ? 'sen-back' : (wpSenDone ? 'done' : (wpInSen ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (wpInSen ? 'W Senacie' : '')))), d: sn?.sen || '', url: wpSenUrl, linkLabel: wpSenLabel, ext: true },
         { idx: 6, n: 'Prezydent', s: wdwNoBill ? 'na' : ((sn?.veto || wpTkPre) ? 'late' : (sn?.prez || linkedSj?.du ? 'done' : (sn?.toPrez || (wpSenDone && !sn?.prez && !linkedSj?.du) ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (sn?.veto ? (wpVetoFallen ? 'Weto (ustawa upadła)' : 'Weto Prezydenta') : (wpTkPre ? 'Wniosek do TK (prewencyjny)' : (sn?.prez || linkedSj?.du ? 'Podpisana' : (sn?.toPrez || wpSenDone ? 'Czeka na podpis' : '')))), d: sn?.veto || (wpTkPre ? sn.tk : '') || sn?.prez || sn?.toPrez || '', url: wdwNoBill ? '' : wpPrezLink.url, linkLabel: wdwNoBill ? '' : wpPrezLink.label, ext: true },
@@ -3553,9 +3565,9 @@ window.__BOOT_APP__ = function () {
 
         <div class="sum-cards">
           <div class="scard accent">
-            <div class="scard-k">Konsultacje rządowe (RCL)</div>
-            <div class="scard-v">${isWithdrawn ? 'Projekt wycofany' : (isDone ? 'Zakończony etap RM' : 'Prace w RCL / resorcie')}</div>
-            <div class="scard-s"><a href="${esc(sn?.rclU || rclSearchUrl(x.n))}" target="_blank" rel="noopener">${sn?.rclU ? `Projekt ${esc(sn.rcl || x.n)} w RCL` : `Szukaj ${esc(x.n)} w RCL`} ${ICO_EXT}</a></div>
+            <div class="scard-k">${wk.kind === 'other' ? 'Karta rządowa (KPRM)' : 'Konsultacje rządowe (RCL)'}</div>
+            <div class="scard-v">${isWithdrawn ? 'Projekt wycofany' : (isDone ? 'Zakończony etap RM' : (wk.kind === 'other' ? 'Prace w resorcie / RM' : 'Prace w RCL / resorcie'))}</div>
+            <div class="scard-s">${wk.kind === 'other' && !sn?.rclU ? (x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Wpis ${esc(x.n)} na gov.pl ${ICO_EXT}</a>` : 'Poza portalem RCL') : `<a href="${esc(sn?.rclU || rclSearchUrl(x.n))}" target="_blank" rel="noopener">${sn?.rclU ? `Projekt ${esc(sn.rcl || x.n)} w RCL` : `Szukaj ${esc(x.n)} w RCL`} ${ICO_EXT}</a>`}</div>
           </div>
           <div class="scard">
             <div class="scard-k">Charakter projektu</div>
