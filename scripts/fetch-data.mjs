@@ -422,6 +422,20 @@ async function main() {
     fetchCelexTitles(adoptedActs, LANG_EN),
   ]);
 
+  // Fallback batch recovery for any EU proposals that missed PL/EN titles in yearly batch queries (fixes number-only titles)
+  const missingComTitles = [...new Set([...euMap.values()].filter(r => !r.act && (!r.t || !r.te)).map(r => r.com).filter(Boolean))];
+  if (missingComTitles.length) {
+    console.error(`  Recovering missing PL + EN proposal titles for ${missingComTitles.length} EU COM documents...`);
+    const [comPlFallback, comEnFallback] = await Promise.all([
+      fetchCelexTitles(missingComTitles, LANG_PL),
+      fetchCelexTitles(missingComTitles, LANG_EN),
+    ]);
+    for (const rec of euMap.values()) {
+      if (!rec.t && comPlFallback.has(rec.com)) rec.t = comPlFallback.get(rec.com);
+      if (!rec.te && comEnFallback.has(rec.com)) rec.te = comEnFallback.get(rec.com);
+    }
+  }
+
   // Count base ST doc frequency across all procedures so collective COREPER agendas (e.g. ST 17193 2026) are deprioritized
   const baseSt = d => String(d || '').replace(/\s+(REV|COR|ADD|INIT)\b.*$/i, '').trim();
   const stProcCount = new Map();
@@ -713,15 +727,21 @@ async function main() {
     entry.nim = Math.max(entry.nim, parseInt(r.nim || '0', 10));
   }
 
-  const regDates = await sparql(P + `SELECT DISTINCT ?c ?eif WHERE {
-    ?w cdm:resource_legal_id_celex ?c . FILTER(REGEX(?c, "^3202[1-6]R"))
-    ?w cdm:resource_legal_date_entry-into-force ?eif .
-    FILTER(?eif >= "${TODAY}"^^xsd:date && ?eif <= "2029-12-31"^^xsd:date)
-  } ORDER BY ?eif LIMIT 400`);
+  // Fetch ALL entry-into-force dates (past AND future) for published EU acts via batch VALUES (fixes 316/365 empty eif on regulations!)
   const eifByCelex = new Map();
-  for (const r of regDates) {
-    if (!eifByCelex.has(r.c)) eifByCelex.set(r.c, []);
-    eifByCelex.get(r.c).push(r.eif);
+  const allAdoptedCelex = [...new Set([...euMap.values()].map(r => r.act).filter(Boolean))];
+  for (let i = 0; i < allAdoptedCelex.length; i += 60) {
+    const vals = allAdoptedCelex.slice(i, i + 60).map(c => `"${c}"^^xsd:string`).join(' ');
+    const rows = await sparql(P + `SELECT DISTINCT ?c ?eif WHERE {
+      VALUES ?c { ${vals} }
+      ?w cdm:resource_legal_id_celex ?c .
+      ?w cdm:resource_legal_date_entry-into-force ?eif .
+      FILTER(?eif >= "2020-01-01"^^xsd:date && ?eif <= "2032-12-31"^^xsd:date)
+    } ORDER BY ?eif`);
+    for (const r of rows) {
+      if (!eifByCelex.has(r.c)) eifByCelex.set(r.c, []);
+      if (!eifByCelex.get(r.c).includes(r.eif)) eifByCelex.get(r.c).push(r.eif);
+    }
   }
 
   const infRaw = await sparql(P + `SELECT DISTINCT ?celex ?dir ?date ?title WHERE {
@@ -876,15 +896,35 @@ async function main() {
     };
   });
 
-  // ELI details for ALL enacted Sejm bills (fills promulgation, entryIntoForce & dated official titles for domestic + EU laws!)
+  // ELI details for ALL enacted Sejm bills (fills promulgation, entryIntoForce & dated official titles; guards against Sejm API ELI year typos like Druk 2245!)
   const allWithEli = sejm.filter(s => s.eli);
   let eliEuLinks = 0;
   console.error(`  Fetching ELI promulgation & entry-into-force dates for ${allWithEli.length} enacted Sejm laws...`);
   await mapPool(allWithEli, 10, async s => {
-    const eli = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/${s.eli}`, 'application/json', 2, 15000);
+    let eli = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/${s.eli}`, 'application/json', 2, 15000);
     if (!eli) return;
+    let prom = (eli.promulgation || '').slice(0, 10);
+    // Chronological guard: if Sejm API clerk entered a wrong year in ELI (e.g. DU/2025/475 for a 2026 bill), try matching closure/start year!
+    if (prom && s.d && prom < s.d) {
+      const m = s.eli.match(/^(DU|MP)\/(\d{4})\/(\d+)$/);
+      const fixYr = (s.cd || s.d || '').slice(0, 4);
+      if (m && fixYr && fixYr !== m[2]) {
+        const altEliCode = `${m[1]}/${fixYr}/${m[3]}`;
+        const alt = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/${altEliCode}`, 'application/json', 2, 15000);
+        if (alt && (alt.promulgation || '').slice(0, 10) >= s.d) {
+          eli = alt;
+          prom = (alt.promulgation || '').slice(0, 10);
+          s.eli = altEliCode;
+          s.du = `${m[1] === 'MP' ? 'M.P.' : 'Dz.U.'} ${fixYr} poz. ${m[3]}`;
+        } else {
+          return; // do not overwrite title/prom with unrelated earlier act
+        }
+      } else {
+        return;
+      }
+    }
     if (eli.title) s.t = clean(eli.title);
-    s.prom = (eli.promulgation || '').slice(0, 10);
+    s.prom = prom;
     s.eif = (eli.entryIntoForce || '').slice(0, 10);
     for (const dir of eli.directives || []) {
       const celex = dir.address || '';
@@ -897,48 +937,86 @@ async function main() {
     }
   });
 
-  // Pre-hydrate compact snapshot for ALL 2026 Sejm processes + all UE=ENFORCEMENT bills (fixes 3395 & makes 2026 instant!)
-  const preHydrate = sejm.filter(s => s.ue || s.d >= '2026-01-01' || s.cd >= '2026-01-01');
-  console.error(`  Pre-hydrating ${preHydrate.length} active/2026/UE Sejm processes (0ms fallback + Senate ping-pong detection)...`);
-  await mapPool(preHydrate, 5, async s => {
+  // Pre-hydrate compact snapshot for ALL Sejm bills (projekt ustawy), all 2026 processes, all UE=ENFORCEMENT & Senate-consent appointments
+  const preHydrate = sejm.filter(s =>
+    (s.typ || '').toLowerCase() === 'projekt ustawy' ||
+    s.ue ||
+    s.d >= '2026-01-01' ||
+    s.cd >= '2026-01-01' ||
+    /Rzecznik|Prezes.*NIK|Prezes.*UODO|Prezes.*IPN|Rady Polityki|KRRiT|Krajowej Rady|wybór|powołanie/i.test(s.t || '')
+  );
+  console.error(`  Pre-hydrating ${preHydrate.length} Sejm processes (100% projektów ustaw + 2026/UE + exact stageType veto/TK/d3)...`);
+  await mapPool(preHydrate, 6, async s => {
     const det = await fetchJSON(`https://api.sejm.gov.pl/sejm/term10/processes/${s.n}`, 'application/json', 2, 15000);
     if (!det) return;
     if (det.passed && det.ELI && det.titleFinal && /^Rządowy|^Poselski|^Senacki|^Obywatelski|^Komisyjny|^Prezydencki/i.test(s.t)) {
-      s.t = `Ustawa ${clean(det.titleFinal)}`;
+      s.t = /^ustawa\b/i.test(clean(det.titleFinal)) ? clean(det.titleFinal) : `Ustawa ${clean(det.titleFinal)}`;
     }
     const flat = [];
     const cmts = new Set();
-    let lastVote = null;
-    let textAfter3 = '';
-    let senPrint = '';
-    for (const st of det.stages || []) {
-      if (st.committeeCode && st.committeeCode !== 'Sejm') cmts.add(st.committeeCode);
-      if (st.textAfter3) textAfter3 = st.textAfter3;
-      if (/Stanowisko Senatu/i.test(st.stageName || '') && st.printNumber) senPrint = String(st.printNumber);
-      if (st.date) flat.push([st.date, st.stageName || '', st.decision || '', st.position || '']);
-      if (st.voting) lastVote = st.voting;
-      for (const ch of st.children || []) {
-        if (ch.committeeCode && ch.committeeCode !== 'Sejm') cmts.add(ch.committeeCode);
-        if (ch.date || st.date) flat.push([ch.date || st.date, ch.stageName || st.stageName || '', ch.decision || '', ch.position || '']);
-        if (ch.voting) lastVote = ch.voting;
+    let lastVote = null, textAfter3 = '', senPrint = '', d3 = '', consult = '', urgent = 0;
+    let toPrez = '', prezSig = '', vetoDate = '', vetoPr = '', vetoRepPr = '', vetoRes = '', vetoResD = '';
+    let tkPre = '', tkPost = '', hasSenPos = false, senDate = '', senPos = '', senBackDate = '', senDone = false;
+    let inVeto = false;
+
+    const walk = (arr, parentDate) => {
+      for (const st of arr || []) {
+        const dt = (st.date || parentDate || '').slice(0, 10);
+        const stype = st.stageType || '';
+        const sname = st.stageName || '';
+        const dec = st.decision || '';
+        const pos = st.position || '';
+        if (st.committeeCode && st.committeeCode !== 'Sejm') cmts.add(st.committeeCode);
+        if (st.textAfter3) textAfter3 = st.textAfter3;
+        if (st.voting) lastVote = st.voting;
+        if (dt) flat.push([dt, sname, dec, pos, stype]);
+        if (stype === 'PublicConsultations' || /konsultacje społeczne/i.test(sname)) { if (!consult && dt) consult = dt; }
+        if (/pilny/i.test(sname) || /pilny/i.test(dec)) urgent = 1;
+        if ((stype === 'Reading3' || /III czytanie/i.test(sname)) && /uchwalono/i.test(dec || '')) { d3 = dt || d3; }
+        if (stype === 'SenatePosition' || /Stanowisko Senatu/i.test(sname)) {
+          hasSenPos = true;
+          if (dt) senDate = dt;
+          if (pos) senPos = pos;
+          if (st.printNumber) senPrint = String(st.printNumber);
+        }
+        if (/przekazano Senatowi/i.test(sname) && dt && !senDate) senDate = dt;
+        if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(sname)) { if (dt) senBackDate = dt; }
+        if (stype === 'SenatePositionConsideration' || /Rozpatrywanie na forum Sejmu stanowiska Senatu/i.test(sname)) {
+          if (dt) senBackDate = dt;
+          if (/przyjęto|odrzucono|uchwalono/i.test(dec || '')) senDone = true;
+        }
+        if (stype === 'ToPresident' || /przekazano Prezydentowi/i.test(sname)) { if (dt) toPrez = dt; senDone = true; }
+        if (stype === 'PresidentSignature' || /Prezydent podpisał/i.test(sname)) { if (dt) prezSig = dt; senDone = true; }
+        if (stype === 'Veto' || /weto|odmówił podpisania|ponownego rozpatrzenia/i.test(sname)) {
+          inVeto = true;
+          if (dt) vetoDate = dt;
+          if (st.printNumber) vetoPr = String(st.printNumber);
+          senDone = true;
+        }
+        if (stype === 'PresidentToTribunal' || /Trybunału Konstytucyjnego/i.test(sname)) {
+          senDone = true;
+          if (prezSig || s.eli) { if (dt) tkPost = dt; } else { if (dt) tkPre = dt; }
+        }
+        if (inVeto) {
+          if ((stype === 'CommitteeReport' || /Sprawozdanie komisji/i.test(sname)) && st.printNumber) {
+            vetoRepPr = String(st.printNumber);
+            if (!vetoRes || vetoRes === 'pending') vetoRes = 'committee_ready';
+          }
+          if ((stype === 'Voting' || /Głosowanie/i.test(sname) || /ponowne/i.test(sname)) && dec) {
+            if (/nie uchwalono|odrzucono/i.test(dec)) { vetoRes = 'rejected'; vetoResD = dt; }
+            else if (/uchwalono|przyjęto/i.test(dec)) { vetoRes = 'overridden'; vetoResD = dt; }
+          }
+        }
+        if (st.children && st.children.length) walk(st.children, dt);
       }
-    }
+    };
+    walk(det.stages || [], '');
+    if (vetoDate && !vetoRes) vetoRes = 'pending';
+    if (hasSenPos && /nie wniósł poprawek/i.test(senPos)) senDone = true;
+    if (hasSenPos && /wniósł poprawk|odrzucił/i.test(senPos) && !senBackDate) senBackDate = senDate;
     const isRes = (s.typ || '').toLowerCase().includes('uchwał') || (s.typ || '').toLowerCase().includes('informacj');
-    const find = rx => flat.find(([, nm]) => rx.test(nm));
-    const findLast = rx => [...flat].reverse().find(([, nm]) => rx.test(nm));
-    const st3rd = flat.find(([, nm, dec]) => /III czytanie/i.test(nm) && /uchwalono/i.test(dec || ''));
-    const stSen = find(/Stanowisko Senatu|przekazano Senatowi/i);
-    const senPos = stSen ? (stSen[3] || '') : '';
-    const senAmended = !!(stSen && /wniósł poprawk|odrzucił/i.test(senPos));
-    const senNoAmend = !!(stSen && /nie wniósł poprawek/i.test(senPos));
-    const stSenWork = findLast(/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i);
-    const stSenVote = findLast(/Rozpatrywanie na forum Sejmu stanowiska Senatu/i);
-    const stSenBackDate = (senAmended && stSen[0]) || (stSenWork && stSenWork[0]) || (stSenVote && stSenVote[0]) || '';
-    const stSenDone = !!(find(/przekazano Prezydentowi|Prezydent podpisał|Prezydent skierował|weto/i) || senNoAmend || (stSenVote && /przyjęto|odrzucono|uchwalono/i.test(stSenVote[2] || '')));
-    const stInSen = !!(st3rd && !stSen && !stSenDone && !s.eli && !isRes);
-    const stPrez = findLast(/Prezydent podpisał|Prezydent skierował|weto|odmówił podpisania/i);
-    const stToPrez = find(/przekazano Prezydentowi/i);
-    const stVeto = !!find(/weto|odmówił podpisania|Trybunału Konstytucyjnego/i);
+    const stInSen = !!(d3 && !hasSenPos && !senDone && !s.eli && !isRes);
+    const gap = !!((s.p || s.eli) && !d3 && (s.typ || '').toLowerCase() === 'projekt ustawy');
 
     s.sn = {
       desc: clean(det.description || ''),
@@ -950,14 +1028,24 @@ async function main() {
       ld: flat.length ? flat[flat.length - 1][0] : (s.cd || s.d),
       ls: flat.length ? flat[flat.length - 1][1] : '',
       dec: flat.length ? (flat[flat.length - 1][2] || flat[flat.length - 1][3] || '') : '',
-      sen: stSen ? stSen[0] : '',
+      d3,
+      consult,
+      urgent,
+      sen: senDate,
       senPos,
       inSen: stInSen ? 1 : 0,
-      senBack: stSenBackDate,
-      senDone: stSenDone ? 1 : 0,
-      toPrez: stToPrez ? stToPrez[0] : '',
-      prez: stPrez ? stPrez[0] : '',
-      veto: stVeto ? 1 : 0,
+      senBack: senBackDate,
+      senDone: senDone ? 1 : 0,
+      toPrez,
+      prez: prezSig,
+      veto: vetoDate,
+      vetoPr,
+      vetoRepPr,
+      vetoRes,
+      vetoResD,
+      tk: tkPre,
+      tkPost,
+      gap: gap ? 1 : 0,
       v: lastVote ? {
         y: lastVote.yes ?? 0, n: lastVote.no ?? 0, a: lastVote.abstain ?? 0, np: lastVote.notParticipating ?? 0,
         sit: lastVote.sitting || 0, num: lastVote.votingNumber || 0, d: (lastVote.date || '').slice(0, 10),
@@ -980,7 +1068,7 @@ async function main() {
     }
   });
 
-  // Smart chronological + RM-adoption-date + title/content-token 1-to-1 WPLiP <-> Sejm matcher (eliminates backward & generic-title mismatches!)
+  // Smart chronological + RM-adoption-date + title/content-token 1-to-1 WPLiP <-> Sejm matcher (strips POPRZEDNI TYTUŁ!)
   const MONTHS_PL = { stycznia:'01', lutego:'02', marca:'03', kwietnia:'04', maja:'05', czerwca:'06', lipca:'07', sierpnia:'08', wrzesnia:'09', pazdziernika:'10', listopada:'11', grudnia:'12' };
   const parseRmDate = pl => {
     const s = clean(pl).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
@@ -990,6 +1078,7 @@ async function main() {
     if (m2) return `${m2[3]}-${m2[2]}-${m2[1]}`;
     return '';
   };
+  const stripPrevTitle = t => String(t || '').replace(/\s*\(?\s*poprzedni\s+tytu[łl]\s*:[\s\S]*$/i, '').replace(/\s*[-–—]\s*poprzedni\s+tytu[łl][\s\S]*$/i, '').trim();
   const STOP_TOK = new Set(['ustawy','ustawa','zmianie','projekt','rzadowy','niektorych','innych','ustaw','sprawie','dnia','oraz','przez','ktore','ktorych','dotyczy','celu','zakresie','zasad','zasady','przepisow','przepisy','systemu','polskiej','rzeczypospolitej','nowe','wprowadza','regulacje','zmiany']);
   const tokensOf = s => new Set(normKey(s).split(' ').filter(w => w.length >= 4 && !STOP_TOK.has(w)));
   const jaccard = (a, b) => {
@@ -1000,14 +1089,17 @@ async function main() {
   };
   const wpMeta = wplip
     .filter(w => !/Wycofany/i.test(w.st || ''))
-    .map(w => ({
-      w,
-      nk: normKey(w.t),
-      tt: tokensOf(w.t),
-      ct: tokensOf(`${w.t} ${w.g} ${w.es}`),
-      rmDate: parseRmDate(w.pl),
-      done: /Zrealizowany/i.test(w.st || '') || /ZREALIZOWANY|przyjęła/i.test(w.pl || ''),
-    }));
+    .map(w => {
+      const cleanT = stripPrevTitle(w.t);
+      return {
+        w,
+        nk: normKey(cleanT),
+        tt: tokensOf(cleanT),
+        ct: tokensOf(`${cleanT} ${w.g} ${w.es}`),
+        rmDate: parseRmDate(w.pl),
+        done: /Zrealizowany/i.test(w.st || '') || /ZREALIZOWANY|przyjęła/i.test(w.pl || ''),
+      };
+    });
   const pairScores = [];
   for (const s of sejm) {
     if (s.ini !== 'r') continue;
@@ -1017,7 +1109,7 @@ async function main() {
     for (const m of wpMeta) {
       // HARD chronological guard: Wykaz RM entry cannot be published AFTER the bill already reached Sejm (allow 3-day gov.pl publishing lag only)
       if (m.w.d && s.d && diffDays(m.w.d, s.d) < -3) continue;
-      // If RM adoption date is known, it must precede Sejm arrival by -3..+45 days!
+      // If RM adoption date is known, it must precede Sejm arrival by -5..+60 days!
       let rmBonus = 0;
       if (m.rmDate && s.d) {
         const dd = diffDays(m.rmDate, s.d);
@@ -1027,7 +1119,7 @@ async function main() {
       }
       const exactTitle = snk.length > 20 && snk === m.nk;
       const tJac = exactTitle ? 1 : jaccard(stt, m.tt);
-      if (!exactTitle && tJac < 0.42) continue;
+      if (!exactTitle && tJac < 0.36) continue;
       const cJac = jaccard(sct, m.ct);
       let score = (exactTitle ? 55 : tJac * 45) + rmBonus + cJac * 40;
       if (m.done) score += 10;
@@ -1150,6 +1242,9 @@ async function main() {
         cmName: clean(r['Committee Name'] || r['Committee'] || ''),
         d: dt,
         op: r['Opinion'] || r['Status'] || '',
+        pt: clean(r['Procedure'] || r['Procedure type'] || ''),
+        stTxt: clean(r['Status'] || ''),
+        srv: clean(r['Service'] || r['DG'] || ''),
         ba,
         proc: bm ? (procByActNum.get(bm[1]) || '') : '',
         u: r['URL'] || '',
