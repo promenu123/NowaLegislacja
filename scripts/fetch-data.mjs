@@ -422,6 +422,22 @@ async function main() {
     fetchCelexTitles(adoptedActs, LANG_EN),
   ]);
 
+  // Count base ST doc frequency across all procedures so collective COREPER agendas (e.g. ST 17193 2026) are deprioritized
+  const baseSt = d => String(d || '').replace(/\s+(REV|COR|ADD|INIT)\b.*$/i, '').trim();
+  const stProcCount = new Map();
+  for (const [pid, dlist] of councilDocsByProc.entries()) {
+    for (const [, , doc] of dlist) {
+      const b = baseSt(doc);
+      if (!stProcCount.has(b)) stProcCount.set(b, new Set());
+      stProcCount.get(b).add(pid);
+    }
+  }
+  const pickBestDoc = (docs, rx) => {
+    const matches = docs.filter(([, c]) => rx.test(c));
+    if (!matches.length) return null;
+    return matches.find(([, , doc]) => (stProcCount.get(baseSt(doc))?.size || 1) === 1) || matches[0];
+  };
+
   const epCodDur = [];
   for (const rec of euMap.values()) {
     const seen = new Set();
@@ -441,14 +457,14 @@ async function main() {
     }
     if (!rec.t) rec.t = rec.te || rec.id;
 
-    // Pick best Council mandate / general approach doc & trilogue agreement doc (if any)
+    // Pick best Council mandate / general approach doc & trilogue agreement doc (preferring non-agenda unique ST docs!)
     const docs = (councilDocsByProc.get(rec.id) || []).sort((a, b) => b[0].localeCompare(a[0]));
-    const mand = docs.find(([, c]) => /GENAPP|APPRGEN|MAND|POS_R1/.test(c)) || docs.find(([, c]) => /COREPER|CONSIL/.test(c));
-    const tri = docs.find(([, c]) => /AGREE|AGRPROV|SIGN/.test(c));
+    const mand = pickBestDoc(docs, /GENAPP|APPRGEN|MAND|POS_R1/) || pickBestDoc(docs, /COREPER|CONSIL/);
+    const tri = pickBestDoc(docs, /AGREE|AGRPROV|SIGN/);
     if (mand) rec.cdoc = mand[2];
     if (tri) rec.tdoc = tri[2];
 
-    if (rec.id.endsWith('/COD') && rec.st === 'adopted' && rec.d && rec.ld) {
+    if (rec.id.endsWith('/COD') && (rec.act || rec.ev.some(([, c]) => c === 'PUB_OJ')) && rec.d && rec.ld) {
       const pubEv = rec.ev.find(([, c]) => c === 'PUB_OJ' || c.includes('PUB'));
       const end = pubEv ? pubEv[0] : rec.ld;
       const days = diffDays(rec.d, end);
@@ -546,53 +562,90 @@ async function main() {
     }
     const s = String(v).trim();
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    // RegDel string dates (e.g. adoptionDate) use European DD/MM/YYYY format!
+    const euDm = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (euDm) return `${euDm[3]}-${euDm[2]}-${euDm[1]}`;
     const dt = new Date(s);
     return Number.isNaN(dt.getTime()) ? '' : dt.toISOString().slice(0, 10);
   };
+  const cleanInst = raw => {
+    const s = String(raw || '').replace(/^INSTITUTION_/, '').trim();
+    if (s === 'COMMISSION') return 'Komisja Europejska';
+    if (s === 'PARLIAMENT') return 'Parlament Europejski';
+    if (s === 'COUNCIL') return 'Rada UE';
+    return s;
+  };
   const regIds = [];
-  for (let id = 2950; id <= 3260; id++) regIds.push(id);
+  for (let id = 2950; id <= 3300; id++) regIds.push(id);
   const regItems = [];
   await mapPool(regIds, 10, async rid => {
     const det = await fetchJSON(`https://webgate.ec.europa.eu/regdel/web/delegatedActs/${rid}`, 'application/json', 1, 10000);
     if (!det || !det.id) return;
     const evRaw = await fetchJSON(`https://webgate.ec.europa.eu/regdel/web/delegatedActs/${rid}/events`, 'application/json', 1, 10000);
     const ev = Array.isArray(evRaw)
-      ? evRaw.map(e => [isoMs(e.date), e.type || '', clean(e.description || ''), e.institution || '']).filter(e => e[0] && e[1]).sort((a, b) => a[0].localeCompare(b[0]))
+      ? evRaw
+          .map(e => [
+            isoMs(e.eventDate ?? e.date),
+            e.eventType || e.type || '',
+            clean(e.description || ''),
+            cleanInst(e.eventInstitution || e.institution || ''),
+          ])
+          .filter(e => e[0] && e[1])
+          .sort((a, b) => a[0].localeCompare(b[0]))
       : [];
     regItems.push({ det, ev });
   });
   for (const { det, ev } of regItems) {
-    const celex = clean(det.celex || '');
-    const bRef = det.basicActReference || {};
-    const bCode = bRef.type && bRef.year && bRef.number ? `${String(bRef.type).toLowerCase()}/${bRef.year}/${bRef.number}` : '';
-    const bActNum = bRef.year && bRef.number ? `${bRef.year}/${bRef.number}` : '';
-    const proc = (bActNum && procByActNum.get(bActNum)) || '';
-    const scMin = det.scrutinyPeriodMin;
-    const scMax = det.scrutinyPeriodMax;
-    const sc = scMin && scMax && scMin !== scMax ? `${scMin}/${scMax} mies.` : (scMin ? `${scMin} mies.` : (scMax ? `${scMax} mies.` : '2 mies.'));
+    const celex = clean(det.celexNumber || det.celex || '');
+    const ba = det.basicAct || {};
+    const bCode = clean(ba.code || '');
+    const bCelex = clean(ba.celexNumber || '');
+    const bActNumM = bCode.match(/(\d{4})\/(\d+)/);
+    const bActNum = bActNumM ? `${bActNumM[1]}/${bActNumM[2]}` : '';
+    const procFromBa = clean(ba.procedureCode || '');
+    const proc = (procFromBa && euMap.has(procFromBa) ? procFromBa : '')
+      || (bCelex && procByAct.get(bCelex))
+      || (bActNum && procByActNum.get(bActNum))
+      || '';
+    const rawDl = clean(ba.deadlineRaw || '');
+    const sc = rawDl ? (/mies/i.test(rawDl) ? rawDl : `${rawDl} mies.`) : '2 mies.';
+    const status = clean(det.delegatedActStatus || det.status || '');
+    const phase = clean(det.delegatedActPhase || det.phase || '');
     const pastEvDates = ev.map(e => e[0]).filter(dt => dt && dt <= TODAY);
-    let dt = isoMs(det.publicationDate) || isoMs(det.adoptionDate) || (pastEvDates.length ? pastEvDates[pastEvDates.length - 1] : '');
-    if (dt && dt > TODAY && pastEvDates.length) dt = pastEvDates[pastEvDates.length - 1];
+    const pubEvDate = (ev.find(([, tp]) => tp === 'DA_PUBLICATION' || tp === 'DA_URGENT_PUB') || [])[0] || '';
+    const adpEvDate = (ev.find(([, tp]) => tp === 'DA_ADOPTION' || tp === 'DA_URGENT_ADOPTION') || [])[0] || '';
+    const updDate = isoMs(det.updateDate);
+    const rawAdoptDate = isoMs(det.adoptionDate);
+    const planD = rawAdoptDate && rawAdoptDate > TODAY ? rawAdoptDate : '';
+    // Primary sort/display date must NEVER be a future planned date!
+    let dt = pubEvDate
+      || adpEvDate
+      || (pastEvDates.length ? pastEvDates[pastEvDates.length - 1] : '')
+      || (rawAdoptDate && rawAdoptDate <= TODAY ? rawAdoptDate : '')
+      || (updDate && updDate <= TODAY ? updDate : '');
+    if (dt && dt > TODAY) dt = pastEvDates.length ? pastEvDates[pastEvDates.length - 1] : '';
     const meta = {
       regId: det.id,
-      ph: det.phase || '',
-      st: det.status || '',
-      cc: clean(det.reference || ''),
-      eg: (det.expertGroups && det.expertGroups[0]?.code) || '',
+      ph: phase,
+      st: status || (celex ? 'PUBLISHED' : (phase === 'SCRUTINY' ? 'ADOPTED' : 'PLANNED')),
+      cc: clean(det.cCode || det.reference || ''),
+      eg: clean(det.expertGroup?.code || (det.expertGroups && det.expertGroups[0]?.code) || ''),
       sc,
-      dg: clean(det.dg || ''),
+      dg: clean(det.author?.shortName || ba.policyArea?.shortName || det.dg || ''),
       sum: clean(det.summary || ''),
       bCode,
-      bTitle: clean(det.basicActTitle || '').slice(0, 220),
+      bTitle: clean(ba.completeTitle || ba.shortTitle || det.basicActTitle || '').slice(0, 220),
+      ...(planD ? { planD } : {}),
       ev,
     };
     if (celex && secondaryMap.has(celex)) {
       const ex = secondaryMap.get(celex);
       Object.assign(ex, meta);
       if (!ex.proc && proc) ex.proc = proc;
+      if (!ex.base && bCelex) ex.base = bCelex;
     } else {
       const key = celex || `regdel-${det.id}`;
-      const title = clean(det.title || det.reference || `Delegated Act #${det.id}`);
+      const title = clean(det.completeTitle || det.shortTitle || det.title || det.cCode || `Delegated Act #${det.id}`);
       const obj = {
         id: key,
         c: celex || meta.cc || `RegDel #${det.id}`,
@@ -600,7 +653,7 @@ async function main() {
         d: dt,
         t: title,
         te: title,
-        base: celex ? (bCode || '') : bCode,
+        base: bCelex || bCode,
         proc,
         ...meta,
       };

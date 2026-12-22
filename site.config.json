@@ -1,12 +1,12 @@
 {
   "brand": "LegisPulse",
   "tagline": "Od konsultacji w Brukseli po polski Dziennik Ustaw",
-  "domain": "[UZUPEŁNIJ: np. legispulse.pl]",
-  "contactEmail": "[UZUPEŁNIJ: kontakt@legispulse.pl]",
+  "domain": "promenu123.github.io/NowaLegislacja",
+  "contactEmail": "",
   "operator": {
-    "name": "[UZUPEŁNIJ: Nazwa firmy / Imię i nazwisko]",
-    "address": "[UZUPEŁNIJ: Adres siedziby]",
-    "nip": "[UZUPEŁNIJ: NIP]"
+    "name": "LegisPulse (serwis otwartych danych legislacyjnych UE i RP)",
+    "address": "",
+    "nip": ""
   },
   "alertsProvider": {
     "status": "local_watchlist",
