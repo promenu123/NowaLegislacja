@@ -386,7 +386,415 @@ async function collectComitology(procByActNum) {
   return comitology;
 }
 
+const BROWSER_HTML_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7',
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function isSejmBillRecord(s) {
+  if (!s) return false;
+  const typ = (s.typ || '').toLowerCase();
+  const isMP = /^MP\//i.test(s.eli || '');
+  return typ === 'projekt ustawy' && !isMP && !/^uchwała sejmu\b/i.test(s.t || '');
+}
+
+/* ---------- P1-2: Backfill missing CELEX for PUB_OJ EU procedures (reverse dossier links & H/R/L/D acts) ---------- */
+async function backfillMissingCelex(euMap, LANG_PL, LANG_EN) {
+  const missing = [...euMap.values()].filter(r => !r.act && (r.ev || []).some(([, c]) => c === 'PUB_OJ'));
+  if (!missing.length) return 0;
+  console.error(`  Backfilling CELEX for ${missing.length} PUB_OJ procedures without act...`);
+  const found = [];
+  for (let i = 0; i < missing.length; i += 40) {
+    const vals = missing.slice(i, i + 40).map(r => `"${r.id}"^^xsd:string`).join(' ');
+    const rows = await sparql(P + `SELECT DISTINCT ?proc ?c WHERE {
+      VALUES ?proc { ${vals} }
+      ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+      {
+        ?d cdm:dossier_produces_resource_legal ?w .
+        ?w cdm:resource_legal_id_celex ?c .
+        FILTER(REGEX(STR(?c), "^[23]202[1-6][RLDH]"))
+      } UNION {
+        ?w ?rel ?d .
+        ?w cdm:resource_legal_id_celex ?c .
+        FILTER(REGEX(STR(?c), "^[23]202[1-6][RLDH]"))
+      }
+    }`);
+    for (const r of rows) {
+      const rec = euMap.get(r.proc);
+      if (rec && !rec.act) {
+        rec.act = r.c;
+        rec.st = 'adopted';
+        found.push(rec);
+      }
+    }
+  }
+  if (found.length) {
+    const cList = found.map(r => r.act);
+    const [plMap, enMap] = await Promise.all([
+      fetchCelexTitles(cList, LANG_PL),
+      fetchCelexTitles(cList, LANG_EN),
+    ]);
+    for (const rec of found) {
+      if (plMap.has(rec.act)) rec.t = plMap.get(rec.act);
+      if (enMap.has(rec.act)) rec.te = enMap.get(rec.act);
+    }
+  }
+  console.error(`  Backfilled CELEX for ${found.length} / ${missing.length} PUB_OJ procedures`);
+  return found.length;
+}
+
+/* ---------- P0-4: Fetch BOTH Entry-into-Force (eif / EV) AND Date-of-Application (app / MA) from CELLAR OWL axioms ---------- */
+async function fetchEifAndApplicability(euMap) {
+  const allAdoptedCelex = [...new Set([...euMap.values()].map(r => r.act).filter(Boolean))];
+  console.error(`  Fetching CELLAR entry-into-force (EV) & applicability (MA) dates for ${allAdoptedCelex.length} adopted EU acts...`);
+  const eifMap = new Map();
+  const appMap = new Map();
+  for (let i = 0; i < allAdoptedCelex.length; i += 50) {
+    const vals = allAdoptedCelex.slice(i, i + 50).map(c => `"${c}"^^xsd:string`).join(' ');
+    const [plainRows, annRows] = await Promise.all([
+      sparql(P + `SELECT DISTINCT ?c ?d WHERE {
+        VALUES ?c { ${vals} }
+        ?w cdm:resource_legal_id_celex ?c ; cdm:resource_legal_date_entry-into-force ?d .
+        FILTER(?d >= "2020-01-01"^^xsd:date && ?d <= "2035-12-31"^^xsd:date)
+      } ORDER BY ?d`),
+      sparql(P + `PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX ann: <http://publications.europa.eu/ontology/annotation#>
+SELECT DISTINCT ?c ?d ?type ?comment WHERE {
+        VALUES ?c { ${vals} }
+        ?w cdm:resource_legal_id_celex ?c .
+        ?ax owl:annotatedSource ?w ;
+            owl:annotatedProperty cdm:resource_legal_date_entry-into-force ;
+            owl:annotatedTarget ?d .
+        OPTIONAL { ?ax ann:type_of_date ?type }
+        OPTIONAL { ?ax ann:comment_on_date ?comment }
+        FILTER(?d >= "2020-01-01"^^xsd:date && ?d <= "2035-12-31"^^xsd:date)
+      } ORDER BY ?d`),
+    ]);
+    const typedByAct = new Map();
+    for (const r of annRows) {
+      if (!typedByAct.has(r.c)) typedByAct.set(r.c, new Map());
+      const dm = typedByAct.get(r.c);
+      const t = `${r.type || ''} ${r.comment || ''}`;
+      const isApp = /\/MA\b|\{MA\b|MA%2FPART|MA\/PART/i.test(t);
+      const isEv = /\/EV\b|\{EV\b/i.test(t);
+      const prev = dm.get(r.d) || { isApp: false, isEv: false };
+      if (isApp) prev.isApp = true;
+      if (isEv) prev.isEv = true;
+      dm.set(r.d, prev);
+    }
+    for (const r of plainRows) {
+      const dm = typedByAct.get(r.c);
+      const flags = dm?.get(r.d);
+      if (flags?.isApp) {
+        if (!appMap.has(r.c)) appMap.set(r.c, []);
+        if (!appMap.get(r.c).includes(r.d)) appMap.get(r.c).push(r.d);
+      }
+      if (!flags?.isApp || flags?.isEv) {
+        if (!eifMap.has(r.c)) eifMap.set(r.c, []);
+        if (!eifMap.get(r.c).includes(r.d)) eifMap.get(r.c).push(r.d);
+      }
+    }
+    // Also ensure any annotated MA date not returned in plainRows is recorded
+    for (const [c, dm] of typedByAct.entries()) {
+      for (const [d, flags] of dm.entries()) {
+        if (flags.isApp) {
+          if (!appMap.has(c)) appMap.set(c, []);
+          if (!appMap.get(c).includes(d)) appMap.get(c).push(d);
+        }
+        if (flags.isEv) {
+          if (!eifMap.has(c)) eifMap.set(c, []);
+          if (!eifMap.get(c).includes(d)) eifMap.get(c).push(d);
+        }
+      }
+    }
+  }
+  let withApp = 0;
+  for (const rec of euMap.values()) {
+    if (!rec.act) { rec.app = rec.app || []; continue; }
+    if (eifMap.has(rec.act)) rec.eif = [...new Set(eifMap.get(rec.act))].sort();
+    rec.app = appMap.has(rec.act) ? [...new Set(appMap.get(rec.act))].sort() : [];
+    if (rec.app.length) withApp++;
+  }
+  console.error(`  CELLAR applicability split complete: ${withApp} EU acts have distinct MA date_applicability values`);
+}
+
+/* ---------- P0-5: Cross-link completed Monitor Polski MP/ appointment & Senate consent resolutions onto Sejm lista kandydatów ---------- */
+async function linkMpAppointments(sejm) {
+  const candidates = sejm.filter(s =>
+    s.p &&
+    ((s.typ || '').toLowerCase().includes('kandydat') || /powołani/i.test(s.t || '')) &&
+    /Prezesa Najwyższej Izby Kontroli|Rzecznika Praw Obywatelskich|Rzecznika Praw Dziecka|Prezesa Urzędu Ochrony Danych|Prezesa Instytutu Pamięci/i.test(`${s.t} ${s.to || ''}`) &&
+    !/odwołani|informacj|sprawozd|odpowiedzialności karnej|immunitet/i.test(`${s.t} ${s.to || ''}`)
+  );
+  if (!candidates.length) return 0;
+  const mpAll = [];
+  for (const yr of [2023, 2024, 2025, 2026]) {
+    const res = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/MP/${yr}?limit=2000`, 'application/json', 2, 20000);
+    for (const it of res?.items || []) {
+      if (/powołani.*(Najwyższej Izby Kontroli|Rzecznika Praw Obywatelskich|Rzecznika Praw Dziecka|Urzędu Ochrony Danych|Instytutu Pamięci)/i.test(it.title || '')) {
+        mpAll.push(it);
+      }
+    }
+  }
+  const officeKey = txt => {
+    if (/Najwyższej Izby Kontroli/i.test(txt)) return 'NIK';
+    if (/Rzecznika Praw Obywatelskich/i.test(txt)) return 'RPO';
+    if (/Rzecznika Praw Dziecka/i.test(txt)) return 'RPD';
+    if (/Urzędu Ochrony Danych/i.test(txt)) return 'UODO';
+    if (/Instytutu Pamięci/i.test(txt)) return 'IPN';
+    return '';
+  };
+  let linked = 0;
+  for (const s of candidates) {
+    const ok = officeKey(`${s.t} ${s.to || ''}`);
+    if (!ok || !s.cd) continue;
+    const sejmMp = !s.eli ? (mpAll.find(m =>
+      officeKey(m.title) === ok &&
+      /^Uchwała Sejmu/i.test(m.title) &&
+      m.announcementDate && Math.abs(diffDays(s.cd, m.announcementDate)) <= 5
+    ) || mpAll.find(m =>
+      officeKey(m.title) === ok &&
+      /^Uchwała Sejmu/i.test(m.title) &&
+      m.promulgation && diffDays(s.cd, m.promulgation) >= 0 && diffDays(s.cd, m.promulgation) <= 45
+    )) : null;
+    const senMp = mpAll.find(m =>
+      officeKey(m.title) === ok &&
+      /^Uchwała Senatu/i.test(m.title) &&
+      /wyrażenia zgody/i.test(m.title) &&
+      m.promulgation && diffDays(s.cd, m.promulgation) >= 0 && diffDays(s.cd, m.promulgation) <= 45
+    );
+    let touched = false;
+    if (sejmMp) {
+      s.eli = sejmMp.ELI;
+      s.du = sejmMp.displayAddress || `M.P. ${sejmMp.year} poz. ${sejmMp.pos}`;
+      s.prom = (sejmMp.promulgation || '').slice(0, 10);
+      touched = true;
+    }
+    if (senMp) {
+      s.sn = s.sn || {};
+      s.sn.senEli = senMp.ELI;
+      s.sn.senDu = senMp.displayAddress || `M.P. ${senMp.year} poz. ${senMp.pos}`;
+      s.sn.senProm = (senMp.promulgation || '').slice(0, 10);
+      touched = true;
+    }
+    if (touched) linked++;
+  }
+  console.error(`  Linked Monitor Polski appointment/Senate consent resolutions for ${linked} / ${candidates.length} passed Senate-consent appointments`);
+  return linked;
+}
+
+/* ---------- P1-3: Resolve direct legislacja.rcl.gov.pl/projekt/{id} URLs for WPLiP & Sejm (>=1.1s throttle + cache) ---------- */
+async function resolveDirectRclLinks(wplip, sejm) {
+  const cachePath = path.join(DATA_DIR, 'rcl-id-cache.json');
+  const cache = fs.existsSync(cachePath) ? JSON.parse(fs.readFileSync(cachePath, 'utf8')) : { byCode: {}, byRm: {}, updatedAt: '' };
+  cache.byCode = cache.byCode || {};
+  cache.byRm = cache.byRm || {};
+
+  const parseDmy = s => {
+    const m = String(s || '').match(/(\d{2})-(\d{2})-(\d{4})/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  };
+
+  // Crawl recent RCL bulk pages (100 projects per request, >=1.1s throttle) if cache is shallow or >12h stale
+  const cacheAgeMs = cache.updatedAt ? (Date.now() - new Date(cache.updatedAt).getTime()) : Infinity;
+  if (Object.keys(cache.byCode).length < 1500 || cacheAgeMs > 12 * 3600 * 1000) {
+    console.error('  Crawling RCL bulk listings (pSize=100, >=1.1s throttle) to resolve direct /projekt/{id} URLs...');
+    for (const [typeId, maxPages] of [[2, 24], [10, 40]]) {
+      for (let pg = 1; pg <= maxPages; pg++) {
+        await sleep(1100);
+        try {
+          const url = `https://legislacja.rcl.gov.pl/lista?typeId=${typeId}&pSize=100&pNumber=${pg}`;
+          const res = await fetch(url, { headers: BROWSER_HTML_HEADERS, signal: AbortSignal.timeout(15000) });
+          if (!res.ok) { console.error(`  RCL typeId=${typeId} pg=${pg} HTTP ${res.status}`); break; }
+          const html = await res.text();
+          if (/Request Rejected/i.test(html) || html.length < 5000) {
+            console.error(`  RCL WAF/short page on typeId=${typeId} pg=${pg}, pausing...`);
+            break;
+          }
+          const trs = [...html.matchAll(/<tr\b([^>]*)>([\s\S]*?)<\/tr\s*>/gi)];
+          let oldestDate = '9999-99-99';
+          let pageHits = 0;
+          for (const m of trs) {
+            const cls = m[1] || '';
+            const body = m[2] || '';
+            const pm = body.match(/href="(\/projekt\/(\d+))"/i);
+            if (!pm) continue;
+            const tds = [...body.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td\s*>/gi)].map(x => clean(x[1]));
+            const codeRaw = (tds[2] || '').trim();
+            const created = parseDmy(tds[3] || '');
+            if (created && created < oldestDate) oldestDate = created;
+            const codeM = codeRaw.match(/^([A-Z]{1,5}\d{1,5}[A-Za-z]?)$/);
+            if (codeM) {
+              const code = codeM[1];
+              const isArchive = /archive/i.test(cls);
+              const fullUrl = `https://legislacja.rcl.gov.pl${pm[1]}`;
+              if (!cache.byCode[code] || !isArchive) {
+                cache.byCode[code] = fullUrl;
+                pageHits++;
+              }
+            }
+          }
+          if (pageHits === 0 && oldestDate === '9999-99-99') break;
+          if (oldestDate < '2023-06-01') break;
+        } catch (e) {
+          console.error(`  RCL crawl error typeId=${typeId} pg=${pg}:`, e.message);
+          break;
+        }
+      }
+    }
+    cache.updatedAt = new Date().toISOString();
+    fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
+  }
+
+  // Assign direct rclU to WPLiP entries
+  let wpResolved = 0;
+  const wpByNum = new Map();
+  for (const w of wplip) {
+    wpByNum.set(w.n, w);
+    if (cache.byCode[w.n]) {
+      w.rclU = cache.byCode[w.n];
+      wpResolved++;
+    }
+  }
+
+  // Upgrade Sejm getIdFromLegislacja URLs -> direct /projekt/{id} (inherit from linked WPLiP first, then cache/resolve)
+  let sjUpgraded = 0;
+  let sjResolvedLive = 0;
+  for (const s of sejm) {
+    if (!s.sn) continue;
+    const linkedW = s.wp ? wpByNum.get(s.wp) : null;
+    if (linkedW?.rclU && (!s.sn.rclU || !s.sn.rclU.includes('/projekt/'))) {
+      s.sn.rclU = linkedW.rclU;
+      sjUpgraded++;
+      continue;
+    }
+    if (s.sn.rclU && /getIdFromLegislacja/i.test(s.sn.rclU)) {
+      const rmM = s.sn.rclU.match(/number=([^&]+)/i);
+      const rmNum = rmM ? decodeURIComponent(rmM[1]) : (s.sn.rcl || '');
+      if (rmNum && cache.byRm[rmNum]) {
+        s.sn.rclU = cache.byRm[rmNum];
+        sjUpgraded++;
+      } else if (rmNum && sjResolvedLive < 90) {
+        // Resolve remaining unlinked Sejm RM-* URLs politely (>=1.05s throttle)
+        await sleep(1050);
+        try {
+          const r = await fetch(s.sn.rclU, { headers: BROWSER_HTML_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(10000) });
+          const loc = (r.headers.get('location') || '').replace(/^http:\/\//i, 'https://');
+          if (loc && /\/projekt\/\d+/.test(loc)) {
+            cache.byRm[rmNum] = loc;
+            s.sn.rclU = loc;
+            sjUpgraded++;
+            sjResolvedLive++;
+          } else {
+            cache.byRm[rmNum] = ''; // negative cache to avoid retrying non-resolving RM numbers
+          }
+        } catch {}
+      }
+    }
+  }
+  if (sjResolvedLive > 0) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
+  console.error(`  Direct RCL /projekt/{id} resolved: WPLiP=${wpResolved}/${wplip.length}, Sejm upgraded=${sjUpgraded} (live RM redirects: ${sjResolvedLive})`);
+}
+
+/* ---------- P0-1 & P0-2: Enforce Authoritative EU<->Sejm Transposition Links (zero incidental citations, zero MP/ leaks) ---------- */
+async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
+  const sjByNum = new Map(sejm.map(s => [s.n, s]));
+  const wpByNum = new Map(wplip.map(w => [w.n, w]));
+  const procByAct = new Map();
+  const procByActNum = new Map();
+  for (const rec of euMap.values()) {
+    if (!rec.act) continue;
+    procByAct.set(rec.act, rec.id);
+    const num = celexToActNum(rec.act);
+    if (num) procByActNum.set(num, rec.id);
+  }
+
+  // 1. Fetch authoritative Polish NIM titles & ELIs from CELLAR for adopted EU acts
+  const nimPolByProc = new Map(); // proc -> Set<normalizedTitle|DU/YYYY/POS>
+  const adoptedActs = [...euMap.values()].filter(r => r.act).map(r => r.act);
+  for (let i = 0; i < adoptedActs.length; i += 60) {
+    const vals = adoptedActs.slice(i, i + 60).map(c => `"${c}"^^xsd:string`).join(' ');
+    const rows = await sparql(P + `SELECT DISTINCT ?c ?t WHERE {
+      VALUES ?c { ${vals} }
+      ?d cdm:resource_legal_id_celex ?c .
+      ?m cdm:measure_national_implementing_implements_resource_legal ?d ;
+         cdm:measure_national_implementing_implemented_by_country <http://publications.europa.eu/resource/authority/country/POL> .
+      ?e cdm:expression_belongs_to_work ?m ;
+         cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POL> ;
+         cdm:expression_title ?t .
+    }`);
+    for (const r of rows) {
+      const pid = procByAct.get(r.c);
+      if (!pid) continue;
+      if (!nimPolByProc.has(pid)) nimPolByProc.set(pid, []);
+      nimPolByProc.get(pid).push(normKey(r.t));
+    }
+  }
+
+  const matchesNim = (pid, s) => {
+    const list = nimPolByProc.get(pid);
+    if (!list?.length || !s.t) return false;
+    const nt = normKey(s.t);
+    if (nt.length < 20) return false;
+    return list.some(mt => mt.includes(nt.slice(0, 48)) || nt.includes(mt.slice(0, 48)));
+  };
+
+  // 2. Clean WPLiP -> EU links: for non-UC/RC/IC projects, require explicit transposition/implementation wording near citation
+  for (const rec of euMap.values()) { rec.wp = []; rec.sj = []; }
+  for (const w of wplip) {
+    if (w.st === 'Wycofany') { w.eu = []; continue; }
+    const isEuPrefix = /^[URI]C/i.test(w.n || '');
+    const blob = `${w.t || ''} ${w.g || ''} ${w.es || ''}`;
+    const hasImplIntent = /wdrożeni|wdraża|transpozycj|wykonani.*rozporządzeni|stosowani.*rozporządzeni|implementacj|zapewnieni.*stosowania/i.test(blob);
+    w.eu = (w.eu || []).filter(pid => euMap.has(pid) && (isEuPrefix || hasImplIntent));
+    for (const pid of w.eu) {
+      const er = euMap.get(pid);
+      if (er && !er.wp.includes(w.n)) er.wp.push(w.n);
+    }
+  }
+
+  // 3. Clean Sejm -> EU links strictly to bills + authoritative transposition signals!
+  let kept = 0, dropped = 0;
+  for (const s of sejm) {
+    if (!isSejmBillRecord(s)) {
+      if (s.eu?.length) dropped += s.eu.length;
+      s.eu = [];
+      continue;
+    }
+    const linkedW = s.wp ? wpByNum.get(s.wp) : null;
+    const isUcBill = /^UC/i.test(s.wp || '');
+    const candidatePids = new Set(s.eu || []);
+    // Also add EU links from verified linked UC* WPLiP entry
+    if (linkedW && isUcBill) {
+      for (const pid of linkedW.eu || []) candidatePids.add(pid);
+    }
+    const cleanEu = [];
+    for (const pid of candidatePids) {
+      if (!euMap.has(pid)) continue;
+      const fromUc = !!(linkedW && isUcBill && (linkedW.eu || []).includes(pid));
+      const fromSejmUeFlag = !!s.ue;
+      const fromNim = matchesNim(pid, s);
+      // Authoritative signal gate: EUR-Lex NIM OR verified WPLiP UC*->sj OR Sejm UE=ENFORCEMENT!
+      if (fromUc || fromSejmUeFlag || fromNim) {
+        cleanEu.push(pid);
+        const er = euMap.get(pid);
+        if (er && !er.sj.includes(s.n)) er.sj.push(s.n);
+        kept++;
+      } else {
+        dropped++;
+      }
+    }
+    s.eu = cleanEu;
+  }
+  console.error(`  Authoritative EU<->Sejm joins enforced: kept=${kept}, dropped_incidental_or_nonbill=${dropped}`);
+}
+
 async function main() {
+  const LANG_PL = 'http://publications.europa.eu/resource/authority/language/POL';
+  const LANG_EN = 'http://publications.europa.eu/resource/authority/language/ENG';
+
   if (process.argv.includes('--comitology-only')) {
     const outPath = path.join(DATA_DIR, 'dataset.json');
     const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
@@ -401,8 +809,21 @@ async function main() {
     return;
   }
 
-  const LANG_PL = 'http://publications.europa.eu/resource/authority/language/POL';
-  const LANG_EN = 'http://publications.europa.eu/resource/authority/language/ENG';
+  if (process.argv.includes('--enrich-existing')) {
+    const outPath = path.join(DATA_DIR, 'dataset.json');
+    const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    const euMap = new Map((dataset.eu || []).map(r => [r.id, r]));
+    await backfillMissingCelex(euMap, LANG_PL, LANG_EN);
+    await fetchEifAndApplicability(euMap);
+    await linkMpAppointments(dataset.sejm || []);
+    await resolveDirectRclLinks(dataset.wplip || [], dataset.sejm || []);
+    await enforceAuthoritativeEuSejmJoins(euMap, dataset.wplip || [], dataset.sejm || []);
+    dataset.stats.euSejmLinked = [...euMap.values()].filter(e => (e.sj || []).length > 0).length;
+    dataset.generated = new Date().toISOString();
+    fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
+    console.error('DONE (--enrich-existing):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB | EU<->Sejm:', dataset.stats.euSejmLinked);
+    return;
+  }
 
   /* 1. ALL EU Legislative Procedures 2021–2026 + PL & EN titles + Official Adopted Titles + Events */
   console.error('1/9 Fetching ALL EU procedures 2021–2026 (PL + EN titles & full CELLAR milestones)...');
@@ -509,6 +930,7 @@ async function main() {
       if (rec && !rec.act) { rec.act = r.act; rec.st = 'adopted'; }
     }
   }
+  await backfillMissingCelex(euMap, LANG_PL, LANG_EN);
 
   // CRITICAL (Point 4): Fetch OFFICIAL FINAL PL & EN titles for ALL adopted EU acts (?aw = 3202x...)
   const adoptedActs = [...new Set([...euMap.values()].map(r => r.act).filter(Boolean))];
@@ -823,22 +1245,7 @@ async function main() {
     entry.nim = Math.max(entry.nim, parseInt(r.nim || '0', 10));
   }
 
-  // Fetch ALL entry-into-force dates (past AND future) for published EU acts via batch VALUES (fixes 316/365 empty eif on regulations!)
-  const eifByCelex = new Map();
-  const allAdoptedCelex = [...new Set([...euMap.values()].map(r => r.act).filter(Boolean))];
-  for (let i = 0; i < allAdoptedCelex.length; i += 60) {
-    const vals = allAdoptedCelex.slice(i, i + 60).map(c => `"${c}"^^xsd:string`).join(' ');
-    const rows = await sparql(P + `SELECT DISTINCT ?c ?eif WHERE {
-      VALUES ?c { ${vals} }
-      ?w cdm:resource_legal_id_celex ?c .
-      ?w cdm:resource_legal_date_entry-into-force ?eif .
-      FILTER(?eif >= "2020-01-01"^^xsd:date && ?eif <= "2032-12-31"^^xsd:date)
-    } ORDER BY ?eif`);
-    for (const r of rows) {
-      if (!eifByCelex.has(r.c)) eifByCelex.set(r.c, []);
-      if (!eifByCelex.get(r.c).includes(r.eif)) eifByCelex.get(r.c).push(r.eif);
-    }
-  }
+  await fetchEifAndApplicability(euMap);
 
   const infRaw = await sparql(P + `SELECT DISTINCT ?celex ?dir ?date ?title WHERE {
     ?w cdm:communication_case_new_requests_establishment_of_failure_of_obligation_resource_legal ?d .
@@ -890,7 +1297,6 @@ async function main() {
     if (!rec.act) continue;
     const di = dirByCelex.get(rec.act);
     if (di) { rec.dl = di.dls; rec.nim = di.nim; }
-    if (eifByCelex.has(rec.act)) rec.eif = eifByCelex.get(rec.act);
     infringements.forEach((inf, idx) => {
       if (inf.acts.includes(rec.act)) rec.cj.push(idx);
     });
@@ -1233,18 +1639,11 @@ async function main() {
     w.sj = s.n;
   }
 
-  // Bridge WPLiP -> Sejm -> EU
-  for (const w of wplip) {
-    if (w.sj && w.eu.length) {
-      const sObj = sejm.find(s => s.n === w.sj);
-      for (const pid of w.eu) {
-        if (sObj && !sObj.eu.includes(pid)) sObj.eu.push(pid);
-        const er = euMap.get(pid);
-        if (er && !er.sj.includes(w.sj)) er.sj.push(w.sj);
-      }
-    }
-  }
-  console.error(`  Sejm X: ${sejm.length} | Pre-hydrated: ${sejm.filter(s => s.sn).length} | EU<->Sejm links: ${eliEuLinks} | WPLiP<->Sejm: ${sejm.filter(s => s.wp).length}`);
+  // Authoritative EU<->Sejm joins (NIM / UC* / UE=ENFORCEMENT only, bills only) + MP/ appointments + direct RCL /projekt/{id} links
+  await linkMpAppointments(sejm);
+  await resolveDirectRclLinks(wplip, sejm);
+  await enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm);
+  console.error(`  Sejm X: ${sejm.length} | Pre-hydrated: ${sejm.filter(s => s.sn).length} | EU<->Sejm links: ${[...euMap.values()].filter(e => e.sj.length).length} | WPLiP<->Sejm: ${sejm.filter(s => s.wp).length}`);
 
   /* 7. ALL currently OPEN Have Your Say consultations + RODO-safe Polish org voices */
   console.error('7/9 Fetching ALL currently open Have Your Say consultations & Polish organizational voices...');
