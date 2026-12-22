@@ -1,0 +1,67 @@
+[
+  {
+    "id": "sig-uc100-halted-2026-12-16",
+    "sector": "industry",
+    "tag": "PPWR / ROP",
+    "severity": "critical",
+    "date": "2026-12-16",
+    "checked": "2026-12-22",
+    "targets": ["wp:UC100", "eu:2022/0396/COD"],
+    "title": "Projekt UC100 (polski ROP i kary do PPWR) wstrzymany na SKRM — termin kar art. 68 PPWR mija 12.02.2027",
+    "summary": "16 grudnia 2026 r. przewodnicząca Stałego Komitetu Rady Ministrów i prezes RCL (Joanna Knapińska) ogłosiła, że projekt UC100 w obecnym kształcie nie będzie dalej procedowany. Oficjalny Wykaz prac RM (WPLiP CSV) nadal nie zaktualizował statusu i pokazuje „IV kwartał 2026 r.”. Samo rozporządzenie PPWR (UE) 2025/40 stosuje się bezpośrednio od 12.08.2026 r. niezależnie od polskiej ustawy, a termin z art. 68 na ustanowienie kar i organu nadzoru w Polsce mija 12.02.2027 r.",
+    "action": "Nie wstrzymuj prac nad oceną zgodności i deklaracjami UE z PPWR; rozliczaj BDO i opłatę produktową za 2026 r. do 15.03.2027 r. i śledź projekt zastępczy po UC100.",
+    "sources": [
+      { "label": "Karta projektu UC100 w RCL", "url": "https://legislacja.rcl.gov.pl/projekt/12401003" },
+      { "label": "Portal Komunalny (16.12.2026)", "url": "https://portalkomunalny.pl/rop-ponownie-do-kosza-rzad-rezygnuje-z-projektu-uc100-607478/" },
+      { "label": "EcoLogic — analiza skutków dla firm (17.12.2026)", "url": "https://www.ecologic.net.pl/wiedza-uc100-wycofany-ppwr.html" }
+    ]
+  },
+  {
+    "id": "sig-cea-com-2026-1162",
+    "sector": "industry",
+    "tag": "PPWR / GOZ",
+    "severity": "info",
+    "date": "2026-12-15",
+    "checked": "2026-12-22",
+    "targets": ["eu:2022/0396/COD", "wp:UC100"],
+    "title": "Komisja Europejska przedstawiła wniosek Circular Economy Act — COM(2026) 1162 final",
+    "summary": "15 grudnia 2026 r. KE opublikowała wniosek rozporządzenia o gospodarce o obiegu zamkniętym zawierający nowe unijne przepisy o rozszerzonej odpowiedzialności producenta (art. 9–25). Nowy polski projekt ustawy o ROP po wstrzymaniu UC100 będzie musiał zostać z nim zgrany.",
+    "action": "Śledź otwarcie procedury w PE i Radzie UE oraz nowe konsultacje aktów wtórnych PPWR (terminy: 06.01, 14.01 i 19.02.2027).",
+    "sources": [
+      { "label": "EUR-Lex — Rozporządzenie PPWR (UE) 2025/40", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R0040" },
+      { "label": "EcoLogic — kontekst COM(2026) 1162", "url": "https://www.ecologic.net.pl/wiedza-uc100-wycofany-ppwr.html" }
+    ]
+  },
+  {
+    "id": "sig-ksc-deadline-2027-04-03",
+    "sector": "cyber",
+    "tag": "NIS2 / KSC",
+    "severity": "critical",
+    "date": "2026-10-03",
+    "checked": "2026-12-22",
+    "targets": ["eu:2020/0359/COD", "sejm:1955"],
+    "title": "Wykaz KSC przekroczył 70,5 tys. podmiotów — twardy termin wdrożenia zabezpieczeń mija 3 kwietnia 2027 r.",
+    "summary": "Po wejściu w życie nowelizacji ustawy o KSC (3.04.2026) i zamknięciu okna samorejestracji (3.10.2026), w Wykazie KSC figuruje już ponad 70,5 tys. podmiotów kluczowych i ważnych (dane Ministerstwa Cyfryzacji). Do 3.04.2027 r. organizacje muszą wdrożyć wymagane procedury, kontrolę dostępu i zarządzanie incydentami.",
+    "action": "Zweryfikuj status wpisu w wykaz-ksc.gov.pl i śledź bieżące rozporządzenia wykonawcze Ministra Cyfryzacji oraz wytyczne techniczne ENISA do NIS2.",
+    "sources": [
+      { "label": "Biznes.gov.pl — obowiązki KSC / NIS2", "url": "https://www.biznes.gov.pl/pl/portal/005120" },
+      { "label": "ENISA — NIS2 Technical Implementation Guidance", "url": "https://www.enisa.europa.eu/publications/nis2-technical-implementation-guidance" }
+    ]
+  },
+  {
+    "id": "sig-cra-2026-2027-milestones",
+    "sector": "cyber",
+    "tag": "CRA",
+    "severity": "warn",
+    "date": "2026-09-11",
+    "checked": "2026-12-22",
+    "targets": ["eu:2022/0272/COD"],
+    "title": "CRA (2024/2847): raportowanie podatności już obowiązuje (od 11.09.2026), pełne wymogi CE od 11.12.2027",
+    "summary": "Producenci sprzętu z elektroniką, IoT i oprogramowania podlegają już od 11 września 2026 r. obowiązkowi zgłaszania aktywnie wykorzystywanych podatności w ciągu 24 godzin. Pełne wymagania projektowe, SBOM i ocena zgodności CE wchodzą 11 grudnia 2027 r. — w Komitologii i ENISA ukazują się teraz akty techniczne (kategorie produktów krytycznych, SBOM, bezpieczne aktualizacje, moduły B/H).",
+    "action": "Sprawdź rewizje projektów wykonawczych CRA w Komitologii oraz nowe doradztwa techniczne ENISA dot. SBOM i mechanizmów aktualizacji.",
+    "sources": [
+      { "label": "EUR-Lex — Cyber Resilience Act (UE) 2024/2847", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R2847" },
+      { "label": "KE — Cyber Resilience Act (wytyczne dla producentów)", "url": "https://digital-strategy.ec.europa.eu/en/policies/cra-manufacturers" }
+    ]
+  }
+]

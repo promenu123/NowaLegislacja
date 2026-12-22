@@ -9,8 +9,9 @@
     "nip": ""
   },
   "alertsProvider": {
-    "status": "local_watchlist",
-    "note": "W wersji produkcyjnej podepnij Resend / Brevo + endpoint formularza (instrukcja w README.md)."
+    "status": "pilot_optin",
+    "webhookUrl": "",
+    "note": "Opcjonalnie wklej tutaj URL webhooka (np. Formspree / Tally / Google Apps Script), aby zapisy na alerty trafiały od razu do arkusza/CRM."
   },
   "aiProvider": {
     "enabled": false,

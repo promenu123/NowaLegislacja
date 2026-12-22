@@ -105,8 +105,9 @@ function renderShell({ standalone }) {
       </a>
       <nav class="main-nav" aria-label="Nawigacja">
         <a href="#/" data-r="">Start</a>
+        <a href="#/radar/przemysl" data-r="radar/przemysl">Radar: Przemysł</a>
+        <a href="#/radar/cyber" data-r="radar/cyber">Radar: Cyber</a>
         <a href="#/projekty" data-r="projekty">Wyszukiwarka</a>
-        <a href="#/opoznienia" data-r="opoznienia">Opóźnienia i TSUE</a>
         <a href="#/konsultacje" data-r="konsultacje">Konsultacje KE</a>
         <a href="#/kalendarz" data-r="kalendarz">Kalendarz .ics</a>
         <a href="#/zrodla" data-r="zrodla">Źródła</a>
@@ -124,8 +125,10 @@ function renderShell({ standalone }) {
     <div class="wrap footer-row">
       <span><b>${config.brand}</b> · Oficjalne dane UE i RP. Informacja, nie porada prawna.</span>
       <span class="footer-links">
+        <a href="#/radar/przemysl">Radar: Przemysł</a>
+        <a href="#/radar/cyber">Radar: Cyber</a>
+        <a href="#/opoznienia">Opóźnienia i TSUE</a>
         <a href="#/projekty">Wyszukiwarka</a>
-        <a href="#/kalendarz">Kalendarz .ics</a>
         <a href="#/zrodla">Źródła i RODO</a>
       </span>
     </div>

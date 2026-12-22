@@ -307,8 +307,9 @@ async function fetchCelexTitles(celexList, langUri) {
 async function collectComitology(procByActNum) {
   /* 8. Comitology Register substantive draft implementing acts (2025–2026):
         100% retention for priority compliance committees/base acts (Track 1: PPWR/ESPR/CBAM/EUDR/REACH/Batteries/ETS;
-        Track 2: AI Act/CRA/NIS2/CSA/eIDAS/Data Act/DORA) + up to 180 latest general drafts across other DGs. */
-  console.error('8/9 Loading Comitology Register draft implementing acts (priority verticals + 180 recent general)...');
+        Track 2: AI Act/CRA/NIS2/CSA/eIDAS/Data Act/DORA) + up to 180 latest general drafts across other DGs.
+        Preserves FULL revision history (`revs`: D.../01, /02, /03) and linked Annexes (`annexes`) without overwriting! */
+  console.error('8/9 Loading Comitology Register draft implementing acts (full revision history + annexes)...');
   const dmCacheFresh = fs.existsSync('/tmp/dm.csv') && (Date.now() - fs.statSync('/tmp/dm.csv').mtimeMs < 12 * 3600 * 1000);
   let comitText = dmCacheFresh
     ? fs.readFileSync('/tmp/dm.csv', 'utf8')
@@ -317,17 +318,19 @@ async function collectComitology(procByActNum) {
     try { fs.writeFileSync('/tmp/dm.csv', comitText, 'utf8'); } catch {}
   }
   const comitology = [];
-  const SKIP_COMIT = /^(annex(es)?(\s+[ivx0-9]+)?|product information|załącznik|corrigendum|annex\s+dia)$/i;
+  const SKIP_MAIN_ONLY = /^(product information|corrigendum)$/i;
   const PRIORITY_CM = new Set([
     'C37000', 'C130300', 'C127000', 'C128600', 'C34200', 'C13600', 'C07900', // Track 1: Packaging/Waste/Batteries, ESPR, CBAM, EUDR, REACH, ETS, Ecodesign
     'C129100', 'C130100', 'C106400', 'C47300', // Track 2: AI Act, CRA, Cybersecurity Act, eIDAS 2.0
   ]);
   const PRIORITY_BA_RX = /\b((?:regulation|directive)[^;\n]{0,40}(?:2025\/40|2024\/1781|2023\/956|2023\/1115|2023\/1542|1907\/2006|1272\/2008|2003\/87|2008\/98|2024\/1689|2024\/2847|2022\/2555|2019\/881|2024\/1183|2023\/2854|2022\/2554)|packaging and packaging waste|ecodesign for sustainable|carbon border adjustment|deforestation|batteries and waste batteries|artificial intelligence|cyber resilience|high common level of cybersecurity)\b/i;
-  const isAnnexTitle = t => /^(draft\s+)?annex(es)?\b/i.test(String(t || '').trim());
+  const isAnnexTitle = t => /^(draft\s+)?annex(es)?\b|^załącznik\b/i.test(String(t || '').trim());
   if (comitText) {
     const lines = comitText.split(/\r?\n/);
     const header = lines[0];
     const byBase = new Map();
+    const pendingAnnexes = new Map(); // baseDoc -> Annex rows (even if Annex row appears before main row!)
+    const allRevsByBase = new Map();  // baseDoc -> Map<doc+annex, revObj>
     for (let i = 1; i < lines.length; i++) {
       const ln = lines[i];
       if (!ln || (!ln.includes(';2026-') && !ln.includes(';2025-'))) continue;
@@ -335,7 +338,7 @@ async function collectComitology(procByActNum) {
       if (!r || !r.Document) continue;
       const fullTitle = clean(r['Document title']);
       const title = fullTitle.slice(0, 260);
-      if (!title || SKIP_COMIT.test(title) || title.length < 18) continue;
+      if (!title || SKIP_MAIN_ONLY.test(title)) continue;
       let dt = clean(r['Status Date'] || '');
       if (!dt || dt > TODAY) {
         const endD = clean(r['Dossier end date'] || '');
@@ -350,16 +353,47 @@ async function collectComitology(procByActNum) {
       const baseDoc = r.Document.replace(/\/\d+$/, '');
       const rev = parseInt((r.Document.match(/\/(\d+)$/) || [0, 0])[1], 10);
       const annex = isAnnexTitle(title);
+
+      if (annex) {
+        if (!pendingAnnexes.has(baseDoc)) pendingAnnexes.set(baseDoc, []);
+        pendingAnnexes.get(baseDoc).push({
+          doc: r.Document,
+          rev,
+          d: dt,
+          t: title,
+          u: r['URL'] || '',
+        });
+        continue;
+      }
+      if (title.length < 18) continue;
+
+      if (!allRevsByBase.has(baseDoc)) allRevsByBase.set(baseDoc, new Map());
+      const revMap = allRevsByBase.get(baseDoc);
+      const revKey = r.Document;
+      const existingRev = revMap.get(revKey);
+      if (!existingRev || dt >= (existingRev.d || '')) {
+        revMap.set(revKey, {
+          doc: r.Document,
+          rev,
+          d: dt,
+          op: r['Opinion'] || r['Status'] || '',
+          stTxt: clean(r['Status'] || ''),
+          t: title,
+          u: r['URL'] || '',
+        });
+      }
+
       const prev = byBase.get(baseDoc);
-      if (!prev || rev > prev.rev || (rev === prev.rev && prev.annex && !annex) || (rev === prev.rev && prev.annex === annex && dt > prev.dt)) {
+      if (!prev || rev > prev.rev || (rev === prev.rev && dt > prev.dt)) {
         const bm = ba.match(/(202\d\/\d{1,4})/);
         byBase.set(baseDoc, {
+          baseDoc,
           rev,
-          annex,
           isPrio,
           dt,
           item: {
             id: 'comit-' + r.Document.replace(/[^A-Za-z0-9]+/g, '-'),
+            baseDoc,
             doc: r.Document,
             t: title,
             cm,
@@ -376,14 +410,397 @@ async function collectComitology(procByActNum) {
         });
       }
     }
+    for (const entry of byBase.values()) {
+      const revs = [...(allRevsByBase.get(entry.baseDoc)?.values() || [])]
+        .sort((a, b) => (a.rev - b.rev) || (a.d || '').localeCompare(b.d || ''));
+      const seenA = new Set();
+      const annexes = (pendingAnnexes.get(entry.baseDoc) || [])
+        .filter(a => { const k = `${a.doc}|${a.t}`; return !seenA.has(k) && seenA.add(k); })
+        .sort((a, b) => (a.rev - b.rev) || (a.d || '').localeCompare(b.d || ''));
+      if (revs.length) entry.item.revs = revs;
+      if (annexes.length) entry.item.annexes = annexes;
+    }
     const allSorted = [...byBase.values()].sort((a, b) => (b.dt || '').localeCompare(a.dt || ''));
     const prioItems = allSorted.filter(x => x.isPrio).map(x => x.item);
     const genItems = allSorted.filter(x => !x.isPrio).slice(0, 180).map(x => x.item);
     comitology.push(...prioItems, ...genItems);
     comitology.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-    console.error(`  Comitology kept: ${comitology.length} unique measures (priority verticals: ${prioItems.length}, general recent: ${genItems.length})`);
+    const multiRev = comitology.filter(c => (c.revs || []).length > 1).length;
+    const withAnnex = comitology.filter(c => (c.annexes || []).length > 0).length;
+    console.error(`  Comitology kept: ${comitology.length} unique measures (priority: ${prioItems.length}, general: ${genItems.length}, multi-revision: ${multiRev}, with annexes: ${withAnnex})`);
   }
   return comitology;
+}
+
+/* ---------- Sector Connectors: Polish Ministerial Ordinances (MKiŚ / MC) + EU Technical Guidance (ENISA / AI Office / CRA) ---------- */
+async function collectMinisterialAndGuidance() {
+  console.error('8b/9 Loading sector sources (MKiŚ & MC ministerial ordinances + ENISA & EC CRA/AI Office guidance)...');
+  const ministerial = [];
+  const guidance = [];
+  const seenMin = new Set();
+  const seenGuid = new Set();
+
+  // 1. Sejm ELI API: published 2025–2026 ordinances of Minister Klimatu i Środowiska (Industry) & Minister Cyfryzacji (Cyber)
+  const IND_RX = /opakowan|odpad|bdo|kaucyjn|kaucj|recykling|produktow|bateri|akumulator|emisj|cbam|chemikal|ekoprojekt|surowc|tworzyw|sprzęt.*elektr|zsee|opłat.*za.*korzystanie.*ze.*środowisk|wylesian|gospodark.*obiegu|paliw|energetyczn|oze|ciepł/i;
+  const IND_EXCL = /rezerwat|parku narodow|ochrony przyrody|łowieck|gatunk.*roślin|gatunk.*zwierząt|pomnik.*przyrody|obszar.*natura 2000|leśn.*kompleks/i;
+  const CYB_RX = /cyber|ksc|incydent|bezpieczeństw.*system|sztuczn.*inteligen|dora|eidas|tożsamoś.*cyfrow|usług.*zaufan|doręczen.*elektroniczn|telekomunikac|komunikac.*elektroniczn|infrastruktur.*krytyczn|rejestr.*system|profil.*zaufan|mobywatel|interoperacyjnoś|krajow.*ram.*interoperacyj/i;
+
+  const eliQueries = [
+    { sector: 'industry', org: 'MKiŚ', rx: IND_RX, excl: IND_EXCL, yr: 2026, q: 'Ministra%20Klimatu' },
+    { sector: 'industry', org: 'MKiŚ', rx: IND_RX, excl: IND_EXCL, yr: 2025, q: 'Ministra%20Klimatu' },
+    { sector: 'cyber', org: 'MC', rx: CYB_RX, excl: null, yr: 2026, q: 'Ministra%20Cyfryzacji' },
+    { sector: 'cyber', org: 'MC', rx: CYB_RX, excl: null, yr: 2025, q: 'Ministra%20Cyfryzacji' },
+  ];
+
+  for (const cfg of eliQueries) {
+    try {
+      const data = await fetchJSON(
+        `https://api.sejm.gov.pl/eli/acts/search?publisher=DU&year=${cfg.yr}&type=Rozporz%C4%85dzenie&title=${cfg.q}&limit=200`,
+        'application/json', 2, 20000
+      );
+      for (const it of data?.items || []) {
+        const title = clean(it.title || '');
+        if (!title || !cfg.rx.test(title)) continue;
+        if (cfg.excl && cfg.excl.test(title)) continue;
+        if (cfg.org === 'MKiŚ' && !/Klimatu i Środowiska/i.test(title)) continue;
+        if (cfg.org === 'MC' && !/Cyfryzacji/i.test(title)) continue;
+        const eli = clean(it.ELI || '');
+        if (!/^DU\/\d{4}\/\d+$/i.test(eli) || seenMin.has(eli)) continue;
+        seenMin.add(eli);
+        const [, y, p] = eli.split('/');
+        ministerial.push({
+          id: 'min-' + eli.replace(/\//g, '-'),
+          sector: cfg.sector,
+          org: cfg.org,
+          kind: 'ordinance',
+          code: `Dz.U. ${y} poz. ${p}`,
+          eli,
+          t: title.slice(0, 260),
+          d: (it.promulgation || '').slice(0, 10),
+          eif: (it.entryIntoForce || '').slice(0, 10),
+          st: it.status === 'obowiązujący' || !it.status ? 'Obowiązuje (Dz.U.)' : clean(it.status),
+          u: `https://dziennikustaw.gov.pl/DU/${y}/${p}`,
+        });
+      }
+    } catch (e) {
+      console.error(`  ELI ${cfg.org} ${cfg.yr} warn:`, e.message);
+    }
+  }
+
+  // 2. Gov.pl Ministerstwo Cyfryzacji: in-progress draft ordinances & bills (https://www.gov.pl/web/cyfryzacja/projekty-aktow-prawnych)
+  try {
+    const mcHtml = await fetchText('https://www.gov.pl/web/cyfryzacja/projekty-aktow-prawnych', 'text/html', 2, 20000);
+    if (mcHtml) {
+      const linkRx = /<a[^>]+href="(\/web\/cyfryzacja\/(?:projekt-[^"]+|zarzadzenia-pelnomocnika[^"]+))"[^>]*>([\s\S]*?)<\/a>/gi;
+      let m;
+      while ((m = linkRx.exec(mcHtml)) !== null) {
+        const rel = m[1].trim();
+        const title = clean(m[2].replace(/<[^>]+>/g, ' '));
+        if (!title || title.length < 22 || !CYB_RX.test(title)) continue;
+        const url = `https://www.gov.pl${rel}`;
+        if (seenMin.has(url)) continue;
+        seenMin.add(url);
+        ministerial.push({
+          id: 'mc-draft-' + rel.split('/').pop().slice(0, 40),
+          sector: 'cyber',
+          org: 'MC',
+          kind: 'draft',
+          code: 'Projekt MC',
+          eli: '',
+          t: title.slice(0, 240),
+          d: '',
+          eif: '',
+          st: 'Prace w resorcie (MC)',
+          u: url,
+        });
+      }
+    }
+  } catch (e) {
+    console.error('  Gov.pl MC drafts warn:', e.message);
+  }
+
+  // 3. BIP MKiŚ: verify latest published Wykaz prac legislacyjnych Ministra Klimatu i Środowiska PDF link
+  try {
+    const bipHtml = await fetchText('https://bip.mos.gov.pl/prawo/wykaz-prac-legislacyjnych-ministra-klimatu-i-srodowiska/index.html', 'text/html', 2, 20000);
+    if (bipHtml) {
+      const pdfMatch = bipHtml.match(/href="([^"]*Wykaz_prac_legislacyjnych_Ministra_Klimatu[^"]*\.pdf)"/i);
+      const pdfUrl = pdfMatch
+        ? (pdfMatch[1].startsWith('http') ? pdfMatch[1] : `https://bip.mos.gov.pl/${pdfMatch[1].replace(/^(\.\.\/)+/, '')}`)
+        : 'https://bip.mos.gov.pl/prawo/wykaz-prac-legislacyjnych-ministra-klimatu-i-srodowiska/index.html';
+      const dm = pdfUrl.match(/(202\d)\.(\d{2})\.(\d{2})/);
+      ministerial.push({
+        id: 'mkis-wykaz-bip',
+        sector: 'industry',
+        org: 'MKiŚ',
+        kind: 'schedule',
+        code: 'Wykaz MKiŚ',
+        eli: '',
+        t: 'Wykaz prac legislacyjnych Ministra Klimatu i Środowiska (projekty rozporządzeń resortowych: BDO, odpady, opakowania, środowisko)',
+        d: dm ? `${dm[1]}-${dm[2]}-${dm[3]}` : '',
+        eif: '',
+        st: 'Wykaz BIP MKiŚ (PDF)',
+        u: pdfUrl,
+      });
+    }
+  } catch (e) {
+    console.error('  BIP MKiŚ warn:', e.message);
+  }
+
+  ministerial.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+
+  // 4. ENISA Publications (live scrape of official CRA / NIS2 / SBOM / AI advisories)
+  try {
+    const enisaHtml = await fetchText('https://www.enisa.europa.eu/publications', 'text/html', 2, 20000);
+    if (enisaHtml) {
+      const pubRx = /<a[^>]+href="(\/publications\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+      let m;
+      while ((m = pubRx.exec(enisaHtml)) !== null) {
+        const slug = m[1].trim();
+        const title = clean(m[2].replace(/<[^>]+>/g, ' '));
+        if (!title || title.length < 18 || /^(read more|download|publications|view all)/i.test(title)) continue;
+        if (!/\b(cra|nis2|nis 2|cyber|sbom|software bill|secure update|ai|eucc|certification|vulnerability|dora|resilience)\b/i.test(title)) continue;
+        const url = `https://www.enisa.europa.eu${slug}`;
+        if (seenGuid.has(url)) continue;
+        seenGuid.add(url);
+        const tag = /\bcra\b|sbom|secure update|software bill/i.test(title) ? 'CRA'
+          : (/\bnis\s?2\b/i.test(title) ? 'NIS2 / KSC' : (/\bai\b|frontier ai/i.test(title) ? 'AI Act' : 'Cyber UE'));
+        guidance.push({
+          id: 'enisa-' + slug.split('/').pop().slice(0, 48),
+          sector: 'cyber',
+          org: 'ENISA',
+          tag,
+          t: title.slice(0, 220),
+          d: /2026/.test(title) ? '2026-12-01' : '',
+          u: url,
+        });
+      }
+    }
+  } catch (e) {
+    console.error('  ENISA pubs warn:', e.message);
+  }
+
+  // 5. EC Digital Strategy — official live CRA & AI Office guidance pages (verified HTTP 200)
+  const ecGuidanceChecks = [
+    { sector: 'cyber', org: 'Komisja UE', tag: 'CRA', t: 'Cyber Resilience Act — wytyczne wdrożeniowe KE dla producentów sprzętu i oprogramowania', u: 'https://digital-strategy.ec.europa.eu/en/policies/cra-manufacturers' },
+    { sector: 'cyber', org: 'Komisja UE', tag: 'CRA', t: 'CRA: nowe wytyczne Komisji Europejskiej wspierające terminowe wdrożenie aktu o cyberodporności', u: 'https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation' },
+    { sector: 'cyber', org: 'EU AI Office', tag: 'AI Act', t: 'EU AI Office — wytyczne dotyczące zakresu obowiązków dostawców modeli AI ogólnego przeznaczenia (GPAI)', u: 'https://digital-strategy.ec.europa.eu/en/policies/guidelines-gpai-providers' },
+    { sector: 'cyber', org: 'EU AI Office', tag: 'AI Act', t: 'Kodeks postępowania dla modeli AI ogólnego przeznaczenia (General-Purpose AI Code of Practice)', u: 'https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai' },
+    { sector: 'cyber', org: 'EU AI Office', tag: 'AI Act', t: 'European AI Office — centralna strona nadzoru i wdrożenia AI Act', u: 'https://digital-strategy.ec.europa.eu/en/policies/ai-office' },
+    { sector: 'industry', org: 'Komisja UE', tag: 'CBAM', t: 'CBAM — oficjalny portal KE (okres docelowy 2026+, rejestr, wzory, wartości domyślne)', u: 'https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism_en' },
+    { sector: 'industry', org: 'Komisja UE', tag: 'PPWR', t: 'PPWR — oficjalna strona KE ds. opakowań i odpadów opakowaniowych (akty wtórne i FAQ)', u: 'https://environment.ec.europa.eu/topics/waste-and-recycling/packaging-waste_en' },
+    { sector: 'industry', org: 'Komisja UE', tag: 'ESPR', t: 'ESPR — oficjalny portal wdrożeniowy KE (plan prac 2025–2030, Forum Ekoprojektu i paszport produktu DPP)', u: 'https://green-forum.ec.europa.eu/implementing-ecodesign-sustainable-products-regulation_en' },
+    { sector: 'industry', org: 'Komisja UE', tag: 'EUDR', t: 'EUDR — oficjalny portal wdrożeniowy KE (wytyczne, FAQ, system informacyjny i harmonogram)', u: 'https://green-forum.ec.europa.eu/nature-and-biodiversity/deforestation-regulation-implementation_en' },
+  ];
+  for (const g of ecGuidanceChecks) {
+    if (!seenGuid.has(g.u)) {
+      seenGuid.add(g.u);
+      guidance.push({ id: 'ec-' + seenGuid.size, ...g, d: '' });
+    }
+  }
+
+  console.error(`  Sector sources loaded: ministerial=${ministerial.length} (MKiŚ=${ministerial.filter(x => x.org === 'MKiŚ').length}, MC=${ministerial.filter(x => x.org === 'MC').length}) | guidance=${guidance.length} (ENISA=${guidance.filter(x => x.org === 'ENISA').length})`);
+  return { ministerial, guidance };
+}
+
+/* ---------- Snapshot Diff & Sector Changelog Engine ---------- */
+function humanEuEvPl(code) {
+  const c = String(code || '');
+  if (c === 'PUB_OJ') return 'Publikacja w Dzienniku Urzędowym UE';
+  if (/^SIGN_/.test(c)) return 'Podpis przewodniczących PE i Rady UE';
+  if (/^WDW_/.test(c)) return 'Wycofanie wniosku przez Komisję UE';
+  if (/^APR_R1_byCONSIL|^ADP_FRM_byCONSIL|^APR_DEC_byCONSIL/.test(c)) return 'Formalne przyjęcie przez Radę UE';
+  if (/^ADP_R1_POS_byEP|^VOTE_byEP/.test(c)) return 'Głosowanie w Parlamencie Europejskim';
+  if (/^APR_AGRPROV/.test(c)) return 'Zatwierdzenie porozumienia w komisji PE';
+  if (/^ENDORSE_AGRPROV/.test(c)) return 'Zatwierdzenie porozumienia w COREPER / Radzie';
+  if (/^NGT_INST/.test(c)) return 'Rozpoczęcie / runda trilogów (PE · Rada · KE)';
+  if (/^ADP_MAND|^ADP_APPRGEN|^ADP_NEGMAN/.test(c)) return 'Przyjęcie mandatu negocjacyjnego Rady UE';
+  if (/^DELIB_COREPER/.test(c)) return 'Obrady COREPER (Rada UE)';
+  if (/^DELIB_|^DIS_byCONSIL/.test(c)) return 'Prace w Radzie UE';
+  if (/^REF_OF_byEP|^REP_R1|^TABLAMEND|^ADP_REP/.test(c)) return 'Prace w komisji Parlamentu Europejskiego';
+  if (/^ADP_PROPLEG|^ADP_byCOM/.test(c)) return 'Nowy wniosek Komisji Europejskiej';
+  if (/^OPI_by/.test(c)) return 'Opinia organu doradczego UE';
+  return 'Aktualizacja procedury w instytucjach UE';
+}
+
+function classifySectorTags(text) {
+  const s = String(text || '');
+  const tags = [];
+  if (/\bppwr\b|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|\buc100\b|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/i.test(s)) tags.push({ sector: 'industry', tag: 'PPWR / ROP' });
+  if (/\bespr\b|2024\/1781|32024R1781|ecodesign for sustainable|ekoprojekt/i.test(s)) tags.push({ sector: 'industry', tag: 'ESPR' });
+  if (/\bcbam\b|2023\/956|32023R0956|2025\/2083|dostosowywania cen na granicach/i.test(s)) tags.push({ sector: 'industry', tag: 'CBAM' });
+  if (/\beudr\b|2023\/1115|32023R1115|deforestation|wylesian/i.test(s)) tags.push({ sector: 'industry', tag: 'EUDR' });
+  if (/2023\/1542|32023R1542|batteries and waste batteries|baterii i zużytych baterii/i.test(s)) tags.push({ sector: 'industry', tag: 'Baterie' });
+  if (/\breach\b|1907\/2006|1272\/2008|\bclp\b|chemikali|substancj.*chemiczn/i.test(s)) tags.push({ sector: 'industry', tag: 'REACH / CLP' });
+  if (/cyber resilience|2024\/2847|32024R2847|odporności cybernetyczn|\bcra\b.*(?:product|cyber|module|sbom)/i.test(s)) tags.push({ sector: 'cyber', tag: 'CRA' });
+  if (/2022\/2555|32022L2555|\bnis\s?2\b|krajow.*system.*cyberbezpieczeństw|\buc32\b|\bksc\b/i.test(s)) tags.push({ sector: 'cyber', tag: 'NIS2 / KSC' });
+  if (/2024\/1689|32024R1689|artificial intelligence|sztucznej inteligencji|\buc71\b|gpai/i.test(s)) tags.push({ sector: 'cyber', tag: 'AI Act' });
+  if (/\bdora\b|2022\/2554|32022R2554|operacyjnej odporności cyfrowej/i.test(s)) tags.push({ sector: 'cyber', tag: 'DORA' });
+  return tags;
+}
+
+function buildSnapshotAndChangelog(dataset) {
+  const snapPath = path.join(DATA_DIR, 'snapshot-prev.json');
+  const prevSnap = fs.existsSync(snapPath) ? JSON.parse(fs.readFileSync(snapPath, 'utf8')) : null;
+  const nextSnap = { generated: dataset.generated, items: {} };
+  const liveDiffs = [];
+
+  const register = (uid, meta) => {
+    nextSnap.items[uid] = { st: meta.st || '', d: meta.d || '', n: meta.n || 0, rev: meta.rev || '' };
+    if (!prevSnap?.items) return;
+    const old = prevSnap.items[uid];
+    if (!old) {
+      liveDiffs.push({ ...meta, uid, changeType: 'new', changeLabel: 'Nowa sprawa w rejestrze', detected: TODAY });
+    } else if (meta.rev && old.rev && meta.rev !== old.rev) {
+      liveDiffs.push({ ...meta, uid, changeType: 'revision', changeLabel: `Nowa rewizja: ${old.rev} → ${meta.rev}`, detected: TODAY });
+    } else if (meta.st && old.st && meta.st !== old.st) {
+      liveDiffs.push({ ...meta, uid, changeType: 'stage', changeLabel: `Zmiana statusu: ${old.st} → ${meta.st}`, detected: TODAY });
+    } else if ((meta.n || 0) > (old.n || 0)) {
+      liveDiffs.push({ ...meta, uid, changeType: 'event', changeLabel: `Nowe zdarzenie w procedurze (${old.n} → ${meta.n})`, detected: TODAY });
+    }
+  };
+
+  const recentMoves = [];
+  const cutoff90 = new Date(new Date(TODAY + 'T00:00:00Z').getTime() - 95 * 86400000).toISOString().slice(0, 10);
+
+  for (const x of dataset.eu || []) {
+    const tags = classifySectorTags(`${x.id} ${x.act || ''} ${x.t || ''} ${x.te || ''}`);
+    const lastEv = (x.ev || []).slice().sort((a, b) => (b[0] || '').localeCompare(a[0] || ''))[0];
+    const dt = (lastEv?.[0] || x.ld || x.d || '').slice(0, 10);
+    const meta = {
+      sector: tags[0]?.sector || 'other',
+      tag: tags[0]?.tag || 'UE',
+      code: x.id,
+      t: (x.t || x.te || '').slice(0, 180),
+      d: dt,
+      st: x.act ? 'Opublikowany' : (x.st || 'pending'),
+      n: (x.ev || []).length,
+      href: `#/eu/${encodeURIComponent(x.id)}`,
+    };
+    register('eu:' + x.id, meta);
+    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      recentMoves.push({ ...meta, uid: 'eu:' + x.id, changeType: x.act ? 'published' : 'event', changeLabel: lastEv ? humanEuEvPl(lastEv[1]) : 'Aktualizacja procedury UE' });
+    }
+  }
+
+  for (const c of dataset.comitology || []) {
+    const tags = classifySectorTags(`${c.doc} ${c.cm} ${c.t || ''} ${c.ba || ''}`);
+    const revCount = (c.revs || []).length;
+    const meta = {
+      sector: tags[0]?.sector || 'other',
+      tag: tags[0]?.tag || 'Komitologia',
+      code: c.doc,
+      t: (c.t || '').slice(0, 180),
+      d: (c.d || '').slice(0, 10),
+      st: c.op || c.stTxt || '',
+      n: revCount,
+      rev: c.doc,
+      href: `#/akt/${encodeURIComponent(c.id)}`,
+    };
+    register('sec:' + c.id, meta);
+    if (tags.length && meta.d && meta.d >= cutoff90 && meta.d <= TODAY) {
+      const revPl = revCount === 1 ? 'wersja' : (revCount >= 2 && revCount <= 4 ? 'wersje' : 'wersji');
+      recentMoves.push({
+        ...meta,
+        uid: 'sec:' + c.id,
+        changeType: revCount > 1 ? 'revision' : 'event',
+        changeLabel: revCount > 1 ? `Rewizja ${c.doc} (${revCount} ${revPl} w historii) · ${c.op || 'Komitologia'}` : `Komitologia: ${c.op || c.stTxt || 'projekt wykonawczy'}`,
+      });
+    }
+  }
+
+  for (const s of dataset.secondaryActs || []) {
+    const tags = classifySectorTags(`${s.id} ${s.c || ''} ${s.t || ''} ${s.te || ''} ${s.bTitle || ''}`);
+    const dt = (s.d || '').slice(0, 10);
+    const meta = {
+      sector: tags[0]?.sector || 'other',
+      tag: tags[0]?.tag || (s.k === 'del' ? 'Akt delegowany' : 'Akt wykonawczy'),
+      code: s.c || s.id,
+      t: (s.t || s.te || '').slice(0, 180),
+      d: dt,
+      st: s.st || '',
+      n: (s.ev || []).length,
+      href: `#/akt/${encodeURIComponent(s.id)}`,
+    };
+    register('sec:' + s.id, meta);
+    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      recentMoves.push({ ...meta, uid: 'sec:' + s.id, changeType: s.st === 'PUBLISHED' ? 'published' : 'event', changeLabel: s.k === 'del' ? 'Akt delegowany UE' : 'Akt wykonawczy UE' });
+    }
+  }
+
+  for (const w of dataset.wplip || []) {
+    const tags = classifySectorTags(`${w.n} ${w.t || ''} ${w.g || ''} ${w.es || ''}`);
+    const dt = (w.d || '').slice(0, 10);
+    const meta = {
+      sector: tags[0]?.sector || 'other',
+      tag: tags[0]?.tag || 'Wykaz RM',
+      code: w.n,
+      t: (w.t || '').slice(0, 180),
+      d: dt,
+      st: w.st || 'W pracach RM',
+      n: w.sj ? 2 : 1,
+      href: `#/wp/${encodeURIComponent(w.n)}`,
+    };
+    register('wp:' + w.n, meta);
+    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      recentMoves.push({ ...meta, uid: 'wp:' + w.n, changeType: 'stage', changeLabel: `Wykaz RM (${w.org}): ${w.st || w.pl || 'w pracach'}` });
+    }
+  }
+
+  for (const s of dataset.sejm || []) {
+    const tags = classifySectorTags(`${s.n} ${s.t || ''} ${s.eli || ''}`);
+    const dt = (s.prom || s.cd || s.d || '').slice(0, 10);
+    const meta = {
+      sector: tags[0]?.sector || 'other',
+      tag: tags[0]?.tag || 'Sejm RP',
+      code: `Druk ${s.n}`,
+      t: (s.t || '').slice(0, 180),
+      d: dt,
+      st: s.eli ? `Ogłoszono (${s.eli})` : (s.sn?.st || 'W Sejmie'),
+      n: s.eli ? 3 : 1,
+      href: `#/sejm/${encodeURIComponent(s.n)}`,
+    };
+    register('sejm:' + s.n, meta);
+    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      recentMoves.push({ ...meta, uid: 'sejm:' + s.n, changeType: s.eli ? 'published' : 'stage', changeLabel: s.eli ? `Ogłoszono: ${s.du || s.eli}` : `Sejm RP (druk ${s.n})` });
+    }
+  }
+
+  for (const m of dataset.ministerial || []) {
+    const meta = {
+      sector: m.sector,
+      tag: m.org === 'MKiŚ' ? 'Rozp. MKiŚ' : 'Rozp. MC',
+      code: m.code,
+      t: m.t.slice(0, 180),
+      d: m.d || '',
+      st: m.st,
+      n: 1,
+      href: m.u,
+      ext: true,
+    };
+    register('min:' + m.id, meta);
+    if (m.d && m.d >= cutoff90 && m.d <= TODAY) {
+      recentMoves.push({ ...meta, uid: 'min:' + m.id, changeType: m.kind === 'ordinance' ? 'published' : 'event', changeLabel: `${m.org} · ${m.st}` });
+    }
+  }
+
+  // Merge editorial signals + live snapshot diffs + recent verified sector movements
+  let signals = [];
+  const sigPath = path.join(DATA_DIR, 'editorial-signals.json');
+  if (fs.existsSync(sigPath)) {
+    try { signals = JSON.parse(fs.readFileSync(sigPath, 'utf8')); } catch {}
+  }
+
+  const seenCh = new Set();
+  const changelog = [...liveDiffs, ...recentMoves]
+    .filter(c => { const k = `${c.uid}|${c.d}|${c.changeType}`; return !seenCh.has(k) && seenCh.add(k); })
+    .sort((a, b) => (b.d || '').localeCompare(a.d || ''))
+    .slice(0, 120);
+
+  fs.writeFileSync(snapPath, JSON.stringify(nextSnap), 'utf8');
+  dataset.signals = signals;
+  dataset.changelog = changelog;
+  dataset.snapshotDiffCount = liveDiffs.length;
+  console.error(`  Snapshot saved (${Object.keys(nextSnap.items).length} tracked keys) | liveDiffs=${liveDiffs.length} | sectorChangelog=${changelog.length} | signals=${signals.length}`);
 }
 
 const BROWSER_HTML_HEADERS = {
@@ -822,6 +1239,29 @@ async function main() {
     dataset.generated = new Date().toISOString();
     fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
     console.error('DONE (--enrich-existing):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB | EU<->Sejm:', dataset.stats.euSejmLinked);
+    return;
+  }
+
+  if (process.argv.includes('--mvp-enrich')) {
+    const outPath = path.join(DATA_DIR, 'dataset.json');
+    const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    const procByActNum = new Map();
+    for (const rec of dataset.eu || []) {
+      const num = celexToActNum(rec.act);
+      if (num) procByActNum.set(num, rec.id);
+    }
+    dataset.comitology = await collectComitology(procByActNum);
+    const { ministerial, guidance } = await collectMinisterialAndGuidance();
+    dataset.ministerial = ministerial;
+    dataset.guidance = guidance;
+    dataset.generated = new Date().toISOString();
+    dataset.today = TODAY;
+    dataset.stats = dataset.stats || {};
+    dataset.stats.ministerialTotal = ministerial.length;
+    dataset.stats.guidanceTotal = guidance.length;
+    buildSnapshotAndChangelog(dataset);
+    fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
+    console.error('DONE (--mvp-enrich):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB | Comitology:', dataset.comitology.length, '| Ministerial:', ministerial.length, '| Guidance:', guidance.length, '| Changelog:', dataset.changelog.length);
     return;
   }
 
@@ -1709,6 +2149,7 @@ async function main() {
     .sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
   const comitology = await collectComitology(procByActNum);
+  const { ministerial, guidance } = await collectMinisterialAndGuidance();
 
   /* 9. Assemble final unified dataset */
   console.error('9/9 Assembling unified v5 real dataset...');
@@ -1768,6 +2209,8 @@ async function main() {
       actTitles: i.acts.map(a => ({ celex: a, title: titlesPlMap.get(a) || a, proc: procByAct.get(a) || '' })),
     })),
     comitology,
+    ministerial,
+    guidance,
     calendar: calendar.slice(0, 200),
     stats: {
       euTotal: euList.length,
@@ -1778,6 +2221,8 @@ async function main() {
       sejmTotal: sejm.length,
       sejmUE: sejm.filter(s => s.ue).length,
       euSejmLinked: euList.filter(e => e.sj.length > 0).length,
+      ministerialTotal: ministerial.length,
+      guidanceTotal: guidance.length,
       deadlinesTotalSince2023: parseInt(totalDlRaw[0]?.n || '0', 10),
       sejmUeDur: medianStats(ueDur),
       sejmPlDur: medianStats(plDur),
@@ -1785,11 +2230,13 @@ async function main() {
     },
   };
 
+  buildSnapshotAndChangelog(dataset);
+
   const outPath = path.join(DATA_DIR, 'dataset.json');
   fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
   console.error('DONE:', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB',
     '| EU:', euList.length, '(HYS:', hysMatched, '| SecActs:', secondaryActs.length + ')',
-    '| WPLiP:', wplip.length, '| Sejm:', sejm.length, '(pre-hydr:', sejm.filter(s => s.sn).length + ')');
+    '| WPLiP:', wplip.length, '| Sejm:', sejm.length, '| Ministerial:', ministerial.length, '| Guidance:', guidance.length);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

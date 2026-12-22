@@ -1,10 +1,11 @@
-name: NowaLegislacja — aktualizacja danych i GitHub Pages
+name: LegisPulse — aktualizacja danych i GitHub Pages
 
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '0 */6 * * *'
+    # 2x dziennie (05:30 i 17:30 UTC = 06:30 i 18:30 CET) z trwałym cache RCL/HYS i snapshotem diffów
+    - cron: '30 5,17 * * *'
   workflow_dispatch:
 
 permissions:
@@ -27,14 +28,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Przywróć trwały cache (RCL / HYS) i poprzedni snapshot diffów
+        if: github.event_name != 'push'
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/rcl-id-cache.json
+            data/hys-com-cache-v5.json
+            data/snapshot-prev.json
+          key: legispulse-state-${{ github.run_id }}
+          restore-keys: |
+            legispulse-state-
       - name: Pobierz świeże dane z oficjalnych API UE i RP (harmonogram / ręcznie)
         if: github.event_name != 'push'
         run: node scripts/fetch-data.mjs
-      - name: Opcjonalne streszczenia AI (tylko gdy ustawiony sekret OPENAI_API_KEY)
-        if: github.event_name != 'push'
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: node scripts/ai-summarize.mjs
       - name: Zbuduj serwis statyczny
         run: node scripts/build.mjs
       - uses: actions/configure-pages@v5
