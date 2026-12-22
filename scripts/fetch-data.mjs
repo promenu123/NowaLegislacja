@@ -304,7 +304,103 @@ async function fetchCelexTitles(celexList, langUri) {
   return map;
 }
 
+async function collectComitology(procByActNum) {
+  /* 8. Comitology Register substantive draft implementing acts (2025–2026):
+        100% retention for priority compliance committees/base acts (Track 1: PPWR/ESPR/CBAM/EUDR/REACH/Batteries/ETS;
+        Track 2: AI Act/CRA/NIS2/CSA/eIDAS/Data Act/DORA) + up to 180 latest general drafts across other DGs. */
+  console.error('8/9 Loading Comitology Register draft implementing acts (priority verticals + 180 recent general)...');
+  const dmCacheFresh = fs.existsSync('/tmp/dm.csv') && (Date.now() - fs.statSync('/tmp/dm.csv').mtimeMs < 12 * 3600 * 1000);
+  let comitText = dmCacheFresh
+    ? fs.readFileSync('/tmp/dm.csv', 'utf8')
+    : await fetchText('https://ec.europa.eu/transparency/comitology-register/core/api/front/datasets/draftMeasures?lang=en', 'text/csv', 2, 90000);
+  if (comitText && !dmCacheFresh) {
+    try { fs.writeFileSync('/tmp/dm.csv', comitText, 'utf8'); } catch {}
+  }
+  const comitology = [];
+  const SKIP_COMIT = /^(annex(es)?(\s+[ivx0-9]+)?|product information|załącznik|corrigendum|annex\s+dia)$/i;
+  const PRIORITY_CM = new Set([
+    'C37000', 'C130300', 'C127000', 'C128600', 'C34200', 'C13600', 'C07900', // Track 1: Packaging/Waste/Batteries, ESPR, CBAM, EUDR, REACH, ETS, Ecodesign
+    'C129100', 'C130100', 'C106400', 'C47300', // Track 2: AI Act, CRA, Cybersecurity Act, eIDAS 2.0
+  ]);
+  const PRIORITY_BA_RX = /\b((?:regulation|directive)[^;\n]{0,40}(?:2025\/40|2024\/1781|2023\/956|2023\/1115|2023\/1542|1907\/2006|1272\/2008|2003\/87|2008\/98|2024\/1689|2024\/2847|2022\/2555|2019\/881|2024\/1183|2023\/2854|2022\/2554)|packaging and packaging waste|ecodesign for sustainable|carbon border adjustment|deforestation|batteries and waste batteries|artificial intelligence|cyber resilience|high common level of cybersecurity)\b/i;
+  const isAnnexTitle = t => /^(draft\s+)?annex(es)?\b/i.test(String(t || '').trim());
+  if (comitText) {
+    const lines = comitText.split(/\r?\n/);
+    const header = lines[0];
+    const byBase = new Map();
+    for (let i = 1; i < lines.length; i++) {
+      const ln = lines[i];
+      if (!ln || (!ln.includes(';2026-') && !ln.includes(';2025-'))) continue;
+      const r = parseSemicolonCSV(header + '\n' + ln)[0];
+      if (!r || !r.Document) continue;
+      const fullTitle = clean(r['Document title']);
+      const title = fullTitle.slice(0, 260);
+      if (!title || SKIP_COMIT.test(title) || title.length < 18) continue;
+      let dt = clean(r['Status Date'] || '');
+      if (!dt || dt > TODAY) {
+        const endD = clean(r['Dossier end date'] || '');
+        const startD = clean(r['Dossier start date'] || '');
+        dt = (endD && endD <= TODAY) ? endD : ((startD && startD <= TODAY) ? startD : '');
+      }
+      if (!dt || dt < '2025-01-01') continue;
+      const cm = clean(r['Committee Code'] || '');
+      const ba = clean(r['Basic legal act']).slice(0, 200);
+      const isPrio = PRIORITY_CM.has(cm) || PRIORITY_BA_RX.test(`${fullTitle} | ${ba}`);
+      if (!isPrio && dt < '2025-06-01') continue;
+      const baseDoc = r.Document.replace(/\/\d+$/, '');
+      const rev = parseInt((r.Document.match(/\/(\d+)$/) || [0, 0])[1], 10);
+      const annex = isAnnexTitle(title);
+      const prev = byBase.get(baseDoc);
+      if (!prev || rev > prev.rev || (rev === prev.rev && prev.annex && !annex) || (rev === prev.rev && prev.annex === annex && dt > prev.dt)) {
+        const bm = ba.match(/(202\d\/\d{1,4})/);
+        byBase.set(baseDoc, {
+          rev,
+          annex,
+          isPrio,
+          dt,
+          item: {
+            id: 'comit-' + r.Document.replace(/[^A-Za-z0-9]+/g, '-'),
+            doc: r.Document,
+            t: title,
+            cm,
+            cmName: clean(r['Committee Name'] || r['Committee'] || ''),
+            d: dt,
+            op: r['Opinion'] || r['Status'] || '',
+            pt: clean(r['Procedure'] || r['Procedure type'] || ''),
+            stTxt: clean(r['Status'] || ''),
+            srv: clean(r['Service'] || r['DG'] || ''),
+            ba,
+            proc: bm ? (procByActNum.get(bm[1]) || '') : '',
+            u: r['URL'] || '',
+          },
+        });
+      }
+    }
+    const allSorted = [...byBase.values()].sort((a, b) => (b.dt || '').localeCompare(a.dt || ''));
+    const prioItems = allSorted.filter(x => x.isPrio).map(x => x.item);
+    const genItems = allSorted.filter(x => !x.isPrio).slice(0, 180).map(x => x.item);
+    comitology.push(...prioItems, ...genItems);
+    comitology.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+    console.error(`  Comitology kept: ${comitology.length} unique measures (priority verticals: ${prioItems.length}, general recent: ${genItems.length})`);
+  }
+  return comitology;
+}
+
 async function main() {
+  if (process.argv.includes('--comitology-only')) {
+    const outPath = path.join(DATA_DIR, 'dataset.json');
+    const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    const procByActNum = new Map();
+    for (const rec of dataset.eu || []) {
+      const num = celexToActNum(rec.act);
+      if (num) procByActNum.set(num, rec.id);
+    }
+    dataset.comitology = await collectComitology(procByActNum);
+    fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
+    console.error('DONE (--comitology-only):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB | Comitology:', dataset.comitology.length);
+    return;
+  }
+
   const LANG_PL = 'http://publications.europa.eu/resource/authority/language/POL';
   const LANG_EN = 'http://publications.europa.eu/resource/authority/language/ENG';
 
@@ -1213,46 +1309,7 @@ async function main() {
     .filter(v => { const k = `${v.d}|${v.who}|${v.initId}`; return !seenV.has(k) && seenV.add(k); })
     .sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
-  /* 8. Recent Comitology Register substantive draft implementing acts (2025–2026) */
-  console.error('8/9 Loading recent Comitology Register draft implementing acts (2025–2026)...');
-  let comitText = fs.existsSync('/tmp/dm.csv') ? fs.readFileSync('/tmp/dm.csv', 'utf8') : await fetchText('https://ec.europa.eu/transparency/comitology-register/core/api/front/datasets/draftMeasures?lang=en', 'text/csv', 2, 90000);
-  const comitology = [];
-  const SKIP_COMIT = /^(annex(es)?(\s+[ivx0-9]+)?|product information|załącznik|corrigendum)$/i;
-  if (comitText) {
-    const lines = comitText.split(/\r?\n/);
-    const header = lines[0];
-    const seenDoc = new Set();
-    for (let i = lines.length - 1; i >= 1; i--) {
-      const ln = lines[i];
-      if (!ln || (!ln.includes(';2026-') && !ln.includes(';2025-'))) continue;
-      const r = parseSemicolonCSV(header + '\n' + ln)[0];
-      if (!r || !r.Document || seenDoc.has(r.Document)) continue;
-      const title = clean(r['Document title']).slice(0, 260);
-      if (!title || SKIP_COMIT.test(title) || title.length < 18) continue;
-      const dt = r['Status Date'] || r['Dossier end date'] || '';
-      if (dt < '2025-06-01') continue;
-      seenDoc.add(r.Document);
-      const ba = clean(r['Basic legal act']).slice(0, 200);
-      const bm = ba.match(/(202\d\/\d{1,4})/);
-      comitology.push({
-        id: 'comit-' + r.Document.replace(/[^A-Za-z0-9]+/g, '-'),
-        doc: r.Document,
-        t: title,
-        cm: r['Committee Code'] || '',
-        cmName: clean(r['Committee Name'] || r['Committee'] || ''),
-        d: dt,
-        op: r['Opinion'] || r['Status'] || '',
-        pt: clean(r['Procedure'] || r['Procedure type'] || ''),
-        stTxt: clean(r['Status'] || ''),
-        srv: clean(r['Service'] || r['DG'] || ''),
-        ba,
-        proc: bm ? (procByActNum.get(bm[1]) || '') : '',
-        u: r['URL'] || '',
-      });
-      if (comitology.length >= 180) break;
-    }
-  }
-  comitology.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  const comitology = await collectComitology(procByActNum);
 
   /* 9. Assemble final unified dataset */
   console.error('9/9 Assembling unified v5 real dataset...');
