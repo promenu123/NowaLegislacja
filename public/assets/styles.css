@@ -116,7 +116,16 @@ header.site-header {
   flex-shrink: 0;
   transition: transform .18s var(--ease);
 }
-.brand:hover .brand-svg { transform: scale(1.05); }
+.brand:hover .brand-svg { transform: scale(1.04); }
+@keyframes signa-wave-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.32; }
+}
+.brand:hover .sig-w1 { animation: signa-wave-pulse 1.15s ease-in-out infinite; }
+.brand:hover .sig-w2 { animation: signa-wave-pulse 1.15s ease-in-out infinite 0.22s; }
+@media (prefers-reduced-motion: reduce) {
+  .brand:hover .sig-w1, .brand:hover .sig-w2 { animation: none; }
+}
 .brand-word { display: inline-flex; align-items: baseline; line-height: 1; color: var(--text-primary); }
 .brand:hover { text-decoration: none; }
 
