@@ -10,9 +10,11 @@
     "nip": ""
   },
   "alertsProvider": {
-    "status": "live_pilot",
-    "webhookUrl": "https://formsubmit.co/ajax/j.kaczmara@gmail.com",
-    "note": "Aktywny webhook FormSubmit (AJAX JSON) — zgłoszenia alertów z formularza na signaradar.pl trafiają bezpośrednio na e-mail operatora."
+    "status": "live",
+    "type": "web3forms",
+    "webhookUrl": "https://api.web3forms.com/submit",
+    "accessKey": "b1fe4820-bfa6-4982-aef8-fcaa632f7dfa",
+    "note": "Aktywna bramka Web3Forms (JSON API) — zgłoszenia alertów z formularza na signaradar.pl trafiają bezpośrednio na skrzynkę operatora bez ujawniania prywatnego adresu e-mail w kodzie strony."
   },
   "aiProvider": {
     "enabled": false,
