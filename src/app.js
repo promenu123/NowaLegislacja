@@ -99,7 +99,20 @@ window.__BOOT_APP__ = function () {
   function trunc(s, n) {
     const str = String(s || '').trim();
     if (str.length <= n) return str;
-    return str.slice(0, n - 1).replace(/\s+\S*$/, '').trimEnd() + '…';
+    const cut = str.slice(0, n - 1).replace(/\s+\S*$/, '').replace(/\s+(?:i|a|w|z|o|u|do|od|na|po|za|ze|we|dla|lub|oraz|czy|że|by|się)$/i, '').replace(/[,;:\-–]+$/, '').trimEnd();
+    return (cut || str.slice(0, n - 1).trimEnd()) + '…';
+  }
+  function truncSentences(s, maxLen) {
+    const str = String(s || '').trim();
+    if (str.length <= maxLen) return str;
+    const sentences = str.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) || [str];
+    let acc = '';
+    for (const sent of sentences) {
+      const next = (acc ? acc + ' ' : '') + sent.trim();
+      if (next.length <= maxLen || !acc) acc = next;
+      else break;
+    }
+    return acc.length <= maxLen + 60 ? acc : trunc(str, maxLen);
   }
   function norm(s) {
     return String(s || '').toLowerCase()
@@ -4984,13 +4997,20 @@ window.__BOOT_APP__ = function () {
       const rd = getRadarData(scope);
       const cleanEu = rd.euTech.filter(x => !x.isNoise).length;
       const cleanCh = rd.changelog.filter(c => !c.noise);
+      const seenBriefMove = new Set();
+      const uniqueCh = cleanCh.filter(c => {
+        const k = c.href || c.code || c.t;
+        if (seenBriefMove.has(k)) return false;
+        seenBriefMove.add(k);
+        return true;
+      });
       title = `Executive Brief — ${rd.cfg.shortTitle}`;
       sub = rd.cfg.subtitle;
       backHref = `#/radar/${scope}`;
       backLabel = `Radar: ${rd.cfg.shortTitle}`;
       signals = isExec ? rd.signals.slice(0, 2) : rd.signals;
       deadlines = rd.deadlines.slice(0, isExec ? 4 : 10);
-      rows = cleanCh.slice(0, isExec ? 6 : 16).map(c => ({
+      rows = uniqueCh.slice(0, isExec ? 6 : 16).map(c => ({
         tag: (c.tags && c.tags.length ? c.tags : [c.tag]).join(' · '),
         code: c.code, d: c.d, t: isExec ? trunc(c.t, 125) : c.t, st: c.changeLabel,
         url: c.ext ? c.href : `https://${baseDomain}/${c.href}`,
@@ -4998,7 +5018,7 @@ window.__BOOT_APP__ = function () {
       kpis = [
         { num: cleanEu + rd.guidance.length, lbl: `Bruksela (${cleanEu} aktów + ${rd.guidance.length} wytycznych)` },
         { num: rd.plBills.length + rd.ministerial.length, lbl: 'Polska (ustawy, RM i rozp.)' },
-        { num: cleanCh.length, lbl: 'Ruchy regulacyjne (90 dni)' },
+        { num: uniqueCh.length, lbl: 'Ruchy regulacyjne (90 dni)' },
         { num: rd.deadlines.length, lbl: 'Nadchodzące terminy 2027' },
       ];
     } else {
@@ -5084,7 +5104,7 @@ window.__BOOT_APP__ = function () {
               <div class="brief-sig-title"><span class="brief-sig-tag">${esc(s.tag)}</span>${esc(s.title)}</div>
               <span class="brief-sig-date">${fmt(s.date)}</span>
             </div>
-            <div class="brief-sig-sum">${esc(isExec ? trunc(s.summary, 285) : s.summary)}</div>
+            <div class="brief-sig-sum">${esc(isExec ? truncSentences(s.summary, 330) : s.summary)}</div>
             ${s.action ? `<div class="brief-sig-act"><b>Rekomendowane działanie:</b> ${esc(s.action)}</div>` : ''}
           </div>`).join('')}
         </div>` : ''}
