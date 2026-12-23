@@ -349,10 +349,10 @@ const html = `<!DOCTYPE html>
                       Potrzebujesz skrótu na spotkanie z zarządem lub działem jakości?
                     </div>
                     <a href="${esc(SITE_URL + meta.briefPath)}" style="display:inline-block;background:#1E3A8A;color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;padding:11px 20px;border-radius:8px;margin:4px;">
-                      Otwórz Executive Brief PDF (1 str. A4) →
+                      Otwórz raport PDF →
                     </a>
                     <a href="${esc(SITE_URL + meta.radarPath)}" style="display:inline-block;background:#FFFFFF;color:#1E3A8A;border:1px solid #CBD5E1;font-size:13px;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:8px;margin:4px;">
-                      Pełny Radar ${esc(meta.name)}
+                      Radar ${esc(meta.name)}
                     </a>
                   </td>
                 </tr>

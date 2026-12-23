@@ -178,15 +178,14 @@ window.__BOOT_APP__ = function () {
     const shortPart = txt.slice(0, splitAt).trim();
     const uid = 'desc-' + Math.random().toString(36).slice(2, 8);
     return `<div id="${uid}-s"><p class="small" style="margin:0;color:var(--ink-2)">${esc(shortPart)}</p>
-      <div class="mt-1"><button type="button" class="desc-toggle" onclick="document.getElementById('${uid}-s').classList.add('hide');document.getElementById('${uid}-f').classList.remove('hide')">Rozwiń pełny opis ↓</button>${linkHtml}</div>
+      <div class="mt-1"><button type="button" class="desc-toggle" onclick="document.getElementById('${uid}-s').classList.add('hide');document.getElementById('${uid}-f').classList.remove('hide')">Rozwiń ↓</button>${linkHtml}</div>
     </div>
     <div id="${uid}-f" class="hide"><p class="small" style="margin:0;color:var(--ink-2)">${esc(txt)}</p>
-      <div class="mt-1"><button type="button" class="desc-toggle" onclick="document.getElementById('${uid}-f').classList.add('hide');document.getElementById('${uid}-s').classList.remove('hide')">Zwiń opis ↑</button>${linkHtml}</div>
+      <div class="mt-1"><button type="button" class="desc-toggle" onclick="document.getElementById('${uid}-f').classList.add('hide');document.getElementById('${uid}-s').classList.remove('hide')">Zwiń ↑</button>${linkHtml}</div>
     </div>`;
   }
 
   const ICO_EXT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17L17 7M9 7h8v8"/></svg>';
-  const ICO_CAL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="1"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>';
   const ICO_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   const TECH_DIR = /wykonawcza Komisji|delegowana Komisji/i;
 
@@ -1333,7 +1332,7 @@ window.__BOOT_APP__ = function () {
     $$(`[data-w="${CSS.escape(uid)}"]`).forEach(b => {
       const on = isWatched(uid);
       b.classList.toggle('dark', on);
-      b.textContent = on ? 'Obserwowane ✓' : '+ Obserwuj';
+      b.textContent = on ? 'Obserwujesz ✓' : 'Obserwuj';
     });
   }
   function addWatchMany(uids) {
@@ -1349,7 +1348,7 @@ window.__BOOT_APP__ = function () {
     for (const uid of uids || []) {
       $$(`[data-w="${CSS.escape(uid)}"]`).forEach(b => {
         b.classList.add('dark');
-        b.textContent = 'Obserwowane ✓';
+        b.textContent = 'Obserwujesz ✓';
       });
     }
     return added;
@@ -1368,8 +1367,8 @@ window.__BOOT_APP__ = function () {
 
   function renderTimeSubnav(active) {
     return `<div class="subnav-bar" role="navigation" aria-label="Widoki terminów">
-      <a href="#/kalendarz" class="${active === 'kalendarz' ? 'on' : ''}">Kalendarz .ics</a>
-      <a href="#/konsultacje" class="${active === 'konsultacje' ? 'on' : ''}">Konsultacje KE i Komitologia</a>
+      <a href="#/kalendarz" class="${active === 'kalendarz' ? 'on' : ''}">Terminy</a>
+      <a href="#/konsultacje" class="${active === 'konsultacje' ? 'on' : ''}">Konsultacje KE</a>
       <a href="#/opoznienia" class="${active === 'opoznienia' ? 'on' : ''}">Opóźnienia i TSUE</a>
     </div>`;
   }
@@ -1500,33 +1499,13 @@ window.__BOOT_APP__ = function () {
       msgEl.classList.remove('hide');
       if (remoteOk) {
         msgEl.style.color = 'var(--green)';
-        msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}${freq ? ', ' + esc(freq.toLowerCase()) : ''}). Pierwsze podsumowanie wyślemy po weryfikacji zakresu — możesz też od razu pobrać <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">Brief PDF →</a>`;
+        msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}${freq ? ', ' + esc(freq.toLowerCase()) : ''}). Możesz też od razu otworzyć <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">PDF →</a>`;
       } else {
         msgEl.style.color = '#B45309';
         const reason = timedOut ? 'Bramka wysyłki nie odpowiedziała w 10 s' : 'Nie udało się teraz połączyć z serwerem wysyłki';
         msgEl.innerHTML = `${reason} (kopia zgłoszenia została zapisana w przeglądarce). Spróbuj ponownie za chwilę albo wyślij zgłoszenie na <a class="ext-link" href="mailto:${esc(contactMail)}?subject=${encodeURIComponent('Alerty Signa: ' + scope)}&body=${encodeURIComponent('Proszę o włączenie alertów Signa dla zakresu: ' + scope + ' (' + payload.freq + ').\nMój adres: ' + email)}">${esc(contactMail)}</a>.`;
       }
     }
-  }
-
-  /* ---------- .ICS Calendar Export ---------- */
-  function icsEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
-  function downloadICS(events, filename) {
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Signa//PL', 'CALSCALE:GREGORIAN'];
-    events.forEach((ev, i) => {
-      const dt = (ev.d || '').replace(/-/g, '');
-      if (!/^\d{8}$/.test(dt)) return;
-      const next = new Date(new Date(ev.d).getTime() + 86400000).toISOString().slice(0, 10).replace(/-/g, '');
-      lines.push('BEGIN:VEVENT', `UID:sg-${dt}-${i}@signa`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${next}`, `SUMMARY:${icsEsc(ev.t)}`, ...(ev.u ? [`URL:${ev.u}`] : []), 'END:VEVENT');
-    });
-    lines.push('END:VCALENDAR');
-    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename || 'signa-terminy.ics';
-    document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   }
 
   /* ---------- Bilingual Search Engine (PL + EN across ALL records, Word-Boundary & Synonym Aware) ---------- */
@@ -2080,14 +2059,14 @@ window.__BOOT_APP__ = function () {
     sec.querySelectorAll('.track-vert').forEach(el => el.classList.toggle('hide', pathModePref !== 'vertical'));
   };
 
-  function renderPathSection({ num = '01', title = 'Ścieżka legislacyjna', regBarHtml = '', tracks = [], footHtml = '', pipeId = '' }) {
+  function renderPathSection({ title = 'Ścieżka legislacyjna', regBarHtml = '', tracks = [], footHtml = '', pipeId = '' }) {
     const mode = pathModePref === 'vertical' ? 'vertical' : 'horizontal';
     return `<section class="ed-sec">
       <div class="ed-sec-head">
-        <div class="ed-sec-title"><span class="ed-num">${esc(num)}</span><h2>${esc(title)}</h2></div>
+        <div class="ed-sec-title"><h2>${esc(title)}</h2></div>
         <div class="seg-group no-print" role="group" aria-label="Układ ścieżki">
-          <button type="button" class="seg-btn path-mode-btn ${mode === 'horizontal' ? 'on' : ''}" data-mode="horizontal" onclick="window.__setPathMode(this,'horizontal')">Ścieżka pozioma</button>
-          <button type="button" class="seg-btn path-mode-btn ${mode === 'vertical' ? 'on' : ''}" data-mode="vertical" onclick="window.__setPathMode(this,'vertical')">Oś pionowa</button>
+          <button type="button" class="seg-btn path-mode-btn ${mode === 'horizontal' ? 'on' : ''}" data-mode="horizontal" onclick="window.__setPathMode(this,'horizontal')">Poziomo</button>
+          <button type="button" class="seg-btn path-mode-btn ${mode === 'vertical' ? 'on' : ''}" data-mode="vertical" onclick="window.__setPathMode(this,'vertical')">Pionowo</button>
         </div>
       </div>
       <div class="atoz-card" style="margin-top:0">
@@ -2147,7 +2126,7 @@ window.__BOOT_APP__ = function () {
         <p class="ed-sig-sum">${esc(shortSum)}</p>
         ${sig.action ? `<div class="ed-sig-act"><b>Zalecenie:</b> ${esc(sig.action)}</div>` : ''}
         <details class="ed-sig-more" ${isOpen ? 'open' : ''}>
-          <summary>Szczegóły i źródła (${(sig.sources || []).length})</summary>
+          <summary>Źródła (${(sig.sources || []).length})</summary>
           <div class="ed-sig-more-body">
             ${hasMoreSum ? `<p>${esc(sig.summary)}</p>` : ''}
             <div class="sig-links">
@@ -2342,14 +2321,14 @@ window.__BOOT_APP__ = function () {
               <a class="lp-radar-card" href="#/radar/przemysl">
                 <div class="lp-radar-card-head">
                   <span class="lp-radar-title">Przemysł &amp; Produkt</span>
-                  <span class="lp-radar-arrow">Otwórz radar →</span>
+                  <span class="lp-radar-arrow">Otwórz →</span>
                 </div>
                 <div class="lp-radar-topics">CBAM · PPWR / ROP · ESPR · EUDR · REACH · Baterie</div>
               </a>
               <a class="lp-radar-card cyber" href="#/radar/cyber">
                 <div class="lp-radar-card-head">
                   <span class="lp-radar-title">Cyber &amp; Produkty Cyfrowe</span>
-                  <span class="lp-radar-arrow">Otwórz radar →</span>
+                  <span class="lp-radar-arrow">Otwórz →</span>
                 </div>
                 <div class="lp-radar-topics">CRA · AI Act · NIS2 / KSC · DORA · ENISA</div>
               </a>
@@ -2362,7 +2341,7 @@ window.__BOOT_APP__ = function () {
         <div class="wrap">
           <div class="row-between">
             <h2 class="sec-title" style="margin:0">Dziś najważniejsze</h2>
-            <a class="small quiet-link" href="#/projekty">Wszystkie ${fmtInt(totalAll)} spraw →</a>
+            <a class="small quiet-link" href="#/projekty">Wszystkie ${fmtInt(totalAll)} →</a>
           </div>
           <div class="two-col">
             <div>
@@ -2376,7 +2355,7 @@ window.__BOOT_APP__ = function () {
                 return `<a class="feed-row" href="${targetHref}" title="${esc(sig.title)}">
                   <div style="min-width:0">
                     <div class="feed-row-t">${esc(sig.title)}</div>
-                    <div class="feed-row-m">${esc(sig.tag)} · ${fmt(sig.date)} · ${sig.sector === 'cyber' ? 'Radar: Cyber' : 'Radar: Przemysł'}</div>
+                    <div class="feed-row-m">${esc(sig.tag)} · ${fmt(sig.date)} · ${sig.sector === 'cyber' ? 'Cyber' : 'Przemysł'}</div>
                   </div>
                   <span class="feed-tag ${tagCls}">${sig.severity === 'critical' ? 'Pilne' : 'Info'}</span>
                 </a>`;
@@ -2410,22 +2389,22 @@ window.__BOOT_APP__ = function () {
             <div class="lp-pillar">
               <div class="lp-pillar-num">${fmtInt(avgOverdueDays || 402)}<span>dni</span></div>
               <div class="lp-pillar-lbl">Średnie opóźnienie wdrożeń <b>${overdueNT.length} dyrektyw UE</b> w Polsce (${D.infringements.length} skarg w TSUE).</div>
-              <a class="lp-pillar-link" href="#/opoznienia">Zobacz zaległe dyrektywy →</a>
+              <a class="lp-pillar-link" href="#/opoznienia">Opóźnienia →</a>
             </div>
             <div class="lp-pillar">
               <div class="lp-pillar-num">${fmtInt(cntDel + cntImpl + cntComit)}</div>
               <div class="lp-pillar-lbl">Aktów delegowanych, wykonawczych i projektów w Komitologii KE (Poziom 2).</div>
-              <a class="lp-pillar-link" href="#/projekty?scope=sec">Przeglądaj akty Poziomu 2 →</a>
+              <a class="lp-pillar-link" href="#/projekty?scope=sec">Akty UE →</a>
             </div>
             <div class="lp-pillar">
               <div class="lp-pillar-num">${fmtInt(openActive.length)}</div>
               <div class="lp-pillar-lbl">Otwartych konsultacji publicznych KE, w których firmy mogą jeszcze zgłosić uwagi.</div>
-              <a class="lp-pillar-link" href="#/konsultacje">Otwórz konsultacje KE →</a>
+              <a class="lp-pillar-link" href="#/konsultacje">Konsultacje →</a>
             </div>
           </div>
 
           <details class="quiet-disclosure">
-            <summary>Statystyki instytucji: najaktywniejsze dyrekcje KE i resorty w Polsce</summary>
+            <summary>Statystyki instytucji (KE i Polska)</summary>
             <div class="quiet-disclosure-body">
               <div class="stats-pair" style="margin-top:0;padding-top:0;border-top:0">
                 <div>
@@ -2461,11 +2440,11 @@ window.__BOOT_APP__ = function () {
           </details>
 
           <div class="quiet-cta">
-            <span class="small muted">Potrzebujesz podsumowania na spotkanie z zarządem lub zespołem? Wygeneruj 1-stronicowy Brief PDF.</span>
+            <span class="small muted">Podsumowanie na 1 stronę A4 dla zarządu lub zespołu:</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <a class="btn sm" href="#/brief/przemysl">Brief PDF: Przemysł</a>
-              <a class="btn sm" href="#/brief/cyber">Brief PDF: Cyber</a>
-              <button type="button" class="btn dark sm" onclick="window.__openDrawer()">Obserwowane i alerty</button>
+              <a class="btn sm" href="#/brief/przemysl">PDF: Przemysł</a>
+              <a class="btn sm" href="#/brief/cyber">PDF: Cyber</a>
+              <button type="button" class="btn dark sm" onclick="window.__openDrawer()">Obserwowane</button>
             </div>
           </div>
         </div>
@@ -2544,7 +2523,7 @@ window.__BOOT_APP__ = function () {
           if (searchState.org) chips.push(`<button type="button" class="pill on" id="clr-org">Resort: ${esc(searchState.org)} ×</button>`);
           if (searchState.dg) chips.push(`<button type="button" class="pill on" id="clr-dg">Dyrekcja KE: ${esc(dgName(searchState.dg))} ×</button>`);
           if (searchState.stage === 'hot') chips.push(`<button type="button" class="pill on" id="clr-hot">Ostatnia prosta (Senat / Prezydent) ×</button>`);
-          if (hasAnyFilter) chips.push(`<button type="button" class="btn sm" id="clr-all-f">Wyczyść filtry</button>`);
+          if (hasAnyFilter) chips.push(`<button type="button" class="btn sm" id="clr-all-f">Wyczyść</button>`);
           activeWrap.innerHTML = chips.join('');
           $('#clr-org')?.addEventListener('click', () => { searchState.org = ''; renderResults(); });
           $('#clr-dg')?.addEventListener('click', () => { searchState.dg = ''; renderResults(); });
@@ -2565,8 +2544,8 @@ window.__BOOT_APP__ = function () {
         const terms = res.matchTerms || [];
         const sortTxt = SORT_LABELS[searchState.sort] || 'od najnowszych';
         barEl.innerHTML = searchState.q
-          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span>Wyszukiwanie PL + EN · sortowanie: ${sortTxt}</span>`
-          : `<span>Sprawy w bieżącym filtrze · <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>Sortowanie: ${sortTxt} · stan rejestrów: ${fmtFreshness()}</span>`;
+          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span>PL + EN · ${sortTxt}</span>`
+          : `<span>Sprawy: <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>${sortTxt} · aktualizacja: ${fmtFreshness()}</span>`;
 
         const headEl = $('#q-head');
         if (!shown.length) {
@@ -2607,7 +2586,7 @@ window.__BOOT_APP__ = function () {
         }).join('');
 
         moreWrap.innerHTML = res.length > searchState.limit
-          ? `<button type="button" class="btn" id="btn-more">Pokaż więcej (${Math.min(res.length, searchState.limit + 30)} z ${res.length.toLocaleString('pl-PL')})</button>`
+          ? `<button type="button" class="btn" id="btn-more">Więcej (${Math.min(res.length, searchState.limit + 30)} / ${res.length.toLocaleString('pl-PL')})</button>`
           : '';
         $('#btn-more')?.addEventListener('click', () => { searchState.limit += 30; renderResults(); });
       }
@@ -2648,9 +2627,9 @@ window.__BOOT_APP__ = function () {
     }, 0);
 
     return `<div class="view"><div class="wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka spraw' }])}
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka' }])}
       <section class="search-hero" style="padding-top:16px">
-        <h1 class="hero-title">Wyszukiwarka spraw</h1>
+        <h1 class="hero-title">Wyszukiwarka</h1>
         <p class="subtitle small">Wpisz nazwę (PL lub EN), skrót regulacji, numer procedury UE, symbol UC/UD albo druk Sejmu.</p>
 
         <div class="search-box mt-2">
@@ -2672,7 +2651,7 @@ window.__BOOT_APP__ = function () {
               </select>
             </label>
             <label class="fctrl">
-              <span class="fctrl-lbl">Etap ścieżki</span>
+              <span class="fctrl-lbl">Etap</span>
               <select id="f-stage" class="fselect">
                 <option value="" ${!searchState.stage ? 'selected' : ''}>Wszystkie etapy</option>
                 <option value="open" ${searchState.stage === 'open' ? 'selected' : ''}>W toku (otwarte)</option>
@@ -2690,7 +2669,7 @@ window.__BOOT_APP__ = function () {
               </select>
             </label>
             <label class="fctrl">
-              <span class="fctrl-lbl">Rodzaj i wpływ</span>
+              <span class="fctrl-lbl">Rodzaj</span>
               <select id="f-type" class="fselect">
                 <option value="" ${!searchState.actType ? 'selected' : ''}>Każdy rodzaj</option>
                 <option value="dir" ${searchState.actType === 'dir' ? 'selected' : ''}>Dyrektywy UE (wdrożenie PL)</option>
@@ -2713,12 +2692,12 @@ window.__BOOT_APP__ = function () {
               </select>
             </label>
             <label class="fctrl">
-              <span class="fctrl-lbl">Sortowanie</span>
+              <span class="fctrl-lbl">Sortuj</span>
               <select id="f-sort" class="fselect">
                 <option value="newest" ${searchState.sort === 'newest' ? 'selected' : ''}>Od najnowszych</option>
                 <option value="oldest" ${searchState.sort === 'oldest' ? 'selected' : ''}>Od najstarszych</option>
                 <option value="deadline" ${searchState.sort === 'deadline' ? 'selected' : ''}>Najbliższy termin</option>
-                <option value="relevance" ${searchState.sort === 'relevance' ? 'selected' : ''}>Trafność wyszukiwania</option>
+                <option value="relevance" ${searchState.sort === 'relevance' ? 'selected' : ''}>Trafność</option>
               </select>
             </label>
           </div>
@@ -3271,13 +3250,6 @@ window.__BOOT_APP__ = function () {
       : (isRejected ? 'Procedura została odrzucona lub wygasła.'
       : (lastEv ? `${fmt(lastEv[0])} · ${evShort(lastEv[1])}.` : `Wniosek złożony ${fmt(x.d)}.`))));
 
-    const icsEvents = [];
-    (x.dl || []).forEach(d => icsEvents.push({ d, t: `Termin transpozycji: ${x.t.slice(0, 100)}`, u: eurlexAct || eurlexProp }));
-    (x.eif || []).forEach(d => icsEvents.push({ d, t: `Wejście w życie aktu UE: ${x.t.slice(0, 100)}`, u: eurlexAct || eurlexProp }));
-    (x.app || []).forEach(d => icsEvents.push({ d, t: `Data stosowania aktu UE: ${x.t.slice(0, 100)}`, u: eurlexAct || eurlexProp }));
-    if (hys && hys.st === 'OPEN' && hys.ce) icsEvents.push({ d: hys.ce, t: `Koniec konsultacji KE: ${hys.t.slice(0, 100)}`, u: hysUrl(hys.id) });
-    window.__docICS = icsEvents;
-
     setTimeout(() => { if (pm.tp === 'COD' || lastEP) loadLiveVotesSidebar(x.id); }, 0);
 
     const altTitle = x.te && x.te !== x.t ? x.te : '';
@@ -3306,8 +3278,6 @@ window.__BOOT_APP__ = function () {
     ].filter(Boolean);
 
     const secTotalCnt = secActs.length + linkedComit.length;
-    let euSecNo = 1;
-    const nextSec = () => String(euSecNo++).padStart(2, '0');
 
     return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: x.id }])}
@@ -3316,8 +3286,7 @@ window.__BOOT_APP__ = function () {
           <div class="doc-top-bar" style="margin-top:0">
             <div class="doc-ids">UE · ${esc(x.id)} · ${esc(comHuman(x.com))}${x.act ? ' · ' + esc(actHuman(x.act)) : ''}</div>
             <div class="filter-group">
-              ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Terminy .ics</button>` : ''}
-              <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
+              <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
             </div>
           </div>
           ${renderDocTitle(x.t, 'Tytuł oryginalny (EN)', altTitle)}
@@ -3342,7 +3311,6 @@ window.__BOOT_APP__ = function () {
         ${linkedCj.length ? `<div class="box alert small"><b>Skarga Komisji Europejskiej przeciwko Polsce w TSUE:</b> ${linkedCj.map(c => `<a class="ext-link" href="${esc(c.url)}" target="_blank" rel="noopener"><b>${esc(c.caseNo)}</b> (${fmt(c.date)}) ${ICO_EXT}</a>`).join(', ')}</div>` : ''}
 
         ${renderPathSection({
-          num: nextSec(),
           title: 'Ścieżka legislacyjna',
           regBarHtml: euRegBarHtml,
           tracks: euTracks,
@@ -3351,7 +3319,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>W skrócie</h2></div>
+            <div class="ed-sec-title"><h2>W skrócie</h2></div>
             ${hys ? '<span class="xs muted">Have Your Say · KE</span>' : '<span class="xs muted">EUR-Lex</span>'}
           </div>
           <div class="ed-prose">
@@ -3363,8 +3331,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Terminy i wpływ</h2></div>
-            ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Kalendarz .ics</button>` : ''}
+            <div class="ed-sec-title"><h2>Terminy i wpływ</h2></div>
           </div>
           <div class="ed-kv">
             <div class="ed-kv-row"><div class="ed-kv-k">Zastosowanie w Polsce</div><div class="ed-kv-v" style="color:${isLate ? 'var(--red)' : (isPartialLate ? '#8A530B' : 'inherit')}">${x.dl?.length ? 'Termin wdrożenia dyrektywy: <b>' + x.dl.map(fmt).join(', ') + '</b>' : (isReg ? 'Stosowanie bezpośrednie (bez polskiej ustawy)' : (showPlTrack ? 'Termin transpozycji zostanie ustalony po przyjęciu' : 'Nie wymaga transpozycji'))}</div></div>
@@ -3392,7 +3359,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec" id="eu-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Dokumenty${secTotalCnt ? ` i akty wykonawcze (${secTotalCnt})` : ''}</h2></div>
+            <div class="ed-sec-title"><h2>Dokumenty${secTotalCnt ? ` i akty wykonawcze (${secTotalCnt})` : ''}</h2></div>
           </div>
           <div class="doc-list">
             ${euDocsPrimary.map(doc => `<a class="doc-item" href="${esc(doc.u)}" target="_blank" rel="noopener">
@@ -3427,8 +3394,8 @@ window.__BOOT_APP__ = function () {
                 <span class="sec-tag impl">Komitologia →</span>
               </a>`).join('')}
             </div>
-            ${secActs.length > 6 ? `<button type="button" class="btn sm mt-2" onclick="this.remove();document.querySelectorAll('.sec-more').forEach(el=>el.classList.remove('hide'))">Pokaż wszystkie akty Poziomu 2 (${secActs.length})</button>` : ''}
-          </div>` : `<p class="xs muted mt-2" style="margin-bottom:0">Brak opublikowanych aktów delegowanych ani wykonawczych dla tego aktu. <a class="ext-link" href="#/projekty?scope=sec">Przeglądaj wszystkie akty Poziomu 2 →</a></p>`}
+            ${secActs.length > 6 ? `<button type="button" class="btn sm mt-2" onclick="this.remove();document.querySelectorAll('.sec-more').forEach(el=>el.classList.remove('hide'))">Wszystkie akty (${secActs.length})</button>` : ''}
+          </div>` : `<p class="xs muted mt-2" style="margin-bottom:0">Brak opublikowanych aktów delegowanych ani wykonawczych dla tego aktu. <a class="ext-link" href="#/projekty?scope=sec">Wszystkie akty UE →</a></p>`}
 
           <details class="ed-tech-details">
             <summary>Oznaczenia w rejestrach</summary>
@@ -3776,8 +3743,6 @@ window.__BOOT_APP__ = function () {
     const docIdPart = s.cc || s.c;
     const regSuffix = (s.regId && !new RegExp(`regdel\\s*#?${s.regId}`, 'i').test(docIdPart || '')) ? ` · REGDEL #${s.regId}` : '';
 
-    let sNo = 1;
-    const nextSec = () => String(sNo++).padStart(2, '0');
     const revs = s.revs || [];
     const annexes = s.annexes || [];
     const siblings = (s.isComit && s.base && s.base.length > 25)
@@ -3790,7 +3755,7 @@ window.__BOOT_APP__ = function () {
         <section class="ed-hero">
           <div class="doc-top-bar" style="margin-top:0">
             <div class="doc-ids">${headerKindLabel} · ${esc(docIdPart)}${regSuffix}</div>
-            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
+            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
           </div>
           ${renderDocTitle(s.t, s.te && s.te !== s.t ? 'Tytuł oryginalny (EN)' : '', s.te && s.te !== s.t ? s.te : '')}
 
@@ -3819,7 +3784,6 @@ window.__BOOT_APP__ = function () {
         </section>
 
         ${renderPathSection({
-          num: nextSec(),
           title: 'Ścieżka legislacyjna',
           regBarHtml: secRegBarHtml,
           tracks: [{ title: trackTitle, note: isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'EUR-Lex' : 'Komitologia / EUR-Lex'), eu: true, steps }],
@@ -3828,7 +3792,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>W skrócie</h2></div>
+            <div class="ed-sec-title"><h2>W skrócie</h2></div>
           </div>
           <div class="ed-prose">
             ${s.sum
@@ -3843,7 +3807,7 @@ window.__BOOT_APP__ = function () {
 
         ${(ev.length || revs.length > 1 || annexes.length || siblings.length) ? `<section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Historia zmian i załączniki</h2></div>
+            <div class="ed-sec-title"><h2>Historia zmian i załączniki</h2></div>
             <span class="mono xs muted">${ev.length ? `${ev.length} zdarzeń` : `${plPlural(revs.length, 'rewizja', 'rewizje', 'rewizji')}${annexes.length ? ` · ${annexes.length} zał.` : ''}`}</span>
           </div>
           ${ev.length ? `<div class="doc-list">
@@ -3887,7 +3851,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Dokumenty</h2></div>
+            <div class="ed-sec-title"><h2>Dokumenty</h2></div>
           </div>
           <div class="doc-list">
             ${regUrl ? `<a class="doc-item" href="${esc(regUrl)}" target="_blank" rel="noopener">
@@ -4303,10 +4267,6 @@ window.__BOOT_APP__ = function () {
       </a>
     </div>`;
 
-    const icsEvents = [];
-    if (x.eif && x.eif >= TODAY) icsEvents.push({ d: x.eif, t: `Wejście w życie (${x.du || 'Druk ' + x.n}): ${x.t.slice(0, 100)}`, u: dzuPage || sejmUrl });
-    window.__docICS = icsEvents;
-
     // Quiet background live hydration using exact Sejm API stageType (Veto, PresidentToTribunal, PresidentMotionConsideration, PresidentSignature!)
     const mySeq = routeSeq;
     setTimeout(async () => {
@@ -4573,8 +4533,7 @@ window.__BOOT_APP__ = function () {
           <div class="doc-top-bar" style="margin-top:0">
             <div class="doc-ids">SEJM RP · X KADENCJA · ${printUrl ? 'DRUK' : 'SPRAWA'} NR ${esc(x.n)}${x.ue ? ' · WDRAŻA UE' : ''}${x.du ? ' · ' + esc(x.du) : ''}</div>
             <div class="filter-group">
-              ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Data wejścia .ics</button>` : ''}
-              <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
+              <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
             </div>
           </div>
           ${renderDocTitle(x.t)}
@@ -4608,7 +4567,6 @@ window.__BOOT_APP__ = function () {
         </section>
 
         ${renderPathSection({
-          num: '01',
           title: 'Ścieżka legislacyjna',
           regBarHtml: sjRegBarHtml,
           tracks: [{ title: sjTrackTitle, note: linkedEu.length ? `Wdrażany akt UE: ${linkedEu.map(e => e.id).join(', ')}` : pk.note, eu: false, steps: initSteps }],
@@ -4618,7 +4576,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">02</span><h2>W skrócie</h2></div>
+            <div class="ed-sec-title"><h2>W skrócie</h2></div>
             <span class="xs muted">Sejm RP</span>
           </div>
           <div class="ed-prose" id="sj-desc">${initDesc}</div>
@@ -4626,7 +4584,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec" id="sj-kontakt">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">03</span><h2>Terminy i komisje</h2></div>
+            <div class="ed-sec-title"><h2>Terminy i komisje</h2></div>
           </div>
           <div class="ed-kv">
             <div class="ed-kv-row"><div class="ed-kv-k">Wpływ do Sejmu</div><div class="ed-kv-v mono-v">${fmt(x.d)}</div></div>
@@ -4658,7 +4616,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">04</span><h2>Dokumenty</h2></div>
+            <div class="ed-sec-title"><h2>Dokumenty</h2></div>
             <span class="xs muted">PDF · DOCX · ${esc(pubShort)}</span>
           </div>
           <div id="sj-docs">${initDocsHtml}</div>
@@ -4750,8 +4708,6 @@ window.__BOOT_APP__ = function () {
 
     const wpStatusTxt = isWithdrawn ? 'Projekt wycofany' : (linkedSj ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : `W Sejmie · Druk ${linkedSj.n}`) : (isDone ? 'Przyjęty przez RM' : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM')));
     const wpTone = isWithdrawn ? 'critical' : (linkedSj?.du || isDone ? 'ok' : '');
-    let wpSecNo = 1;
-    const nextSec = () => String(wpSecNo++).padStart(2, '0');
 
     return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: `Wykaz RM · ${x.n}` }])}
@@ -4759,7 +4715,7 @@ window.__BOOT_APP__ = function () {
         <section class="ed-hero">
           <div class="doc-top-bar" style="margin-top:0">
             <div class="doc-ids">RZĄD · WYKAZ PRAC RM · ${esc(x.n)} · ${esc(wk.badge.toUpperCase())}</div>
-            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
+            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
           </div>
           ${renderDocTitle(x.t)}
 
@@ -4777,7 +4733,6 @@ window.__BOOT_APP__ = function () {
         </section>
 
         ${renderPathSection({
-          num: nextSec(),
           title: 'Ścieżka legislacyjna',
           regBarHtml: wpRegBarHtml,
           tracks: [{ title: `Ścieżka projektu rządowego (${plPlural(steps.length, 'etap', 'etapy', 'etapów')} · ${wk.short})`, note: trackRightNote, eu: false, steps }],
@@ -4786,7 +4741,7 @@ window.__BOOT_APP__ = function () {
 
         ${(x.g || x.es) ? `<section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>W skrócie</h2></div>
+            <div class="ed-sec-title"><h2>W skrócie</h2></div>
             <span class="xs muted">KPRM</span>
           </div>
           <div class="ed-prose">
@@ -4797,7 +4752,7 @@ window.__BOOT_APP__ = function () {
 
         <section class="ed-sec">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Dokumenty i powiązania</h2></div>
+            <div class="ed-sec-title"><h2>Dokumenty i powiązania</h2></div>
           </div>
           <div class="doc-list">
             ${x.u ? `<a class="doc-item" href="${esc(x.u)}" target="_blank" rel="noopener">
@@ -4876,14 +4831,14 @@ window.__BOOT_APP__ = function () {
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Terminy', href: '#/kalendarz' }, { label: 'Opóźnienia i TSUE' }])}
       <div class="page-head" style="padding-top:16px">
         ${renderTimeSubnav('opoznienia')}
-        <h1>Opóźnienia transpozycji i skargi KE w TSUE</h1>
+        <h1>Opóźnienia i TSUE</h1>
         <p class="subtitle small">Terminy dyrektyw (CELLAR) zestawione ze zgłoszeniami Polski (NIM) oraz Wykazem prac RM.</p>
       </div>
       <div class="row-between mb-2">
         <div class="dtabs" id="ov-tabs" style="margin:0;border:0">
           <button type="button" class="dtab on" data-t="od">Po terminie (<span id="cnt-od">${cntNT(D.overdue)}</span>)</button>
           <button type="button" class="dtab" data-t="up">Nadchodzące (<span id="cnt-up">${cntNT(D.upcoming)}</span>)</button>
-          <button type="button" class="dtab" data-t="tsue">Skargi KE w TSUE (${D.infringements.length})</button>
+          <button type="button" class="dtab" data-t="tsue">TSUE (${D.infringements.length})</button>
         </div>
         <label id="ov-tw" class="small muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ov-tech" checked> ukryj dyrektywy techniczne Komisji</label>
       </div>
@@ -4924,22 +4879,21 @@ window.__BOOT_APP__ = function () {
     }, 0);
 
     return `<div class="view"><div class="wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Terminy', href: '#/kalendarz' }, { label: 'Konsultacje KE i Komitologia' }])}
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Terminy', href: '#/kalendarz' }, { label: 'Konsultacje KE' }])}
       <div class="page-head" style="padding-top:16px">
         ${renderTimeSubnav('konsultacje')}
-        <h1>Konsultacje KE i akty wykonawcze</h1>
+        <h1>Konsultacje KE</h1>
         <p class="subtitle small">Otwarte konsultacje Have Your Say, akty delegowane (RegDel) i projekty w Komitologii KE.</p>
       </div>
       <div class="dtabs" id="co-tabs">
-        <button type="button" class="dtab on" data-t="open">Otwarte konsultacje KE (${activeOpen.length})</button>
-        <button type="button" class="dtab" data-t="sec">Akty del. i wyk. UE (${(D.secondaryActs || []).length})</button>
-        <button type="button" class="dtab" data-t="comit">Komitologia 2025–2026 (${comitNormalized.length})</button>
-        <button type="button" class="dtab" data-t="pl">Polskie organizacje w KE (${voices.length})</button>
+        <button type="button" class="dtab on" data-t="open">Otwarte (${activeOpen.length})</button>
+        <button type="button" class="dtab" data-t="sec">Akty UE (${(D.secondaryActs || []).length})</button>
+        <button type="button" class="dtab" data-t="comit">Komitologia (${comitNormalized.length})</button>
+        <button type="button" class="dtab" data-t="pl">Polska w KE (${voices.length})</button>
       </div>
       <div id="co-open">
         <div class="fbar">
           <select id="co-f" aria-label="Filtruj rodzaj konsultacji"><option value="">Wszystkie otwarte</option><option value="sec">Tylko akty wykonawcze i delegowane</option><option value="prop">Tylko wnioski legislacyjne</option></select>
-          <button type="button" class="btn sm" onclick="window.__dlOpenICS()">${ICO_CAL} Pobierz terminy (.ics)</button>
         </div>
         <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Koniec okna</th><th>Rodzaj / DG</th><th>Inicjatywa (Have Your Say)</th><th></th></tr></thead><tbody id="co-ob">
           ${activeOpen.map(o => {
@@ -4952,7 +4906,7 @@ window.__BOOT_APP__ = function () {
       <div id="co-sec" class="hide">
         <div class="fbar">
           <input type="text" id="sec-q" aria-label="Filtruj akty delegowane i wykonawcze" placeholder="Filtruj PL lub EN: CBAM, baterie, CELEX, delegowane, kontrola…" style="flex:1;min-width:240px">
-          <a class="btn sm" href="#/projekty?scope=sec">Szukaj wśród wszystkich ${(D.secondaryActs || []).length + comitNormalized.length} →</a>
+          <a class="btn sm" href="#/projekty?scope=sec">Wszystkie ${(D.secondaryActs || []).length + comitNormalized.length} →</a>
         </div>
         <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Procedura</th><th>Akt delegowany / wykonawczy UE</th><th>Etap / akt bazowy</th></tr></thead><tbody id="co-sb">
           ${secTop.map(s => {
@@ -4995,16 +4949,14 @@ window.__BOOT_APP__ = function () {
       const render = () => {
         const k = $('#cal-k').value;
         const items = calUpcoming.filter(e => !k || e.k === k);
-        window.__calList = items;
         $('#cal-cnt').textContent = items.length;
-        $('#cal-b').innerHTML = items.map((e, i) => {
+        $('#cal-b').innerHTML = items.map(e => {
           const left = diffDays(TODAY, e.d);
           const leftTxt = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : `za ${left} d`);
           return `<tr>
           <td class="mono small" style="white-space:nowrap"><b>${fmt(e.d)}</b><div class="xs muted">${leftTxt}</div></td>
           <td class="small muted" style="white-space:nowrap">${KL[e.k] || e.k}</td>
           <td class="small">${e.proc ? `<a href="#/eu/${encodeURIComponent(e.proc)}"><b>${esc(e.t)}</b></a>` : `<a class="ext-link" href="${esc(e.u)}" target="_blank" rel="noopener"><b>${esc(e.t)}</b> ${ICO_EXT}</a>`}</td>
-          <td><button type="button" class="btn sm" onclick="window.__dlCalOne(${i})">${ICO_CAL} .ics</button></td>
         </tr>`;
         }).join('');
       };
@@ -5012,18 +4964,17 @@ window.__BOOT_APP__ = function () {
       render();
     }, 0);
     return `<div class="view"><div class="wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Terminy i kalendarz' }])}
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Terminy' }])}
       <div class="page-head" style="padding-top:16px">
         ${renderTimeSubnav('kalendarz')}
-        <h1>Kalendarz terminów (.ics)</h1>
+        <h1>Terminy</h1>
         <p class="subtitle small">Nadchodzące terminy transpozycji dyrektyw, daty stosowania rozporządzeń UE i końce otwartych konsultacji KE.</p>
       </div>
       <div class="fbar">
-        <select id="cal-k" aria-label="Filtruj typ terminów"><option value="">Wszystkie typy</option><option value="transposition">Terminy transpozycji dyrektyw</option><option value="consultation">Końce konsultacji KE</option><option value="eu_apply">Stosowanie rozporządzeń UE</option></select>
-        <button type="button" class="btn dark sm" onclick="window.__dlCalAll()">${ICO_CAL} Pobierz widoczne (.ics)</button>
+        <select id="cal-k" aria-label="Filtruj typ terminów"><option value="">Wszystkie typy</option><option value="transposition">Transpozycja dyrektyw</option><option value="consultation">Konsultacje KE</option><option value="eu_apply">Stosowanie aktów UE</option></select>
         <span class="mono xs muted">Zdarzeń: <b id="cal-cnt" style="color:var(--ink)"></b></span>
       </div>
-      <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Typ</th><th>Zdarzenie</th><th></th></tr></thead><tbody id="cal-b"></tbody></table></div>
+      <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Typ</th><th>Zdarzenie</th></tr></thead><tbody id="cal-b"></tbody></table></div>
     </div></div>`;
   }
 
@@ -5038,8 +4989,8 @@ window.__BOOT_APP__ = function () {
       setTimeout(() => { document.getElementById('rodo')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
     }
     return `<div class="view"><div class="wrap-narrow">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Źródła i prywatność' }])}
-      <div class="page-head" style="padding-top:16px"><h1>Źródła danych, metodologia i prywatność</h1><p class="subtitle small">Wszystkie dane, ścieżki i linki pochodzą wyłącznie z oficjalnych rejestrów UE i RP. Stan rejestrów: <b>${fmtFreshness()}</b>.</p></div>
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Źródła i RODO' }])}
+      <div class="page-head" style="padding-top:16px"><h1>Źródła i RODO</h1><p class="subtitle small">Wszystkie dane, ścieżki i linki pochodzą wyłącznie z oficjalnych rejestrów UE i RP. Aktualizacja: <b>${fmtFreshness()}</b>.</p></div>
       <div class="radar-stats-bar mb-3" style="margin-top:0">
         <span class="rstat"><b>${s.euTotal.toLocaleString('pl-PL')}</b> procedur UE</span>
         <span class="rstat-sep"></span>
@@ -5212,16 +5163,16 @@ window.__BOOT_APP__ = function () {
     const inpId = `${formId}-email`;
     const opName = CFG.operator?.name || 'Jakub Kaczmara (Signa)';
     return `<div class="alert-card">
-      <h3>Alerty e-mail (pilotaż)</h3>
-      <p class="xs muted" style="margin:0 0 10px;line-height:1.45">Powiadomienia o nowych wersjach i terminach dla: <b>${esc(scopeLabel)}</b>.</p>
+      <h3>Alerty e-mail</h3>
+      <p class="xs muted" style="margin:0 0 10px;line-height:1.45">Powiadomienia o zmianach i terminach: <b>${esc(scopeLabel)}</b>.</p>
       <form id="${esc(formId)}" onsubmit="event.preventDefault();window.__submitAlert(this,'${esc(scopeLabel)}')">
-        <label class="field-label" for="${esc(inpId)}">Służbowy adres e-mail</label>
+        <label class="field-label" for="${esc(inpId)}">Adres e-mail</label>
         <input id="${esc(inpId)}" class="field-input" type="email" required placeholder="imie@firma.pl" autocomplete="email">
         <label class="alert-check">
           <input type="checkbox" required>
-          <span>Wyrażam zgodę na otrzymywanie alertów i kontakt e-mail od ${esc(opName)} (zgoda dobrowolna, art. 398 PKE · <a class="ext-link" href="#/zrodla?sekcja=rodo">Klauzula RODO</a>).</span>
+          <span>Wyrażam zgodę na otrzymywanie alertów i kontakt e-mail od ${esc(opName)} (zgoda dobrowolna, art. 398 PKE · <a class="ext-link" href="#/zrodla?sekcja=rodo">RODO</a>).</span>
         </label>
-        <button type="submit" class="btn dark sm" style="width:100%">Zapisz na alerty</button>
+        <button type="submit" class="btn dark sm" style="width:100%">Zapisz</button>
         <p class="alert-msg xs mt-2 hide" style="margin-bottom:0;line-height:1.45"></p>
       </form>
     </div>`;
@@ -5239,7 +5190,6 @@ window.__BOOT_APP__ = function () {
     let showNoise = false;
     const limits = { changes: 12, eu: 12, pl: 12, min: 10 };
 
-    window.__radarICS = deadlines.map(x => ({ d: x.d, t: `[${x.tag}] ${x.t}`, u: x.u }));
     window.__radarPreset = cfg.presetUids;
     window.__radarJump = id => {
       const el = document.getElementById(id);
@@ -5306,7 +5256,7 @@ window.__BOOT_APP__ = function () {
     function buildDeadlinesHtml(sc) {
       if (!sc.dlScoped.length) {
         const tagLbl = cfg.tags.find(t => t.id === activeTag)?.label || activeTag;
-        return `<div class="box subtle small muted">Brak terminów w 2027 r. dla filtra „${esc(tagLbl)}”.</div>`;
+        return `<div class="box subtle small muted">Brak nadchodzących terminów dla filtra „${esc(tagLbl)}”.</div>`;
       }
       return `<div class="ed-dl-list">${sc.dlScoped.map(dl => {
         const left = diffDays(TODAY, dl.d);
@@ -5332,13 +5282,13 @@ window.__BOOT_APP__ = function () {
           </div>
           ${sc.chNoiseCount > 0 ? `<label class="noise-toggle">
             <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''}>
-            <span>Decyzje indywidualne REACH / EOG (${sc.chNoiseCount})</span>
-          </label>` : `<span class="mono xs muted">${sc.chVis.length} ${plPlural(sc.chVis.length, 'zmiana', 'zmiany', 'zmian').replace(/^\d+\s+/, '')}</span>`}
+            <span>Decyzje indywidualne (${sc.chNoiseCount})</span>
+          </label>` : `<span class="mono xs muted">${plPlural(sc.chVis.length, 'zmiana', 'zmiany', 'zmian')}</span>`}
         </div>
         ${shown.length ? `<div class="list-panel">
           ${shown.map(c => {
             const tagCls = c.changeType === 'revision' ? 'rev' : (c.changeType === 'published' ? 'pub' : (isCyber ? 'eu' : ''));
-            const watchBtn = c.uid ? `<button type="button" class="btn sm ${isWatched(c.uid) ? 'dark' : ''}" data-w="${esc(c.uid)}" onclick="window.__toggleWatch('${esc(c.uid)}')">${isWatched(c.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>` : '';
+            const watchBtn = c.uid ? `<button type="button" class="btn sm ${isWatched(c.uid) ? 'dark' : ''}" data-w="${esc(c.uid)}" onclick="window.__toggleWatch('${esc(c.uid)}')">${isWatched(c.uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>` : '';
             return `<div class="lrow">
               <div class="lrow-main">
                 <a class="lrow-title" href="${esc(c.href)}" title="${esc(c.t)}" ${c.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(c.t)}${c.ext ? ' ' + ICO_EXT : ''}</a>
@@ -5352,21 +5302,21 @@ window.__BOOT_APP__ = function () {
               ${watchBtn ? `<div class="lrow-act">${watchBtn}</div>` : ''}
             </div>`;
           }).join('')}
-          ${sc.chVis.length > shown.length ? `<button type="button" class="list-foot-btn" data-more="changes">Pokaż więcej (${shown.length} z ${sc.chVis.length})</button>` : ''}
-        </div>` : `<div class="box subtle small muted">Brak zmian w ostatnich ${activeDays} dniach dla wybranego filtra.${sc.chNoiseCount ? ' Możesz włączyć powyżej decyzje indywidualne REACH / EOG lub zmienić zakres na 90 dni.' : ' Zmień zakres na 90 dni albo przełącz na zakładkę „Bruksela” lub „Polska”.'}</div>`}`;
+          ${sc.chVis.length > shown.length ? `<button type="button" class="list-foot-btn" data-more="changes">Więcej (${shown.length} / ${sc.chVis.length})</button>` : ''}
+        </div>` : `<div class="box subtle small muted">Brak zmian w ostatnich ${activeDays} dniach dla wybranego filtra.${sc.chNoiseCount ? ' Możesz włączyć powyżej decyzje indywidualne lub zmienić zakres na 90 dni.' : ' Zmień zakres na 90 dni albo przełącz na zakładkę „UE” lub „Polska”.'}</div>`}`;
       }
 
       if (activeTab === 'eu') {
         const shownActs = sc.euVis.slice(0, limits.eu);
         return `<div class="radar-subbar" style="margin-bottom:10px">
-          <span class="mono xs muted">${plPlural(sc.euVis.length, 'akt', 'akty', 'aktów')}${sc.guidVis.length ? ` + ${plPlural(sc.guidVis.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : ''}</span>
+          <span class="mono xs muted">${plPlural(sc.euVis.length, 'akt', 'akty', 'aktów')}${sc.guidVis.length ? ` · ${plPlural(sc.guidVis.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : ''}</span>
           ${sc.euNoiseCount > 0 ? `<label class="noise-toggle">
             <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''}>
-            <span>Decyzje indywidualne REACH / EOG (${sc.euNoiseCount})</span>
+            <span>Decyzje indywidualne (${sc.euNoiseCount})</span>
           </label>` : ''}
         </div>
         ${sc.guidVis.length ? `<div class="mb-3">
-          <div class="feed-col-head" style="margin-bottom:8px"><h3>Wytyczne techniczne UE (ENISA · AI Office · KE)</h3><span class="mono xs muted">${sc.guidVis.length}</span></div>
+          <div class="feed-col-head" style="margin-bottom:8px"><h3>Wytyczne UE</h3><span class="mono xs muted">${sc.guidVis.length}</span></div>
           <div class="list-panel">${sc.guidVis.map(g => `<div class="lrow">
             <div class="lrow-main">
               <a class="lrow-title" href="${esc(g.u)}" title="${esc(g.t)}" target="_blank" rel="noopener">${esc(g.t)} ${ICO_EXT}</a>
@@ -5375,7 +5325,7 @@ window.__BOOT_APP__ = function () {
             <div class="lrow-act"><a class="btn sm" href="${esc(g.u)}" target="_blank" rel="noopener">Otwórz ${ICO_EXT}</a></div>
           </div>`).join('')}</div>
         </div>` : ''}
-        <div class="feed-col-head" style="margin-bottom:8px"><h3>Procedury UE i akty wykonawcze (Poziom 1 i 2)</h3><span class="mono xs muted">${sc.euVis.length}</span></div>
+        <div class="feed-col-head" style="margin-bottom:8px"><h3>Akty UE</h3><span class="mono xs muted">${sc.euVis.length}</span></div>
         ${shownActs.length ? `<div class="list-panel">
           ${shownActs.map(it => {
             const revN = it.raw?.revs?.length || 0;
@@ -5392,17 +5342,17 @@ window.__BOOT_APP__ = function () {
                   ${annN ? `<span class="ltag">${annN} zał.</span>` : ''}
                 </div>
               </div>
-              <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button></div>
+              <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button></div>
             </div>`;
           }).join('')}
-          ${sc.euVis.length > shownActs.length ? `<button type="button" class="list-foot-btn" data-more="eu">Pokaż więcej (${shownActs.length} z ${sc.euVis.length})</button>` : ''}
+          ${sc.euVis.length > shownActs.length ? `<button type="button" class="list-foot-btn" data-more="eu">Więcej (${shownActs.length} / ${sc.euVis.length})</button>` : ''}
         </div>` : '<div class="box subtle small muted">Brak aktów UE dla tego filtra.</div>'}`;
       }
 
       const shownBills = sc.plVis.slice(0, limits.pl);
       const shownMins = sc.minVis.slice(0, limits.min);
       return `<div class="mb-3">
-        <div class="feed-col-head" style="margin-bottom:8px"><h3>Ustawy i projekty rządowe (Wykaz RM · Sejm)</h3><span class="mono xs muted">${sc.plVis.length}</span></div>
+        <div class="feed-col-head" style="margin-bottom:8px"><h3>Ustawy (RM · Sejm)</h3><span class="mono xs muted">${sc.plVis.length}</span></div>
         ${shownBills.length ? `<div class="list-panel">
           ${shownBills.map(it => `<div class="lrow">
             <div class="lrow-main">
@@ -5414,13 +5364,13 @@ window.__BOOT_APP__ = function () {
                 <span>·</span><span>${esc(it.stTxt)}</span>
               </div>
             </div>
-            <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button></div>
+            <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button></div>
           </div>`).join('')}
-          ${sc.plVis.length > shownBills.length ? `<button type="button" class="list-foot-btn" data-more="pl">Pokaż więcej (${shownBills.length} z ${sc.plVis.length})</button>` : ''}
+          ${sc.plVis.length > shownBills.length ? `<button type="button" class="list-foot-btn" data-more="pl">Więcej (${shownBills.length} / ${sc.plVis.length})</button>` : ''}
         </div>` : '<div class="box subtle small muted">Brak projektów ustaw dla tego filtra.</div>'}
       </div>
       <div>
-        <div class="feed-col-head" style="margin-bottom:8px"><h3>Rozporządzenia i projekty (${isCyber ? 'Minister Cyfryzacji' : 'Minister Klimatu i Środowiska'})</h3><span class="mono xs muted">${sc.minVis.length}</span></div>
+        <div class="feed-col-head" style="margin-bottom:8px"><h3>Rozporządzenia (${isCyber ? 'MC' : 'MKiŚ'})</h3><span class="mono xs muted">${sc.minVis.length}</span></div>
         ${shownMins.length ? `<div class="list-panel">
           ${shownMins.map(m => {
             const mUid = 'min:' + m.id;
@@ -5436,11 +5386,11 @@ window.__BOOT_APP__ = function () {
                 </div>
               </div>
               <div class="lrow-act">
-                <button type="button" class="btn sm ${isWatched(mUid) ? 'dark' : ''}" data-w="${esc(mUid)}" onclick="window.__toggleWatch('${esc(mUid)}')">${isWatched(mUid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
+                <button type="button" class="btn sm ${isWatched(mUid) ? 'dark' : ''}" data-w="${esc(mUid)}" onclick="window.__toggleWatch('${esc(mUid)}')">${isWatched(mUid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
               </div>
             </div>`;
           }).join('')}
-          ${sc.minVis.length > shownMins.length ? `<button type="button" class="list-foot-btn" data-more="min">Pokaż więcej (${shownMins.length} z ${sc.minVis.length})</button>` : ''}
+          ${sc.minVis.length > shownMins.length ? `<button type="button" class="list-foot-btn" data-more="min">Więcej (${shownMins.length} / ${sc.minVis.length})</button>` : ''}
         </div>` : '<div class="box subtle small muted">Brak rozporządzeń ministerialnych dla tego filtra.</div>'}
       </div>`;
     }
@@ -5468,16 +5418,18 @@ window.__BOOT_APP__ = function () {
       const sc = getScopedState();
       const sigHost = $('#radar-signals');
       const dlHost = $('#radar-deadlines');
+      const dlCnt = $('#radar-dl-cnt');
       const bodyHost = $('#radar-body');
       if (sigHost) sigHost.innerHTML = buildSignalsHtml(sc);
       if (dlHost) dlHost.innerHTML = buildDeadlinesHtml(sc);
+      if (dlCnt) dlCnt.textContent = plPlural(sc.dlScoped.length, 'termin', 'terminy', 'terminów');
       if (bodyHost) bodyHost.innerHTML = buildFeedHtml(sc);
 
       const tabCh = $('#radar-tabs [data-tab="changes"]');
       const tabEu = $('#radar-tabs [data-tab="eu"]');
       const tabPl = $('#radar-tabs [data-tab="pl"]');
       if (tabCh) tabCh.textContent = `Zmiany (${sc.chVis.length})`;
-      if (tabEu) tabEu.textContent = `Bruksela (${sc.euVis.length + sc.guidVis.length})`;
+      if (tabEu) tabEu.textContent = `UE (${sc.euVis.length + sc.guidVis.length})`;
       if (tabPl) tabPl.textContent = `Polska (${sc.plVis.length + sc.minVis.length})`;
 
       bindBodyControls();
@@ -5504,25 +5456,26 @@ window.__BOOT_APP__ = function () {
 
     const initSc = getScopedState();
     const otherHref = isCyber ? '#/radar/przemysl' : '#/radar/cyber';
-    const otherLabel = isCyber ? 'Przełącz na Przemysł →' : 'Przełącz na Cyber →';
+    const otherLabel = isCyber ? 'Przemysł →' : 'Cyber →';
     const opName = CFG.operator?.name || 'Jakub Kaczmara (Signa)';
+    const packAllWatched = cfg.presetUids.length > 0 && cfg.presetUids.every(u => isWatched(u));
 
     return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs(
-        [{ label: 'Start', href: '#/' }, { label: `Radar: ${cfg.shortTitle}` }],
+        [{ label: 'Start', href: '#/' }, { label: cfg.shortTitle }],
         `<a class="bc-right" href="${otherHref}">${otherLabel}</a>`
       )}
 
       <div class="ed-stack">
         <!-- HERO + SINGLE UNIFIED FILTER BAR -->
         <section class="ed-hero">
-          <div class="ed-fresh">Stan rejestrów: ${fmtFreshness()}</div>
+          <div class="ed-fresh">Aktualizacja: ${fmtFreshness()}</div>
           <div class="ed-hero-top">
             <h1>${esc(cfg.title)}</h1>
             <div class="radar-actions">
               <button type="button" class="btn sm" onclick="window.__radarJump('sec-alerts')">Alerty</button>
-              <button type="button" class="btn sm" id="radar-watch-pack" onclick="const n=window.__watchRadarPack();this.textContent=n?('Dodano +'+n+' ✓'):'Pakiet w obserwowanych ✓'">+ Obserwuj pakiet</button>
-              <a class="btn dark sm" href="#/brief/${esc(slug)}">Brief PDF</a>
+              <button type="button" class="btn sm ${packAllWatched ? 'dark' : ''}" id="radar-watch-pack" onclick="const n=window.__watchRadarPack();this.classList.add('dark');this.textContent=n?('Dodano +'+n+' ✓'):'Obserwujesz ✓'">${packAllWatched ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
+              <a class="btn dark sm" href="#/brief/${esc(slug)}">PDF</a>
             </div>
           </div>
           <p class="ed-hero-sub">${esc(cfg.subtitle)}</p>
@@ -5531,50 +5484,50 @@ window.__BOOT_APP__ = function () {
             <div class="pill-row" id="radar-pills" role="group" aria-label="Filtr regulacji">
               ${cfg.tags.map(t => `<button type="button" class="rpill ${isCyber ? 'cyber' : ''} ${activeTag === t.id ? 'on' : ''}" data-tag="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
             </div>
-            <nav class="ed-jumps" aria-label="Sekcje radaru">
-              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-signals')">01 Ważne</a>
-              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-deadlines')">02 Terminy</a>
-              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-feed')">03 Akty</a>
-              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-alerts')">04 Alerty</a>
+            <nav class="ed-jumps" aria-label="Sekcje">
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-signals')">Ważne</a>
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-feed')">Przepisy</a>
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-deadlines')">Terminy</a>
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-alerts')">Alerty</a>
             </nav>
           </div>
         </section>
 
-        <!-- 01: WAŻNE TERAZ -->
+        <!-- WAŻNE TERAZ -->
         <section class="ed-sec" id="sec-signals">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">01</span><h2>Ważne teraz</h2></div>
+            <div class="ed-sec-title"><h2>Ważne teraz</h2></div>
           </div>
           <div id="radar-signals">${buildSignalsHtml(initSc)}</div>
         </section>
 
-        <!-- 02: TERMINY 2027 -->
-        <section class="ed-sec" id="sec-deadlines">
-          <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">02</span><h2>Terminy 2027</h2></div>
-            <button type="button" class="btn sm" onclick="window.__dlRadarICS()">${ICO_CAL} Kalendarz .ics</button>
-          </div>
-          <div id="radar-deadlines">${buildDeadlinesHtml(initSc)}</div>
-        </section>
-
-        <!-- 03: ZMIANY I AKTY -->
+        <!-- PRZEPISY (CORE WORKSPACE — ABOVE DEADLINES) -->
         <section class="ed-sec" id="sec-feed">
           <div class="ed-sec-head">
-            <div class="ed-sec-title"><span class="ed-num">03</span><h2>Zmiany i akty</h2></div>
-            <div class="seg-group" id="radar-tabs" role="tablist" aria-label="Widok spraw">
+            <div class="ed-sec-title"><h2>Przepisy</h2></div>
+            <div class="seg-group" id="radar-tabs" role="tablist" aria-label="Widok przepisów">
               <button type="button" class="seg-btn on" data-tab="changes">Zmiany (${initSc.chVis.length})</button>
-              <button type="button" class="seg-btn" data-tab="eu">Bruksela (${initSc.euVis.length + initSc.guidVis.length})</button>
+              <button type="button" class="seg-btn" data-tab="eu">UE (${initSc.euVis.length + initSc.guidVis.length})</button>
               <button type="button" class="seg-btn" data-tab="pl">Polska (${initSc.plVis.length + initSc.minVis.length})</button>
             </div>
           </div>
           <div id="radar-body">${buildFeedHtml(initSc)}</div>
         </section>
 
-        <!-- 04: ALERTY E-MAIL -->
+        <!-- NADCHODZĄCE TERMINY -->
+        <section class="ed-sec" id="sec-deadlines">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><h2>Nadchodzące terminy</h2></div>
+            <span class="mono xs muted" id="radar-dl-cnt">${plPlural(initSc.dlScoped.length, 'termin', 'terminy', 'terminów')}</span>
+          </div>
+          <div id="radar-deadlines">${buildDeadlinesHtml(initSc)}</div>
+        </section>
+
+        <!-- ALERTY E-MAIL -->
         <section class="ed-sec ed-alert-box" id="sec-alerts">
           <div class="ed-alert-head">
-            <div class="ed-sec-title"><span class="ed-num">04</span><h2>Alerty e-mail</h2></div>
-            <span class="xs muted">Podsumowanie dla sektora ${esc(cfg.shortTitle)} · bez spamu</span>
+            <div class="ed-sec-title"><h2>Alerty e-mail</h2></div>
+            <span class="xs muted">Powiadomienia o zmianach · bez spamu</span>
           </div>
           <form id="radar-alert-form" onsubmit="event.preventDefault();window.__submitAlert(this,'${esc(cfg.shortTitle)}')">
             <div class="ed-alert-grid">
@@ -5583,11 +5536,11 @@ window.__BOOT_APP__ = function () {
                 <option value="Raz w tygodniu">Raz w tygodniu</option>
                 <option value="Pilne od razu">Pilne od razu</option>
               </select>
-              <button type="submit" class="btn dark">Zapisz się</button>
+              <button type="submit" class="btn dark">Zapisz</button>
             </div>
             <label class="alert-check">
               <input type="checkbox" required>
-              <span>Wyrażam zgodę na otrzymywanie alertów i kontakt e-mail od ${esc(opName)} (zgoda dobrowolna, art. 398 PKE · <a class="ext-link" href="#/zrodla?sekcja=rodo">Klauzula RODO</a>).</span>
+              <span>Wyrażam zgodę na otrzymywanie alertów i kontakt e-mail od ${esc(opName)} (zgoda dobrowolna, art. 398 PKE · <a class="ext-link" href="#/zrodla?sekcja=rodo">RODO</a>).</span>
             </label>
             <p class="alert-msg xs mt-2 hide" style="margin-bottom:0;line-height:1.45"></p>
           </form>
@@ -5603,7 +5556,7 @@ window.__BOOT_APP__ = function () {
     const isExec = mode === 'exec';
     const baseDomain = CFG.domain || 'signaradar.pl';
     const contactMail = CFG.contactEmail || 'kontakt@signaradar.pl';
-    let title = 'Executive Brief — Moja Watchlista';
+    let title = 'Raport — Obserwowane';
     let sub = 'Zestawienie obserwowanych spraw UE i Polski z oficjalnych rejestrów';
     let backHref = '#/projekty';
     let backLabel = 'Wyszukiwarka';
@@ -5626,10 +5579,10 @@ window.__BOOT_APP__ = function () {
         seenBriefMove.add(k);
         return true;
       });
-      title = `Executive Brief — ${rd.cfg.shortTitle}`;
+      title = `Raport — ${rd.cfg.shortTitle}`;
       sub = rd.cfg.subtitle;
       backHref = `#/radar/${scope}`;
-      backLabel = `Radar: ${rd.cfg.shortTitle}`;
+      backLabel = rd.cfg.shortTitle;
       signals = isExec ? rd.signals.slice(0, 2) : rd.signals;
       deadlines = rd.deadlines.slice(0, isExec ? 4 : 10);
       rows = uniqueCh.slice(0, isExec ? 5 : 16).map(c => ({
@@ -5638,10 +5591,10 @@ window.__BOOT_APP__ = function () {
         url: c.ext ? c.href : `https://${baseDomain}/${c.href}`,
       }));
       kpis = [
-        { num: cleanEu + rd.guidance.length, lbl: `Bruksela (${cleanEu} aktów + ${rd.guidance.length} wytycznych)` },
+        { num: cleanEu + rd.guidance.length, lbl: `UE (${cleanEu} aktów + ${rd.guidance.length} wytycznych)` },
         { num: rd.plBills.length + rd.ministerial.length, lbl: 'Polska (ustawy, RM i rozp.)' },
-        { num: uniqueCh.length, lbl: 'Ruchy regulacyjne (90 dni)' },
-        { num: rd.deadlines.length, lbl: 'Nadchodzące terminy 2027' },
+        { num: uniqueCh.length, lbl: 'Zmiany w rejestrach (90 dni)' },
+        { num: rd.deadlines.length, lbl: 'Nadchodzące terminy' },
       ];
     } else {
       const watched = watchlist.map(uid => resolveWatchItem(uid)).filter(Boolean);
@@ -5674,21 +5627,20 @@ window.__BOOT_APP__ = function () {
       return `<span class="brief-cd ${cls}">${txt}</span>`;
     };
 
-    let secNo = 1;
     return `<div class="view"><div class="wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: backLabel, href: backHref }, { label: 'Executive Brief PDF' }])}
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: backLabel, href: backHref }, { label: 'PDF' }])}
       <div class="brief-bar no-print">
         <div class="brief-bar-left">
           <a class="btn sm ${scope === 'przemysl' ? 'dark' : ''}" href="#/brief/przemysl${mode === 'full' ? '?mode=full' : ''}">Przemysł</a>
           <a class="btn sm ${scope === 'cyber' ? 'dark' : ''}" href="#/brief/cyber${mode === 'full' ? '?mode=full' : ''}">Cyber</a>
-          <a class="btn sm ${scope === 'watch' ? 'dark' : ''}" href="#/brief/watch${mode === 'full' ? '?mode=full' : ''}">Watchlista (${watchlist.length})</a>
+          <a class="btn sm ${scope === 'watch' ? 'dark' : ''}" href="#/brief/watch${mode === 'full' ? '?mode=full' : ''}">Obserwowane (${watchlist.length})</a>
         </div>
         <div class="brief-bar-right">
           <div class="seg-group" role="group" aria-label="Format raportu">
-            <a class="seg-btn ${isExec ? 'on' : ''}" href="#/brief/${esc(scope)}">1 strona A4 (Executive)</a>
-            <a class="seg-btn ${!isExec ? 'on' : ''}" href="#/brief/${esc(scope)}?mode=full">Pełny raport</a>
+            <a class="seg-btn ${isExec ? 'on' : ''}" href="#/brief/${esc(scope)}">Skrót (1 str.)</a>
+            <a class="seg-btn ${!isExec ? 'on' : ''}" href="#/brief/${esc(scope)}?mode=full">Pełny</a>
           </div>
-          <button type="button" class="btn dark sm" onclick="window.print()">Drukuj / Zapisz PDF</button>
+          <button type="button" class="btn dark sm" onclick="window.print()">Zapisz PDF</button>
         </div>
       </div>
 
@@ -5706,9 +5658,9 @@ window.__BOOT_APP__ = function () {
             <div class="brief-doc-sub">${esc(sub)}</div>
           </div>
           <div class="brief-meta-box">
-            <div class="brief-meta-k">Stan rejestrów</div>
+            <div class="brief-meta-k">Aktualizacja</div>
             <div class="brief-meta-v">${fmt(TODAY)}</div>
-            <div class="brief-meta-sub">${isExec ? 'Format: Executive 1-str. A4' : 'Format: Pełny raport A4'}</div>
+            <div class="brief-meta-sub">${isExec ? 'Skrót · 1 str. A4' : 'Pełny raport A4'}</div>
           </div>
         </div>
 
@@ -5718,7 +5670,7 @@ window.__BOOT_APP__ = function () {
 
         ${signals.length ? `<div class="brief-sec">
           <div class="brief-sec-head">
-            <h2>${secNo++}. Sygnały krytyczne i ocena operacyjna</h2>
+            <h2>Sygnały krytyczne</h2>
             <span class="brief-sec-note">Weryfikacja redakcyjna + rejestry oficjalne</span>
           </div>
           ${signals.map(s => `<div class="brief-sig-item ${esc(s.severity || 'info')}">
@@ -5727,14 +5679,14 @@ window.__BOOT_APP__ = function () {
               <span class="brief-sig-date">${fmt(s.date)}</span>
             </div>
             <div class="brief-sig-sum">${esc(isExec ? truncSentences(s.summary, 330) : s.summary)}</div>
-            ${s.action ? `<div class="brief-sig-act"><b>Rekomendowane działanie:</b> ${esc(s.action)}</div>` : ''}
+            ${s.action ? `<div class="brief-sig-act"><b>Zalecenie:</b> ${esc(s.action)}</div>` : ''}
           </div>`).join('')}
         </div>` : ''}
 
         ${deadlines.length ? `<div class="brief-sec">
           <div class="brief-sec-head">
-            <h2>${secNo++}. Najbliższe twarde terminy i konsultacje</h2>
-            <span class="brief-sec-note">Horyzont 2027 · kalendarz .ics w serwisie</span>
+            <h2>Nadchodzące terminy</h2>
+            <span class="brief-sec-note">Aktualny harmonogram UE i PL</span>
           </div>
           <table class="brief-tbl"><thead><tr><th style="width:84px">Termin</th><th style="width:94px">Obszar</th><th>Obowiązek / okno konsultacji</th><th style="width:78px;text-align:right">Pozostało</th></tr></thead><tbody>
             ${deadlines.map(dl => `<tr>
@@ -5748,8 +5700,8 @@ window.__BOOT_APP__ = function () {
 
         <div class="brief-sec">
           <div class="brief-sec-head">
-            <h2>${secNo++}. ${isRadar ? 'Najważniejsze zweryfikowane ruchy w rejestrach UE ↔ PL' : 'Obserwowane sprawy na Twojej liście'}</h2>
-            <span class="brief-sec-note">${isExec ? 'Wybrane kluczowe zmiany (bez decyzji indywidualnych)' : 'Pełna lista zweryfikowanych zmian'}</span>
+            <h2>${isRadar ? 'Ostatnie zmiany w rejestrach UE ↔ PL' : 'Obserwowane sprawy'}</h2>
+            <span class="brief-sec-note">${isExec ? 'Kluczowe zmiany (bez decyzji indywidualnych)' : 'Pełna lista zweryfikowanych zmian'}</span>
           </div>
           ${rows.length ? `<table class="brief-tbl"><thead><tr><th style="width:80px">Data</th><th style="width:128px">Obszar i sygnatura</th><th>Akt / procedura i najnowsza zmiana</th></tr></thead><tbody>
             ${rows.map(r => `<tr>
@@ -5757,7 +5709,7 @@ window.__BOOT_APP__ = function () {
               <td><div style="font-weight:700">${esc(r.tag)}</div><span class="brief-code">${esc(r.code)}</span></td>
               <td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.t)}</a><div class="brief-sub">${esc(r.st)}</div></td>
             </tr>`).join('')}
-          </tbody></table>` : `<p class="small muted">Twoja watchlista jest obecnie pusta. Dodaj sprawy przyciskiem „+ Obserwuj” lub wygeneruj gotowy <a class="ext-link" href="#/brief/przemysl">Executive Brief: Przemysł</a> albo <a class="ext-link" href="#/brief/cyber">Executive Brief: Cyber</a>.</p>`}
+          </tbody></table>` : `<p class="small muted">Lista obserwowanych jest pusta. Dodaj sprawy przyciskiem „Obserwuj” lub otwórz <a class="ext-link" href="#/brief/przemysl">PDF: Przemysł</a> albo <a class="ext-link" href="#/brief/cyber">PDF: Cyber</a>.</p>`}
         </div>
 
         <div class="brief-foot">
@@ -5773,7 +5725,7 @@ window.__BOOT_APP__ = function () {
     const body = $('#drawer-body'); if (!body) return;
     const items = watchlist.map(uid => resolveWatchItem(uid)).filter(Boolean);
     body.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:14px">
-      <a class="btn dark sm" style="flex:1;justify-content:center" href="#/brief/watch" onclick="window.__closeDrawer()">Generuj Brief PDF</a>
+      <a class="btn dark sm" style="flex:1;justify-content:center" href="#/brief/watch" onclick="window.__closeDrawer()">PDF</a>
       ${items.length ? `<button type="button" class="btn sm" onclick="window.__clearWatch()">Wyczyść</button>` : ''}
     </div>
     ${items.length ? `<div class="list-panel">${items.map(it => `<div class="lrow" style="padding:11px 14px">
@@ -5783,14 +5735,14 @@ window.__BOOT_APP__ = function () {
       </div>
       <button type="button" class="btn sm" onclick="window.__toggleWatch('${esc(it.uid)}')">Usuń</button>
     </div>`).join('')}</div>` : `<div class="box subtle" style="padding:14px">
-      <p class="small muted" style="margin:0 0 10px">Kliknij „+ Obserwuj” na dowolnej sprawie albo dodaj gotowy pakiet:</p>
+      <p class="small muted" style="margin:0 0 10px">Kliknij „Obserwuj” na dowolnej sprawie lub wybierz sektor:</p>
       <div style="display:flex;flex-direction:column;gap:6px">
-        <button type="button" class="btn sm" onclick="window.__watchPreset('przemysl')">+ Pakiet Przemysł (PPWR · CBAM · ESPR · EUDR)</button>
-        <button type="button" class="btn sm" onclick="window.__watchPreset('cyber')">+ Pakiet Cyber (CRA · AI Act · NIS2 · DORA)</button>
+        <button type="button" class="btn sm" onclick="window.__watchPreset('przemysl')">Przemysł (PPWR · CBAM · ESPR · EUDR)</button>
+        <button type="button" class="btn sm" onclick="window.__watchPreset('cyber')">Cyber (CRA · AI Act · NIS2 · DORA)</button>
       </div>
     </div>`}
     <hr class="side-divider">
-    ${renderAlertFormHTML('Moja Watchlista', 'drawer-alert-form')}`;
+    ${renderAlertFormHTML('Obserwowane', 'drawer-alert-form')}`;
   }
 
   window.__toggleWatch = toggleWatch;
@@ -5800,11 +5752,6 @@ window.__BOOT_APP__ = function () {
   window.__submitAlert = (form, scopeLabel) => handleAlertSubmit(form, scopeLabel);
   window.__openDrawer = () => { renderDrawer(); $('#overlay').classList.add('open'); $('#drawer').classList.add('open'); };
   window.__closeDrawer = () => { $('#overlay').classList.remove('open'); $('#drawer').classList.remove('open'); };
-  window.__dlDocICS = () => downloadICS(window.__docICS || [], 'signa-terminy.ics');
-  window.__dlRadarICS = () => downloadICS(window.__radarICS || [], 'signa-radar-2027.ics');
-  window.__dlOpenICS = () => downloadICS((D.openConsultations || []).filter(o => o.end && o.end >= TODAY).map(o => ({ d: o.end, t: 'Koniec konsultacji KE: ' + o.t, u: o.u })), 'signa-konsultacje-ke.ics');
-  window.__dlCalOne = i => { const e = (window.__calList || D.calendar)[i]; if (e) downloadICS([e], `signa-termin-${e.d}.ics`); };
-  window.__dlCalAll = () => downloadICS((window.__calList || D.calendar).filter(e => e.d && e.d >= TODAY), 'signa-kalendarz.ics');
 
   function route() {
     routeSeq++;
@@ -5819,14 +5766,14 @@ window.__BOOT_APP__ = function () {
     if (r === '') html = vLanding();
     else if (r === 'radar') {
       const slug = parts[1] === 'cyber' ? 'cyber' : 'przemysl';
-      pageTitle = `Radar: ${slug === 'cyber' ? 'Cyber & Produkty Cyfrowe' : 'Przemysł & Produkt'} · ${brand}`;
+      pageTitle = `${slug === 'cyber' ? 'Cyber & Produkty Cyfrowe' : 'Przemysł & Produkt'} · ${brand}`;
       html = vRadar(slug, q);
     } else if (r === 'brief') {
       const sc = (parts[1] || 'watch').toLowerCase();
-      pageTitle = `Executive Brief PDF (${sc === 'przemysl' ? 'Przemysł' : (sc === 'cyber' ? 'Cyber' : 'Watchlista')}) · ${brand}`;
+      pageTitle = `PDF (${sc === 'przemysl' ? 'Przemysł' : (sc === 'cyber' ? 'Cyber' : 'Obserwowane')}) · ${brand}`;
       html = vBrief(sc, q);
     } else if (r === 'projekty') {
-      pageTitle = `Wyszukiwarka spraw UE i PL · ${brand}`;
+      pageTitle = `Wyszukiwarka · ${brand}`;
       html = vSearch(q);
     } else if (r === 'eu') {
       const pid = decodeURIComponent(parts.slice(1).join('/'));
@@ -5834,7 +5781,7 @@ window.__BOOT_APP__ = function () {
       html = vEU(parts.slice(1).join('/'));
     } else if (r === 'akt') {
       const aid = decodeURIComponent(parts.slice(1).join('/'));
-      pageTitle = `${aid} · Akt Poziomu 2 UE · ${brand}`;
+      pageTitle = `${aid} · Akt UE · ${brand}`;
       html = vSecondaryAct(parts.slice(1).join('/'));
     } else if (r === 'wp') {
       const wid = decodeURIComponent(parts.slice(1).join('/'));
@@ -5845,16 +5792,16 @@ window.__BOOT_APP__ = function () {
       pageTitle = `Druk ${sid} · Sejm RP · ${brand}`;
       html = vSejm(parts.slice(1).join('/'));
     } else if (r === 'opoznienia') {
-      pageTitle = `Opóźnienia transpozycji i TSUE · ${brand}`;
+      pageTitle = `Opóźnienia i TSUE · ${brand}`;
       html = vOverdue(q);
     } else if (r === 'konsultacje') {
-      pageTitle = `Konsultacje KE i Komitologia · ${brand}`;
+      pageTitle = `Konsultacje KE · ${brand}`;
       html = vConsult();
     } else if (r === 'kalendarz') {
-      pageTitle = `Kalendarz terminów (.ics) · ${brand}`;
+      pageTitle = `Terminy · ${brand}`;
       html = vCalendar();
     } else if (r === 'zrodla') {
-      pageTitle = `Źródła danych, metodologia i RODO · ${brand}`;
+      pageTitle = `Źródła i RODO · ${brand}`;
       html = vSources(q);
     } else html = vLanding();
 

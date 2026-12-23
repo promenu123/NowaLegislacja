@@ -2536,8 +2536,8 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
 .ed-jumps {
   display: flex;
   align-items: center;
-  gap: 14px;
-  font-size: 12.5px;
+  gap: 16px;
+  font-size: 13px;
   color: var(--muted);
 }
 .ed-jumps a {
@@ -2562,14 +2562,7 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
 .ed-sec-title {
   display: flex;
   align-items: baseline;
-  gap: 9px;
-}
-.ed-num {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
-  color: var(--brand-accent);
+  gap: 8px;
 }
 .ed-sec-title h2 {
   margin: 0;

@@ -143,23 +143,23 @@ function renderShell({ standalone }) {
         <p class="footer-note">Monitoring regulacji technicznych UE i Polski oparty na oficjalnych rejestrach publicznych. Serwis ma charakter informacyjny i nie stanowi porady prawnej.</p>
       </div>
       <div class="footer-col">
-        <div class="footer-col-h">Radary sektorowe</div>
+        <div class="footer-col-h">Radary</div>
         <a href="#/radar/przemysl">Przemysł &amp; Produkt</a>
         <a href="#/radar/cyber">Cyber &amp; Produkty Cyfrowe</a>
-        <a href="#/brief/przemysl">Brief PDF: Przemysł</a>
-        <a href="#/brief/cyber">Brief PDF: Cyber</a>
+        <a href="#/brief/przemysl">PDF: Przemysł</a>
+        <a href="#/brief/cyber">PDF: Cyber</a>
       </div>
       <div class="footer-col">
-        <div class="footer-col-h">Narzędzia i terminy</div>
-        <a href="#/projekty">Wyszukiwarka spraw</a>
-        <a href="#/kalendarz">Kalendarz terminów (.ics)</a>
-        <a href="#/konsultacje">Konsultacje KE i Komitologia</a>
+        <div class="footer-col-h">Narzędzia</div>
+        <a href="#/projekty">Wyszukiwarka</a>
+        <a href="#/kalendarz">Terminy</a>
+        <a href="#/konsultacje">Konsultacje KE</a>
         <a href="#/opoznienia">Opóźnienia i TSUE</a>
       </div>
       <div class="footer-col">
-        <div class="footer-col-h">Informacje i kontakt</div>
-        <a href="#/zrodla">Źródła i metodologia</a>
-        <a href="#/zrodla?sekcja=rodo">Prywatność i RODO</a>
+        <div class="footer-col-h">Informacje</div>
+        <a href="#/zrodla">Źródła i RODO</a>
+        <a href="#/zrodla?sekcja=rodo">Prywatność</a>
         ${config.contactEmail ? `<a href="mailto:${config.contactEmail}">${config.contactEmail}</a>` : ''}
       </div>
     </div>
