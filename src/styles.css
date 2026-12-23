@@ -328,8 +328,8 @@ h2.sub-title {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(11, 19, 43, .28) 0%, rgba(11, 19, 43, .62) 100%),
-    linear-gradient(180deg, rgba(11, 19, 43, .50) 0%, rgba(15, 23, 42, .60) 56%, rgba(11, 19, 43, .84) 100%);
+    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(11, 19, 43, .16) 0%, rgba(11, 19, 43, .46) 100%),
+    linear-gradient(180deg, rgba(11, 19, 43, .32) 0%, rgba(15, 23, 42, .40) 56%, rgba(11, 19, 43, .68) 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .lp-hero-video { display: none; }
