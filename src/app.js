@@ -1614,7 +1614,7 @@ window.__BOOT_APP__ = function () {
               </div>
               ${topSignals.map(sig => {
                 const targetHref = sig.sector === 'cyber' ? '#/radar/cyber' : '#/radar/przemysl';
-                const tagCls = sig.severity === 'critical' ? 'urgent' : '';
+                const tagCls = sig.severity === 'critical' ? 'urgent' : 'info';
                 return `<a class="feed-row" href="${targetHref}" title="${esc(sig.title)}">
                   <div style="min-width:0">
                     <div class="feed-row-t">${esc(sig.title)}</div>
