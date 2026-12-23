@@ -215,24 +215,52 @@ window.__BOOT_APP__ = function () {
     '2025/0039/COD': 'CBAM Omnibus 2025/2083 próg 50 ton uproszczenie CBAM',
     '2026/0363/COD': 'Ukraine Facility 2027 wsparcie dla Ukrainy',
     '2025/0238/COD': 'ERDF Interreg Cohesion Fund EFRR Fundusz Spójności MFF 2028-2034',
+    '2025/0847/COD': 'Military Mobility mobilność wojskowa transport sprzętu wojskowego',
   };
   const SEARCH_SYNONYMS = {
     nis2: ['nis2', 'nis 2', '2022/2555', '32022l2555', '2020/0359', 'krajowego systemu cyberbezpieczenstwa', 'uc32'],
     'nis 2': ['nis2', 'nis 2', '2022/2555', '32022l2555', '2020/0359', 'krajowego systemu cyberbezpieczenstwa', 'uc32'],
     ksc: ['ksc', 'krajowego systemu cyberbezpieczenstwa', '2022/2555', '2020/0359', 'uc32', '1955'],
-    baterie: ['bateri', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
+    baterie: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
+    bateria: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
+    battery: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
+    batteries: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
     ppwr: ['ppwr', '2025/40', '32025r0040', '2022/0396', 'opakowan', 'uc100'],
     rop: ['rop', 'epr', 'uc100', '2022/0396', '2026/0399', 'rozszerzonej odpowiedzialnosci producenta', 'extended producer responsibility', 'opakowan'],
+    epr: ['rop', 'epr', 'uc100', '2022/0396', '2026/0399', 'rozszerzonej odpowiedzialnosci producenta', 'extended producer responsibility'],
     kaucja: ['kaucyjn', 'kaucj', 'opakowan', 'ppwr', 'uc100'],
     kaucyjny: ['kaucyjn', 'kaucj', 'opakowan', 'ppwr', 'uc100'],
+    opakowania: ['opakowan', 'packaging', 'ppwr', 'uc100', '2022/0396'],
+    opakowanie: ['opakowan', 'packaging', 'ppwr', 'uc100', '2022/0396'],
+    packaging: ['opakowan', 'packaging', 'ppwr', '2022/0396'],
     cra: ['cra', '2024/2847', '32024r2847', '2022/0272', 'cyber resilience', 'odpornosci cybernetycznej'],
     dora: ['dora', '2022/2554', '32022r2554', '2020/0266', 'operacyjnej odpornosci cyfrowej', 'digital operational resilience'],
     'ai act': ['ai act', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'uc71'],
+    ai: ['ai act', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'gpai', 'uc71'],
     cbam: ['cbam', '2023/956', '32023r0956', '2021/0214', '2025/2083', 'dostosowywania cen na granicach'],
     eudr: ['eudr', '2023/1115', '32023r1115', '2021/0366', 'wylesian', 'deforestation'],
+    wylesianie: ['wylesian', 'deforestation', 'eudr', '2023/1115', '2021/0366'],
     espr: ['espr', '2024/1781', '32024r1781', '2022/0095', 'ekoprojekt', 'ecodesign'],
+    ekoprojekt: ['ekoprojekt', 'ecodesign', 'espr', '2024/1781', '2022/0095'],
     reach: ['reach', '1907/2006', '32006r1907'],
     clp: ['clp', '1272/2008', '32008r1272'],
+    csrd: ['csrd', '2022/2464', '32022l2464', '2021/0104', 'sprawozdawczosci w zakresie zrownowazonego rozwoju'],
+    csddd: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
+    cs3d: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
+    ied: ['ied', '2022/0104', 'emisji przemyslowych', 'industrial emissions'],
+    dsa: ['dsa', '2020/0361', 'uslugach cyfrowych', 'digital services'],
+    dma: ['dma', '2020/0374', 'rynkach cyfrowych', 'digital markets'],
+    cer: ['cer', '2020/0365', 'podmiotow krytycznych', 'critical entities'],
+    epbd: ['epbd', '2021/0426', 'charakterystyki energetycznej budynkow', 'energy performance of buildings'],
+    ehds: ['ehds', '2022/0140', '2025/327', 'przestrzeni danych dotyczacych zdrowia', 'health data space'],
+    cea: ['cea', '2026/0399', 'circular economy', 'gospodarce o obiegu zamknietym'],
+    oze: ['oze', 'odnawialn', 'renewable', '2021/0218'],
+    paliwa: ['paliw', 'fuel', 'fuels'],
+    paliwo: ['paliw', 'fuel', 'fuels'],
+    fuel: ['paliw', 'fuel', 'fuels'],
+    fuels: ['paliw', 'fuel', 'fuels'],
+    cyberbezpieczenstwo: ['cyberbezpieczenstw', 'cybersecurity', 'nis2', 'ksc', 'cra', 'dora'],
+    cybersecurity: ['cyberbezpieczenstw', 'cybersecurity', 'nis2', 'ksc', 'cra', 'dora'],
   };
 
   const DG_PL = {
@@ -1238,11 +1266,26 @@ window.__BOOT_APP__ = function () {
     'sejm:3262': 'Baterie battery paszport baterii',
     'sejm:3310': 'PPWR ROP kaucja kaucyjny opakowania',
   };
+  const padNorm = s => {
+    const t = norm(s).replace(/[/.\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return t ? ` ${t} ` : '';
+  };
   for (const it of ALL) {
     if (!it.aliasNorm && PL_ALIASES[it.uid]) {
       it.aliasNorm = norm(PL_ALIASES[it.uid]);
       it.hayPl = `${it.hayPl} ${it.aliasNorm}`;
     }
+    it.nCode = norm(it.code);
+    it.nCodeCompact = it.nCode.replace(/[^a-z0-9]/g, '');
+    it.nTitle = norm(it.title);
+    it.nTitleEn = norm(it.titleEn);
+    it.padTitle = padNorm(it.title);
+    it.padTitleEn = it.titleEn ? padNorm(it.titleEn) : '';
+    it.padPl = padNorm(it.hayPl);
+    it.padEn = it.hayEn ? padNorm(it.hayEn) : '';
+    it.padAll = it.padEn ? (it.padPl + it.padEn.slice(1)) : it.padPl;
+    it.rawAll = it.hayPl + (it.hayEn ? ' ' + it.hayEn : '');
+    it.padAlias = it.aliasNorm ? padNorm(it.aliasNorm) : '';
   }
   ALL.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
@@ -1501,32 +1544,163 @@ window.__BOOT_APP__ = function () {
   }
 
   function rxEscape(s) { return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-  function buildTokenMatcher(tok) {
-    // Enforce word boundaries on short alphabetic tokens (<=5 chars: rop, cra, dora, ai, ksc, cbam, eudr, espr, reach, clp)
-    // so "rop" never matches "europejskiego", "cra" never matches "craft/aircraft", "dora" never matches "Andora/doraznych", "ai" never matches "against"!
-    if (/^[a-z]{1,5}$/.test(tok)) {
-      const rx = new RegExp(`(?:^|[^a-z0-9])${rxEscape(tok)}(?:$|[^a-z0-9])`);
-      return txt => !!txt && rx.test(txt);
+
+  const STRICT_ACRONYMS = new Set([
+    'rop', 'epr', 'cra', 'dora', 'ai', 'ksc', 'cbam', 'eudr', 'espr', 'reach', 'clp',
+    'ied', 'nis', 'nis2', 'dsa', 'dma', 'cer', 'csrd', 'csddd', 'cs3d', 'epbd', 'ehds',
+    'cea', 'vat', 'cit', 'pit', 'oze', 'bdo', 'kpo', 'tk', 'ue', 'ke', 'pe', 'rm',
+  ]);
+  const PL_SUFFIXES = [
+    'osciami', 'osciach', 'iami', 'iach', 'iego', 'iemu', 'nymi', 'nych', 'nego', 'nemu',
+    'acji', 'acje', 'acja', 'osci', 'enia', 'eniu', 'enie', 'ami', 'ach', 'owi',
+    'ych', 'ego', 'emu', 'ich', 'ow', 'om', 'em', 'ej', 'im', 'ym', 'ch', 'ie', 'ii', 'ia', 'iu',
+    'ek', 'ka', 'ki', 'ku', 'y', 'i', 'a', 'e', 'o', 'u',
+  ];
+  function plStem(tok) {
+    if (!/^[a-z]{5,}$/.test(tok) || STRICT_ACRONYMS.has(tok)) return '';
+    for (const suf of PL_SUFFIXES) {
+      if (tok.endsWith(suf) && tok.length - suf.length >= 4) {
+        return tok.slice(0, tok.length - suf.length);
+      }
     }
-    return txt => !!txt && txt.includes(tok);
+    return '';
+  }
+  function enStem(tok) {
+    if (!/^[a-z]{5,}$/.test(tok) || STRICT_ACRONYMS.has(tok)) return '';
+    if (tok.endsWith('ies') && tok.length >= 6) return tok.slice(0, -3) + 'y';
+    if (tok.endsWith('ing') && tok.length >= 7) return tok.slice(0, -3);
+    if (tok.endsWith('es') && tok.length >= 6) return tok.slice(0, -2);
+    if (tok.endsWith('s') && !tok.endsWith('ss') && tok.length >= 5) return tok.slice(0, -1);
+    return '';
   }
 
-  function runSearch(opts = {}) {
-    const q = opts.q || '';
-    const scope = opts.scope || 'all';
-    const stage = opts.stage || '';
-    const actType = opts.actType || '';
-    const year = opts.year || '';
-    const sort = opts.sort || 'auto';
-    const org = opts.org || '';
-    const dg = opts.dg || '';
-    const nq = norm(q);
-    const tokens = nq ? nq.split(/\s+/).filter(Boolean) : [];
-    const tokenMatchers = tokens.map(buildTokenMatcher);
-    const synTerms = SEARCH_SYNONYMS[nq] || (tokens.length === 1 ? SEARCH_SYNONYMS[tokens[0]] : null) || null;
-    const synMatchers = synTerms ? synTerms.map(t => (t.includes(' ') || t.length > 5 || !/^[a-z]+$/.test(t) ? (txt => !!txt && txt.includes(t)) : buildTokenMatcher(t))) : null;
-    const exactQueryRx = nq && /^[a-z0-9 ]{1,12}$/.test(nq) ? new RegExp(`(?:^|[^a-z0-9])${rxEscape(nq)}(?:$|[^a-z0-9])`) : null;
+  function makeTokenSpec(tok) {
+    const isCodeLike = /\d/.test(tok) || tok.includes('/') || tok.includes('-') || tok.includes('.');
+    const isStrictAcr = STRICT_ACRONYMS.has(tok);
+    const stem = !isCodeLike && !isStrictAcr ? plStem(tok) : '';
+    const estem = !isCodeLike && !isStrictAcr ? enStem(tok) : '';
+    const syns = SEARCH_SYNONYMS[tok] || null;
+    const compact = tok.replace(/[^a-z0-9]/g, '');
+    const tokSpaced = tok.replace(/[/.\-]+/g, ' ').trim();
+    return { tok, isCodeLike, isStrictAcr, stem, estem, syns, compact, tokSpaced };
+  }
+
+  function matchSynTerm(term, padStr, rawStr) {
+    if (!term) return false;
+    if (/\d|\//.test(term)) return rawStr.includes(term) || padStr.includes(` ${term.replace(/[/.\-]+/g, ' ')}`);
+    if (STRICT_ACRONYMS.has(term)) return padStr.includes(` ${term} `);
+    return padStr.includes(` ${term}`);
+  }
+
+  // Returns tier: 4=exact word, 3=word-start prefix / code, 2=stem, 1=synonym, 0=no match
+  function matchSpecIn(spec, padStr, rawStr, codeCompact) {
+    if (!padStr && !rawStr) return 0;
+    const { tok, isCodeLike, isStrictAcr, stem, estem, syns, compact, tokSpaced } = spec;
+    if (isCodeLike) {
+      if (padStr && padStr.includes(` ${tokSpaced} `)) return 4;
+      if (rawStr && rawStr.includes(tok)) return 3;
+      if (codeCompact && compact.length >= 3 && codeCompact.includes(compact)) return 3;
+      if (padStr && tokSpaced && padStr.includes(` ${tokSpaced}`)) return 3;
+      return 0;
+    }
+    if (isStrictAcr) {
+      if (padStr && padStr.includes(` ${tok} `)) return 4;
+      if (syns && syns.some(s => matchSynTerm(s, padStr, rawStr))) return 1;
+      return 0;
+    }
+    if (padStr) {
+      if (padStr.includes(` ${tok} `)) return 4;
+      if (padStr.includes(` ${tok}`)) return 3;
+      if (stem && padStr.includes(` ${stem}`)) return 2;
+      if (estem && estem !== stem && padStr.includes(` ${estem}`)) return 2;
+    }
+    if (syns && syns.some(s => matchSynTerm(s, padStr, rawStr))) return 1;
+    return 0;
+  }
+
+  let searchVocabByFirst = null;
+  function getSearchVocab() {
+    if (searchVocabByFirst) return searchVocabByFirst;
+    const freq = new Map();
+    for (let i = 0; i < ALL.length; i++) {
+      const ws = ALL[i].padAll.trim().split(' ');
+      for (let j = 0; j < ws.length; j++) {
+        const w = ws[j];
+        if (w.length >= 4 && /^[a-z]+$/.test(w)) freq.set(w, (freq.get(w) || 0) + 1);
+      }
+    }
+    const byFirst = Object.create(null);
+    for (const [w, cnt] of freq.entries()) {
+      const ch = w[0];
+      if (!byFirst[ch]) byFirst[ch] = [];
+      byFirst[ch].push([w, cnt]);
+    }
+    for (const ch in byFirst) byFirst[ch].sort((a, b) => b[1] - a[1]);
+    searchVocabByFirst = byFirst;
+    return byFirst;
+  }
+
+  function damerauDist(a, b, maxD) {
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > maxD) return maxD + 1;
+    const d = Array.from({ length: la + 1 }, () => new Array(lb + 1));
+    for (let i = 0; i <= la; i++) d[i][0] = i;
+    for (let j = 0; j <= lb; j++) d[0][j] = j;
+    for (let i = 1; i <= la; i++) {
+      let rowMin = maxD + 1;
+      for (let j = 1; j <= lb; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          v = Math.min(v, d[i - 2][j - 2] + 1);
+        }
+        d[i][j] = v;
+        if (v < rowMin) rowMin = v;
+      }
+      if (rowMin > maxD) return maxD + 1;
+    }
+    return d[la][lb];
+  }
+
+  function suggestFuzzyTokens(tokens) {
+    const vocab = getSearchVocab();
+    let changed = false;
+    const fixed = tokens.map(tok => {
+      if (tok.length < 4 || !/^[a-z]+$/.test(tok)) return tok;
+      const bucket = vocab[tok[0]];
+      if (!bucket) return tok;
+      // If token already matches as a word-start prefix in vocabulary, keep it as-is
+      for (let i = 0; i < bucket.length; i++) {
+        if (bucket[i][0].startsWith(tok)) return tok;
+      }
+      const maxD = tok.length >= 8 ? 2 : 1;
+      let best = '', bestDist = maxD + 1, bestFreq = -1;
+      for (let i = 0; i < bucket.length; i++) {
+        const [cand, cnt] = bucket[i];
+        if (Math.abs(cand.length - tok.length) > maxD) continue;
+        const dist = damerauDist(tok, cand, maxD);
+        if (dist < bestDist || (dist === bestDist && cnt > bestFreq)) {
+          best = cand; bestDist = dist; bestFreq = cnt;
+        }
+      }
+      if (best) { changed = true; return best; }
+      return tok;
+    });
+    return changed ? fixed : null;
+  }
+
+  function executeSearchPass(tokens, opts) {
+    const { scope, stage, actType, year, sort, org, dg, nq } = opts;
+    const specs = tokens.map(makeTokenSpec);
+    const phraseSyn = SEARCH_SYNONYMS[nq] || null;
+    const hasAcrSyn = !!(phraseSyn || specs.some(s => s.isStrictAcr && s.syns));
+    const nqCompact = nq.replace(/[^a-z0-9]/g, '');
+    const nqSpaced = nq.replace(/[/.\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const stemPhraseRx = specs.length >= 2 && specs.length <= 5
+      ? new RegExp(' ' + specs.map(sp => rxEscape(sp.stem || sp.estem || sp.tok) + '[a-z0-9]*').join(' '))
+      : null;
     const out = [];
+
     for (let i = 0; i < ALL.length; i++) {
       const it = ALL[i];
       if (scope !== 'all' && it.kind !== scope) continue;
@@ -1545,28 +1719,101 @@ window.__BOOT_APP__ = function () {
         out.push({ it, score: 0, matchedEn: false });
         continue;
       }
-      const combined = it.hayPl + (it.hayEn ? ' ' + it.hayEn : '');
-      const directMatch = tokenMatchers.every(fn => fn(combined));
-      const synMatch = !directMatch && synMatchers && synMatchers.some(fn => fn(combined));
-      if (!directMatch && !synMatch) continue;
-      // Suppress known Polish false positives (e.g. doraźnych, tobacco/NFZ) when querying regulated acronym synonyms
-      if (synTerms && (it.kind === 'wp' || it.kind === 'sejm') && PL_SECTOR_EXCL.test(`${it.code} ${it.title}`)) continue;
 
-      const inPl = tokenMatchers.every(fn => fn(it.hayPl)) || (synMatchers && synMatchers.some(fn => fn(it.hayPl)));
-      const inEn = !!it.hayEn && (tokenMatchers.every(fn => fn(it.hayEn)) || (synMatchers && synMatchers.some(fn => fn(it.hayEn))));
-      let score = it.kind === 'eu' ? 8 : (it.kind === 'sec' ? 1 : 4);
-      const nCode = norm(it.code);
-      const nTitle = norm(it.title);
-      const nTitleEn = norm(it.titleEn);
-      if (nCode === nq || norm(it.raw.com || '') === nq || norm(it.raw.act || '') === nq || norm(it.raw.n || '') === nq) score += 160;
-      else if (it.aliasNorm && (exactQueryRx ? exactQueryRx.test(it.aliasNorm) : it.aliasNorm.includes(nq))) score += 125;
-      else if (exactQueryRx ? (exactQueryRx.test(nTitle) || (nTitleEn && exactQueryRx.test(nTitleEn))) : (nTitle.includes(nq) || (nTitleEn && nTitleEn.includes(nq)))) score += 55;
-      else if (tokenMatchers.every(fn => fn(nTitle)) || (nTitleEn && tokenMatchers.every(fn => fn(nTitleEn)))) score += 32;
-      else if (synMatchers && (synMatchers.some(fn => fn(nTitle)) || (nTitleEn && synMatchers.some(fn => fn(nTitleEn))))) score += 26;
+      let allMatch = true;
+      let tokScoreSum = 0;
+      let titleHitCnt = 0;
+      let plHitCnt = 0;
+      let enHitCnt = 0;
+      let onlySyn = true;
+
+      for (let t = 0; t < specs.length; t++) {
+        const sp = specs[t];
+        const mAll = matchSpecIn(sp, it.padAll, it.rawAll, it.nCodeCompact);
+        if (!mAll) { allMatch = false; break; }
+        if (mAll >= 2) onlySyn = false;
+
+        const mTitle = Math.max(
+          matchSpecIn(sp, it.padTitle, it.nTitle, ''),
+          it.padTitleEn ? matchSpecIn(sp, it.padTitleEn, it.nTitleEn, '') : 0
+        );
+        if (mTitle) {
+          titleHitCnt++;
+          tokScoreSum += mTitle === 4 ? 28 : (mTitle === 3 ? 25 : (mTitle === 2 ? 22 : 14));
+        } else {
+          tokScoreSum += mAll === 4 ? 13 : (mAll === 3 ? 11 : (mAll === 2 ? 9 : 6));
+        }
+        if (matchSpecIn(sp, it.padPl, it.hayPl, it.nCodeCompact)) plHitCnt++;
+        if (it.padEn && matchSpecIn(sp, it.padEn, it.hayEn, '')) enHitCnt++;
+      }
+
+      let phraseSynHit = false;
+      if (!allMatch && phraseSyn) {
+        phraseSynHit = phraseSyn.some(s => matchSynTerm(s, it.padAll, it.rawAll));
+        if (phraseSynHit) {
+          allMatch = true;
+          tokScoreSum = 22;
+          if (phraseSyn.some(s => matchSynTerm(s, it.padPl, it.hayPl))) plHitCnt = specs.length;
+          if (it.padEn && phraseSyn.some(s => matchSynTerm(s, it.padEn, it.hayEn))) enHitCnt = specs.length;
+        }
+      }
+      if (!allMatch) continue;
+      if ((onlySyn || phraseSynHit || hasAcrSyn) && (it.kind === 'wp' || it.kind === 'sejm') && PL_SECTOR_EXCL.test(`${it.code} ${it.title}`)) continue;
+
+      // Base legislative weight (substantive laws slightly ahead of minor NLE / non-bills on equal text score)
+      let score = 0;
+      if (it.kind === 'eu') {
+        const isNle = /\/(NLE|BUD)$/.test(it.code);
+        score += isNle ? 3 : 8;
+      } else if (it.kind === 'sejm') {
+        score += it.actTypeKey === 'pl_bill' ? 7 : 2;
+      } else if (it.kind === 'wp') {
+        score += 6;
+      } else {
+        score += 3;
+      }
+
+      // Exact & prefix code match
+      const rawCom = it.raw?.com ? norm(it.raw.com) : '';
+      const rawAct = it.raw?.act ? norm(it.raw.act) : '';
+      const rawN = it.raw?.n ? norm(it.raw.n) : '';
+      if (it.nCode === nq || rawCom === nq || rawAct === nq || rawN === nq || (nqCompact.length >= 3 && it.nCodeCompact === nqCompact)) {
+        score += 250;
+      } else if (nqCompact.length >= 3 && (it.nCode.startsWith(nq) || it.nCodeCompact.startsWith(nqCompact))) {
+        score += 155;
+      }
+
+      // Alias match
+      if (it.padAlias && (it.padAlias.includes(` ${nqSpaced} `) || (specs.length === 1 && it.padAlias.includes(` ${specs[0].tok}`)))) {
+        score += 170;
+      }
+
+      // Contiguous phrase match directly in title (huge precision boost for multi-word queries like "paliw gazowych" / "paliwo gazowe")
+      if (nqSpaced.length >= 3) {
+        if (it.padTitle.includes(` ${nqSpaced} `) || (it.padTitleEn && it.padTitleEn.includes(` ${nqSpaced} `))) {
+          score += 95;
+        } else if (it.padTitle.includes(` ${nqSpaced}`) || (it.padTitleEn && it.padTitleEn.includes(` ${nqSpaced}`))) {
+          score += 72;
+        } else if (stemPhraseRx && (stemPhraseRx.test(it.padTitle) || (it.padTitleEn && stemPhraseRx.test(it.padTitleEn)))) {
+          score += 55;
+        }
+      }
+
+      // Averaged per-token relevance + bonus when ALL tokens hit inside the title itself
+      score += Math.round(tokScoreSum / specs.length) * 2;
+      if (titleHitCnt === specs.length) score += 26;
+
+      // Recency & importance tie-breakers (gentle, never overrides exact/phrase relevance)
+      if (it.year === '2026') score += 10;
+      else if (it.year === '2025') score += 7;
+      else if (it.year === '2024') score += 4;
+      else if (it.year === '2023') score += 2;
+      if (it.open) score += 3;
       if (it.kind === 'eu' && it.raw.act && it.aliasNorm) score += 12;
-      if (it.hasHys) score += 3;
-      if (it.isNoise) score -= 50;
-      out.push({ it, score, matchedEn: !inPl && !!inEn });
+      if (it.hasHys) score += 2;
+      if (it.isNoise) score -= 60;
+
+      out.push({ it, score, matchedEn: plHitCnt < specs.length && enHitCnt > 0 });
     }
 
     if (sort === 'oldest') {
@@ -1581,10 +1828,139 @@ window.__BOOT_APP__ = function () {
     } else if (sort === 'relevance' || (tokens.length && sort === 'auto')) {
       out.sort((a, b) => b.score - a.score || (b.it.date || '').localeCompare(a.it.date || ''));
     } else {
-      // 'newest'
       out.sort((a, b) => (b.it.date || '').localeCompare(a.it.date || ''));
     }
     return out;
+  }
+
+  function runSearch(opts = {}) {
+    const q = opts.q || '';
+    const nq = norm(q);
+    const tokens = nq ? nq.split(/\s+/).filter(Boolean) : [];
+    const passOpts = {
+      scope: opts.scope || 'all',
+      stage: opts.stage || '',
+      actType: opts.actType || '',
+      year: opts.year || '',
+      sort: opts.sort || 'auto',
+      org: opts.org || '',
+      dg: opts.dg || '',
+      nq,
+    };
+    let out = executeSearchPass(tokens, passOpts);
+    out.correctedQuery = '';
+    out.matchTerms = [];
+
+    if (!out.length && tokens.length && tokens.some(t => t.length >= 4 && /^[a-z]+$/.test(t))) {
+      const fixedTokens = suggestFuzzyTokens(tokens);
+      if (fixedTokens) {
+        const fixedQ = fixedTokens.join(' ');
+        const fuzzyOut = executeSearchPass(fixedTokens, { ...passOpts, nq: fixedQ });
+        if (fuzzyOut.length) {
+          out = fuzzyOut;
+          out.correctedQuery = fixedQ;
+          out.matchTerms = fixedTokens;
+        }
+      }
+    }
+    if (!out.matchTerms.length && tokens.length) {
+      const terms = [];
+      for (const tok of tokens) {
+        terms.push(tok);
+        const st = plStem(tok);
+        if (st) terms.push(st);
+        const est = enStem(tok);
+        if (est) terms.push(est);
+      }
+      out.matchTerms = [...new Set(terms)].sort((a, b) => b.length - a.length);
+    }
+    return out;
+  }
+
+  const PL_FOLD_1TO1 = {
+    ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z',
+    ä: 'a', ö: 'o', ü: 'u', é: 'e', è: 'e', ê: 'e', á: 'a', à: 'a', í: 'i', ú: 'u', ñ: 'n', ç: 'c',
+  };
+  function fold1to1(s) {
+    const lo = String(s || '').toLowerCase();
+    let out = '';
+    for (let i = 0; i < lo.length; i++) out += PL_FOLD_1TO1[lo[i]] || lo[i];
+    return out;
+  }
+
+  function findMatchRanges(text, terms) {
+    if (!text || !terms || !terms.length) return [];
+    const folded = fold1to1(text);
+    const ranges = [];
+    for (const term of terms) {
+      if (!term || term.length < 2) continue;
+      const isCode = /\d|\//.test(term);
+      const isStrict = STRICT_ACRONYMS.has(term);
+      let pos = 0;
+      while ((pos = folded.indexOf(term, pos)) !== -1) {
+        const prev = pos > 0 ? folded[pos - 1] : ' ';
+        const next = pos + term.length < folded.length ? folded[pos + term.length] : ' ';
+        const okStart = isCode || !/[a-z0-9]/.test(prev);
+        const okEnd = !isStrict || !/[a-z0-9]/.test(next);
+        if (okStart && okEnd) {
+          // Extend highlight slightly to cover remaining letters of the matched word? Highlight exact matched prefix so typing progress feels live!
+          ranges.push([pos, pos + term.length]);
+        }
+        pos += term.length;
+      }
+    }
+    if (!ranges.length) return [];
+    ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const merged = [ranges[0]];
+    for (let i = 1; i < ranges.length; i++) {
+      const prev = merged[merged.length - 1];
+      if (ranges[i][0] <= prev[1]) prev[1] = Math.max(prev[1], ranges[i][1]);
+      else merged.push(ranges[i]);
+    }
+    return merged;
+  }
+
+  function highlightMatch(text, terms) {
+    const str = String(text || '');
+    const ranges = findMatchRanges(str, terms);
+    if (!ranges.length) return esc(str);
+    let html = '';
+    let cur = 0;
+    for (const [a, b] of ranges) {
+      if (a > cur) html += esc(str.slice(cur, a));
+      html += `<mark class="hl">${esc(str.slice(a, b))}</mark>`;
+      cur = b;
+    }
+    if (cur < str.length) html += esc(str.slice(cur));
+    return html;
+  }
+
+  function buildMatchSnippet(it, terms, visibleLimit = 100) {
+    if (!terms || !terms.length) return '';
+    // Check if the match is already visible near the start of the primary title
+    const titleRanges = findMatchRanges(it.title, terms);
+    if (titleRanges.length && titleRanges[0][0] < visibleLimit) return '';
+    // If match is deeper inside the long title, extract a crisp centered window
+    if (titleRanges.length) {
+      const idx = titleRanges[0][0];
+      const start = Math.max(0, it.title.lastIndexOf(' ', Math.max(0, idx - 32)));
+      const end = Math.min(it.title.length, start + 120);
+      const frag = (start > 0 ? '…' : '') + it.title.slice(start, end).trim() + (end < it.title.length ? '…' : '');
+      return highlightMatch(frag, terms);
+    }
+    // Otherwise check secondary text (English title, original title, WPLiP goal)
+    const fallbacks = [it.titleEn, it.raw?.to, it.raw?.g, it.raw?.bTitle].filter(Boolean);
+    for (const fb of fallbacks) {
+      const r = findMatchRanges(fb, terms);
+      if (r.length) {
+        const idx = r[0][0];
+        const start = idx > 40 ? Math.max(0, fb.lastIndexOf(' ', idx - 30)) : 0;
+        const end = Math.min(fb.length, start + 120);
+        const frag = (start > 0 ? '…' : '') + fb.slice(start, end).trim() + (end < fb.length ? '…' : '');
+        return highlightMatch(frag, terms);
+      }
+    }
+    return '';
   }
 
   /* ---------- Smart Compact Expandable Title Renderer (Point 1 — prevents 500-char H1 walls) ---------- */
@@ -1862,42 +2238,85 @@ window.__BOOT_APP__ = function () {
       const dd = $('#lp-dd');
       if (!inp || !dd) return;
 
+      let selIdx = -1;
+      function syncSel() {
+        const rows = $$('.live-dd-item', dd);
+        rows.forEach((el, i) => el.classList.toggle('sel', i === selIdx));
+      }
+
       function updateDD() {
         const val = inp.value.trim();
         clr.classList.toggle('hide', !val);
+        selIdx = -1;
         if (!val) { dd.classList.add('hide'); dd.innerHTML = ''; return; }
         const hits = runSearch({ q: val, scope: 'all', sort: 'relevance' });
-        const top = hits.slice(0, 6);
+        const terms = hits.matchTerms || [];
+        const top = hits.slice(0, 7);
         if (!top.length) {
-          dd.innerHTML = `<div style="padding:14px 16px" class="small muted">Brak trafień dla „${esc(val)}”. Wciśnij Enter, żeby przejść do pełnej wyszukiwarki.</div>`;
+          const sugg = ['CBAM', 'PPWR', 'NIS2', 'CRA', 'paliw gazowych', 'baterie', 'UC100'];
+          dd.innerHTML = `<div class="live-dd-empty">
+            <div class="small muted">Brak wyników dla „${esc(val)}”. Spróbuj krótszego hasła, numeru procedury UE, symbolu UC/UD albo jednego z przykładów:</div>
+            <div class="live-dd-chips">${sugg.map(s => `<button type="button" class="live-dd-chip" data-sugg="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+          </div>`;
+          $$('[data-sugg]', dd).forEach(b => b.addEventListener('click', () => {
+            inp.value = b.dataset.sugg;
+            updateDD();
+            inp.focus();
+          }));
         } else {
-          dd.innerHTML = top.map(({ it, matchedEn }) => `<a class="live-dd-item" href="${it.href}">
-            <div style="min-width:0">
-              <div class="rrow-meta" style="margin-bottom:2px">
-                <span class="rrow-src ${it.kind === 'eu' || it.kind === 'sec' ? 'eu' : 'pl'}">${it.kind === 'eu' ? 'UE' : (it.kind === 'sec' ? (isRtsAct(it.raw) ? 'Standard RTS (ESA)' : (isItsAct(it.raw) ? 'Standard ITS (ESA)' : (it.raw.k === 'del' ? 'Akt delegowany UE' : (isCouncilImplAct(it.raw) ? 'Akt wyk. Rady UE' : 'Akt wykonawczy UE')))) : (it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP'))}</span>
-                <span>·</span><span>${esc(it.code)}</span>
+          const noteHtml = hits.correctedQuery
+            ? `<div class="live-dd-note">Najbliższe trafienia (korekta literówki: „${esc(hits.correctedQuery)}”)</div>`
+            : '';
+          dd.innerHTML = noteHtml + top.map(({ it, matchedEn }) => {
+            const titleHtml = highlightMatch(it.title, terms);
+            const snipHtml = buildMatchSnippet(it, terms, 105);
+            const codeHtml = highlightMatch(it.code, terms);
+            return `<a class="live-dd-item" href="${it.href}">
+              <div style="min-width:0;flex:1">
+                <div class="rrow-meta" style="margin-bottom:3px">
+                  <span class="rrow-src ${it.kind === 'eu' || it.kind === 'sec' ? 'eu' : 'pl'}">${it.kind === 'eu' ? 'UE' : (it.kind === 'sec' ? (isRtsAct(it.raw) ? 'Standard RTS (ESA)' : (isItsAct(it.raw) ? 'Standard ITS (ESA)' : (it.raw.k === 'del' ? 'Akt delegowany UE' : (isCouncilImplAct(it.raw) ? 'Akt wyk. Rady UE' : 'Akt wykonawczy UE')))) : (it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP'))}</span>
+                  <span>·</span><span>${codeHtml}</span>
+                  ${it.date ? `<span>·</span><span>${fmt(it.date)}</span>` : ''}
+                </div>
+                <div class="live-dd-title">${titleHtml}</div>
+                ${snipHtml ? `<div class="live-dd-snip">${snipHtml}</div>` : (matchedEn && it.titleEn ? `<div class="rrow-en">EN: ${highlightMatch(it.titleEn, terms)}</div>` : '')}
               </div>
-              <div class="small" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</div>
-              ${matchedEn && it.titleEn ? `<div class="rrow-en">EN: ${esc(it.titleEn)}</div>` : ''}
-            </div>
-            <span class="status-txt xs" style="flex-shrink:0"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
-          </a>`).join('') +
-            `<a class="live-dd-foot" href="#/projekty?q=${encodeURIComponent(val)}"><span>Wszystkie wyniki (${fmtInt(hits.length)}) dla „${esc(val)}”</span><span>→</span></a>`;
+              <span class="status-txt xs" style="flex-shrink:0;padding-top:2px"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
+            </a>`;
+          }).join('') +
+            `<a class="live-dd-foot" href="#/projekty?q=${encodeURIComponent(val)}"><span>Wszystkie wyniki (${fmtInt(hits.length)}) dla „${esc(val)}”</span><span>Enter →</span></a>`;
         }
         dd.classList.remove('hide');
       }
 
       inp.addEventListener('input', updateDD);
+      inp.addEventListener('focus', () => { if (inp.value.trim() && dd.classList.contains('hide')) updateDD(); });
       inp.addEventListener('keydown', e => {
-        if (e.key === 'Enter' && inp.value.trim()) {
-          location.hash = '#/projekty?q=' + encodeURIComponent(inp.value.trim());
+        const rows = $$('.live-dd-item', dd);
+        if (e.key === 'ArrowDown' && rows.length && !dd.classList.contains('hide')) {
+          e.preventDefault();
+          selIdx = (selIdx + 1) % rows.length;
+          syncSel();
+        } else if (e.key === 'ArrowUp' && rows.length && !dd.classList.contains('hide')) {
+          e.preventDefault();
+          selIdx = selIdx <= 0 ? rows.length - 1 : selIdx - 1;
+          syncSel();
+        } else if (e.key === 'Enter') {
+          if (selIdx >= 0 && rows[selIdx]) {
+            e.preventDefault();
+            location.hash = rows[selIdx].getAttribute('href') || '#/';
+          } else if (inp.value.trim()) {
+            e.preventDefault();
+            location.hash = '#/projekty?q=' + encodeURIComponent(inp.value.trim());
+          }
         } else if (e.key === 'Escape') {
           dd.classList.add('hide');
+          selIdx = -1;
         }
       });
       clr.addEventListener('click', () => { inp.value = ''; updateDD(); inp.focus(); });
       document.addEventListener('click', e => {
-        if (!e.target.closest('.lp-search-wrap')) dd.classList.add('hide');
+        if (!e.target.closest('.lp-search-wrap')) { dd.classList.add('hide'); selIdx = -1; }
       });
     }, 0);
 
@@ -2142,9 +2561,10 @@ window.__BOOT_APP__ = function () {
         }
 
         const shown = res.slice(0, searchState.limit);
+        const terms = res.matchTerms || [];
         const sortTxt = SORT_LABELS[searchState.sort] || 'od najnowszych';
         barEl.innerHTML = searchState.q
-          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”</span><span>Wyszukiwanie PL + EN · sortowanie: ${sortTxt}</span>`
+          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span>Wyszukiwanie PL + EN · sortowanie: ${sortTxt}</span>`
           : `<span>Sprawy w bieżącym filtrze · <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>Sortowanie: ${sortTxt} · stan rejestrów: ${fmtFreshness()}</span>`;
 
         const headEl = $('#q-head');
@@ -2157,14 +2577,18 @@ window.__BOOT_APP__ = function () {
         if (headEl) headEl.classList.remove('hide');
         listEl.innerHTML = shown.map(({ it, matchedEn }) => {
           const showEnSub = !!(it.titleEn && it.titleEn.trim() !== it.title.trim() && (matchedEn || searchState.scope === 'sec'));
+          const titleHtml = terms.length ? highlightMatch(it.title, terms) : esc(it.title);
+          const codeHtml = terms.length ? highlightMatch(it.code, terms) : esc(it.code);
+          const snipHtml = terms.length && !showEnSub ? buildMatchSnippet(it, terms, 145) : '';
           return `<a class="rrow" href="${it.href}" ${it.ext ? 'target="_blank" rel="noopener"' : ''}>
           <div class="rtype-col">
             <span class="rtype-badge ${esc(it.typeCls || '')}">${esc(it.typeLabel || 'Sprawa')}</span>
-            <span class="rtype-code">${esc(it.code)}</span>
+            <span class="rtype-code">${codeHtml}</span>
           </div>
           <div style="min-width:0">
-            <div class="rrow-title">${esc(it.title)}</div>
-            ${showEnSub ? `<div class="rrow-en">EN: ${esc(it.titleEn)}</div>` : ''}
+            <div class="rrow-title">${titleHtml}</div>
+            ${showEnSub ? `<div class="rrow-en">EN: ${terms.length ? highlightMatch(it.titleEn, terms) : esc(it.titleEn)}</div>` : ''}
+            ${snipHtml ? `<div class="rrow-snip">${snipHtml}</div>` : ''}
             <div class="rrow-meta">
               <span class="rrow-src ${it.kind === 'eu' || it.kind === 'sec' ? 'eu' : 'pl'}">${it.kind === 'eu' ? 'Unia Europejska' : (it.kind === 'sec' ? (isRtsAct(it.raw) ? 'ESA / KE · Standard RTS' : (isItsAct(it.raw) ? 'ESA / KE · Standard ITS' : (isCouncilImplAct(it.raw) ? 'Rada UE · akt wykonawczy' : 'KE · akt wtórny'))) : (it.kind === 'wp' ? 'Rząd · Wykaz RM' : 'Sejm RP'))}</span>
               ${it.sub ? `<span>·</span><span>${esc(it.sub)}</span>` : ''}
