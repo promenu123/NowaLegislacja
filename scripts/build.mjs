@@ -103,14 +103,12 @@ function renderShell({ standalone }) {
         ${logoSvg}
         <span class="brand-word"><span>Legis</span><span class="brand-pulse">Pulse</span></span>
       </a>
-      <nav class="main-nav" aria-label="Nawigacja">
+      <nav class="main-nav" aria-label="Nawigacja główna">
         <a href="#/" data-r="">Start</a>
-        <a href="#/radar/przemysl" data-r="radar/przemysl">Radar: Przemysł</a>
-        <a href="#/radar/cyber" data-r="radar/cyber">Radar: Cyber</a>
+        <a href="#/radar/przemysl" data-r="radar/przemysl">Przemysł</a>
+        <a href="#/radar/cyber" data-r="radar/cyber">Cyber</a>
         <a href="#/projekty" data-r="projekty">Wyszukiwarka</a>
-        <a href="#/konsultacje" data-r="konsultacje">Konsultacje KE</a>
-        <a href="#/kalendarz" data-r="kalendarz">Kalendarz .ics</a>
-        <a href="#/zrodla" data-r="zrodla">Źródła</a>
+        <a href="#/kalendarz" data-r="kalendarz">Terminy</a>
       </nav>
       <button type="button" class="watch-pill" onclick="window.__openDrawer()">
         <span>Obserwowane</span>
@@ -122,15 +120,29 @@ function renderShell({ standalone }) {
   <main id="app"><div class="wrap" style="padding:64px 0;color:#607477">Ładowanie bazy spraw z UE i Polski…</div></main>
 
   <footer class="site-footer">
-    <div class="wrap footer-row">
-      <span><b>${config.brand}</b> · Oficjalne dane UE i RP. Informacja, nie porada prawna.</span>
-      <span class="footer-links">
-        <a href="#/radar/przemysl">Radar: Przemysł</a>
-        <a href="#/radar/cyber">Radar: Cyber</a>
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <div class="footer-brand-name">${config.brand}</div>
+        <p class="footer-note">Monitoring legislacyjny UE i Polski oparty na oficjalnych rejestrach publicznych. Serwis ma charakter informacyjny i nie stanowi porady prawnej.</p>
+      </div>
+      <div class="footer-col">
+        <div class="footer-col-h">Radary sektorowe</div>
+        <a href="#/radar/przemysl">Przemysł &amp; Produkt</a>
+        <a href="#/radar/cyber">Cyber &amp; Produkty Cyfrowe</a>
+        <a href="#/brief/watch">Brief PDF (Watchlista)</a>
+      </div>
+      <div class="footer-col">
+        <div class="footer-col-h">Narzędzia i terminy</div>
+        <a href="#/projekty">Wyszukiwarka spraw</a>
+        <a href="#/kalendarz">Kalendarz terminów (.ics)</a>
+        <a href="#/konsultacje">Konsultacje KE i Komitologia</a>
         <a href="#/opoznienia">Opóźnienia i TSUE</a>
-        <a href="#/projekty">Wyszukiwarka</a>
-        <a href="#/zrodla">Źródła i RODO</a>
-      </span>
+      </div>
+      <div class="footer-col">
+        <div class="footer-col-h">Informacje</div>
+        <a href="#/zrodla">Źródła i metodologia</a>
+        <a href="#/zrodla">Prywatność i RODO</a>
+      </div>
     </div>
   </footer>
 
