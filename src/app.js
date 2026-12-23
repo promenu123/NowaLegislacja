@@ -5057,18 +5057,16 @@ window.__BOOT_APP__ = function () {
       <div class="ed-stack">
         <!-- HERO + SINGLE UNIFIED FILTER BAR -->
         <section class="ed-hero">
+          <div class="ed-fresh">Stan rejestrów: ${fmtFreshness()}</div>
           <div class="ed-hero-top">
-            <div>
-              <div class="ed-fresh">Stan rejestrów: ${fmtFreshness()}</div>
-              <h1>${esc(cfg.title)}</h1>
-              <p class="ed-hero-sub">${esc(cfg.subtitle)}</p>
-            </div>
+            <h1>${esc(cfg.title)}</h1>
             <div class="radar-actions">
               <button type="button" class="btn sm" onclick="window.__radarJump('sec-alerts')">Alerty</button>
               <button type="button" class="btn sm" id="radar-watch-pack" onclick="const n=window.__watchRadarPack();this.textContent=n?('Dodano +'+n+' ✓'):'Pakiet w obserwowanych ✓'">+ Obserwuj pakiet</button>
               <a class="btn dark sm" href="#/brief/${esc(slug)}">Brief PDF</a>
             </div>
           </div>
+          <p class="ed-hero-sub">${esc(cfg.subtitle)}</p>
 
           <div class="ed-filter-bar">
             <div class="pill-row" id="radar-pills" role="group" aria-label="Filtr regulacji">
