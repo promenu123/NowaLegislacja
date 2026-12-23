@@ -215,6 +215,19 @@ window.__BOOT_APP__ = function () {
     '2025/0039/COD': 'Omnibus CBAM 2025/2083 próg 50 ton uproszczenie CBAM',
     '2022/0432/COD': 'CLP Classification Labelling Packaging klasyfikacja oznakowanie pakowanie chemikalia 2024/2865',
     '2022/0099/COD': 'F-gazy F-gaz F-gas F-gases fluorowane gazy cieplarniane 2024/573',
+    '2021/0211/COD': 'ETS ETS2 EU ETS system handlu uprawnieniami do emisji CO2 2023/959',
+    '2021/0203/COD': 'EED Energy Efficiency Directive efektywność energetyczna 2023/1791',
+    '2023/0077/COD': 'EMD reforma rynku energii elektrycznej electricity market design 2024/1711',
+    '2020/0265/COD': 'MiCA MiCAR Markets in Crypto-Assets kryptoaktywa rynek kryptoaktywów CASP 2023/1114',
+    '2021/0239/COD': 'AMLR Anti-Money Laundering Regulation przeciwdziałanie praniu pieniędzy 2024/1624',
+    '2021/0240/COD': 'AMLA Anti-Money Laundering Authority Urząd ds. Przeciwdziałania Praniu Pieniędzy 2024/1620',
+    '2021/0250/COD': 'AMLD6 6AMLD dyrektywa AML przeciwdziałanie praniu pieniędzy 2024/1640',
+    '2023/0209/COD': 'PSD3 Payment Services Directive usługi płatnicze płatności',
+    '2023/0210/COD': 'PSR Payment Services Regulation rozporządzenie o usługach płatniczych Open Banking VoP',
+    '2023/0205/COD': 'FiDA FIDA Open Finance dostęp do danych finansowych Financial Data Access',
+    '2022/0341/COD': 'Instant Payments IPR płatności natychmiastowe przelewy natychmiastowe euro 2024/886',
+    '2021/0342/COD': 'CRR3 CRR III Basel III Bazylea III wymogi kapitałowe banki 2024/1623',
+    '2021/0341/COD': 'CRD6 CRD VI Basel III Bazylea VI nadzór bankowy oddziały banków 2024/1619',
     '2026/0363/COD': 'Ukraine Facility 2027 wsparcie dla Ukrainy',
     '2025/0238/COD': 'ERDF Interreg Cohesion Fund EFRR Fundusz Spójności MFF 2028-2034',
     '2025/0847/COD': 'Military Mobility mobilność wojskowa transport sprzętu wojskowego',
@@ -253,11 +266,27 @@ window.__BOOT_APP__ = function () {
     csrd: ['csrd', '2022/2464', '32022l2464', '2021/0104', 'sprawozdawczosci w zakresie zrownowazonego rozwoju'],
     csddd: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
     cs3d: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
+    ets: ['ets', 'ets2', '2023/959', '32023l0959', '2021/0211', 'handlu uprawnieniami do emisji'],
+    ets2: ['ets', 'ets2', '2023/959', '32023l0959', '2021/0211', 'handlu uprawnieniami do emisji'],
+    eed: ['eed', '2023/1791', '32023l1791', '2021/0203', 'efektywnosci energetycznej'],
+    'red iii': ['red iii', '2023/2413', '32023l2413', '2021/0218', 'odnawialnych zrodel energii'],
+    mica: ['mica', 'micar', '2023/1114', '32023r1114', '2020/0265', 'kryptoaktyw', 'crypto-assets'],
+    micar: ['mica', 'micar', '2023/1114', '32023r1114', '2020/0265', 'kryptoaktyw', 'crypto-assets'],
+    kryptoaktywa: ['kryptoaktyw', 'mica', '2023/1114', '2020/0265'],
+    aml: ['amlr', 'amla', 'amld6', '2024/1624', '2024/1620', '2024/1640', 'praniu pieniedzy'],
+    amlr: ['amlr', '2024/1624', '32024r1624', '2021/0239', 'praniu pieniedzy'],
+    amla: ['amla', '2024/1620', '32024r1620', '2021/0240'],
+    amld6: ['amld6', '2024/1640', '32024l1640', '2021/0250'],
+    psd3: ['psd3', '2023/0209', 'uslug platniczych', 'payment services'],
+    psr: ['psr', '2023/0210', 'uslug platniczych', 'payment services'],
+    fida: ['fida', '2023/0205', 'open finance', 'dostepu do danych finansowych'],
+    crr3: ['crr3', '2024/1623', '32024r1623', '2021/0342', 'wymogow kapitalowych'],
+    crd6: ['crd6', '2024/1619', '32024l1619', '2021/0341'],
     ied: ['ied', '2022/0104', 'emisji przemyslowych', 'industrial emissions'],
     dsa: ['dsa', '2020/0361', 'uslugach cyfrowych', 'digital services'],
     dma: ['dma', '2020/0374', 'rynkach cyfrowych', 'digital markets'],
     cer: ['cer', '2020/0365', 'podmiotow krytycznych', 'critical entities'],
-    epbd: ['epbd', '2021/0426', 'charakterystyki energetycznej budynkow', 'energy performance of buildings'],
+    epbd: ['epbd', '2024/1275', '32024l1275', '2021/0426', 'charakterystyki energetycznej budynkow', 'energy performance of buildings'],
     ehds: ['ehds', '2022/0140', '2025/327', 'przestrzeni danych dotyczacych zdrowia', 'health data space'],
     cea: ['cea', '2026/0399', 'circular economy', 'gospodarce o obiegu zamknietym'],
     oze: ['oze', 'odnawialn', 'renewable', '2021/0218'],
@@ -1431,7 +1460,10 @@ window.__BOOT_APP__ = function () {
       return;
     }
     const scope = scopeLabel || 'Watchlista własna';
-    const briefSlug = scope === 'Przemysł & Produkt' ? 'przemysl' : (scope === 'Cyber & Produkty Cyfrowe' ? 'cyber' : 'watch');
+    const briefSlug = scope === 'Przemysł & Produkt' ? 'przemysl'
+      : (scope === 'Cyber & Produkty Cyfrowe' ? 'cyber'
+      : (scope === 'ESG & Energia' ? 'esg'
+      : (scope === 'Finanse & Płatności' ? 'finanse' : 'watch')));
     const contactMail = CFG.contactEmail || 'kontakt@signaradar.pl';
     const payload = {
       email,
@@ -2285,8 +2317,22 @@ window.__BOOT_APP__ = function () {
 
     const fmtInt = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
     const openActive = (D.openConsultations || []).filter(o => o.end && o.end >= TODAY);
-    const openTop = openActive.slice(0, 3);
-    const topSignals = (D.signals || []).slice(0, 3);
+    const openTop = openActive.slice(0, 4);
+    const SECTOR_META = {
+      industry: { slug: 'przemysl', short: 'Przemysł' },
+      cyber: { slug: 'cyber', short: 'Cyber' },
+      esg: { slug: 'esg', short: 'ESG i Energia' },
+      finance: { slug: 'finanse', short: 'Finanse' },
+    };
+    const seenSigSector = new Set();
+    const topSignals = [...(D.signals || [])]
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+      .filter(s => {
+        if (seenSigSector.has(s.sector)) return false;
+        seenSigSector.add(s.sector);
+        return true;
+      })
+      .slice(0, 4);
     const totalAll = ALL.length;
 
     setTimeout(() => {
@@ -2379,6 +2425,12 @@ window.__BOOT_APP__ = function () {
 
     return `<div class="view">
       <section class="lp-hero">
+        <div class="lp-hero-bg" aria-hidden="true">
+          <video class="lp-hero-video" autoplay muted loop playsinline preload="auto" poster="assets/media/hero-eu-poster.jpg" tabindex="-1">
+            <source src="assets/media/hero-eu.mp4" type="video/mp4">
+          </video>
+          <div class="lp-hero-scrim"></div>
+        </div>
         <div class="wrap">
           <div class="lp-hero-inner">
             <h1 class="lp-title"><span class="lp-title-line">Prawo UE i Polski.</span><span class="lp-title-line">Od projektu do ustawy.</span></h1>
@@ -2409,6 +2461,20 @@ window.__BOOT_APP__ = function () {
                 </div>
                 <div class="lp-radar-topics">CRA · AI Act · NIS2 / KSC · DORA · ENISA</div>
               </a>
+              <a class="lp-radar-card esg" href="#/radar/esg">
+                <div class="lp-radar-card-head">
+                  <span class="lp-radar-title">ESG &amp; Energia</span>
+                  <span class="lp-radar-arrow">Otwórz →</span>
+                </div>
+                <div class="lp-radar-topics">CSRD / Omnibus · CSDDD · ETS / ETS2 · RED III · EPBD · F-gazy</div>
+              </a>
+              <a class="lp-radar-card finanse" href="#/radar/finanse">
+                <div class="lp-radar-card-head">
+                  <span class="lp-radar-title">Finanse &amp; Płatności</span>
+                  <span class="lp-radar-arrow">Otwórz →</span>
+                </div>
+                <div class="lp-radar-topics">MiCA · AML / AMLA · PSD3 / PSR · CRR3 / CRD6 · FiDA · DORA</div>
+              </a>
             </div>
           </div>
         </div>
@@ -2427,12 +2493,13 @@ window.__BOOT_APP__ = function () {
                 <a class="xs quiet-link" href="#/radar/przemysl">Radary →</a>
               </div>
               ${topSignals.map(sig => {
-                const targetHref = `#/radar/${sig.sector === 'cyber' ? 'cyber' : 'przemysl'}?sig=${encodeURIComponent(sig.id || '')}`;
+                const sm = SECTOR_META[sig.sector] || SECTOR_META.industry;
+                const targetHref = `#/radar/${sm.slug}?sig=${encodeURIComponent(sig.id || '')}`;
                 const tagCls = sig.severity === 'critical' ? 'urgent' : 'info';
                 return `<a class="feed-row" href="${targetHref}" title="${esc(sig.title)}">
                   <div style="min-width:0">
                     <div class="feed-row-t">${esc(sig.title)}</div>
-                    <div class="feed-row-m">${esc(sig.tag)} · ${fmt(sig.date)} · ${sig.sector === 'cyber' ? 'Cyber' : 'Przemysł'}</div>
+                    <div class="feed-row-m">${esc(sig.tag)} · ${fmt(sig.date)} · ${esc(sm.short)}</div>
                   </div>
                   <span class="feed-tag ${tagCls}">${sig.severity === 'critical' ? 'Pilne' : 'Info'}</span>
                 </a>`;
@@ -2521,6 +2588,8 @@ window.__BOOT_APP__ = function () {
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <a class="btn sm" href="#/brief/przemysl">PDF: Przemysł</a>
               <a class="btn sm" href="#/brief/cyber">PDF: Cyber</a>
+              <a class="btn sm" href="#/brief/esg">PDF: ESG</a>
+              <a class="btn sm" href="#/brief/finanse">PDF: Finanse</a>
               <button type="button" class="btn dark sm" onclick="window.__openDrawer()">Obserwowane</button>
             </div>
           </div>
@@ -5238,7 +5307,57 @@ window.__BOOT_APP__ = function () {
         { d: '2027-12-11', tag: 'CRA', kind: 'Termin ustawowy UE', t: 'Cyber Resilience Act (2024/2847): pełne stosowanie wymagań cyberbezpieczeństwa, SBOM i oceny zgodności CE dla produktów z elementami cyfrowymi', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R2847' },
       ],
     },
+    esg: {
+      slug: 'esg',
+      sector: 'esg',
+      title: 'ESG & Energia',
+      shortTitle: 'ESG & Energia',
+      kicker: 'ESG & Energia · UE ↔ Polska',
+      subtitle: 'Przepisy UE i Polski dla ESG i energii: CSRD/Omnibus, CSDDD, ETS/ETS2, RED III, EPBD i F-gazy.',
+      tags: [
+        { id: 'all', label: 'Wszystkie' },
+        { id: 'CSRD / Omnibus', label: 'CSRD / Omnibus', rx: /(?<![\p{L}\p{N}])csrd(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])esrs(?![\p{L}\p{N}])|2021\/0104|32022L2464|2022\/2464|2025\/0045|32026L0470|2026\/470|2025\/0044|sprawozdawczości.*zrównoważonego rozwoju|sustainability reporting|(?<![\p{L}\p{N}])(?:UC14|UC93|UC136|UC155)(?![\p{L}\p{N}])/iu },
+        { id: 'CSDDD', label: 'CSDDD', rx: /(?<![\p{L}\p{N}])(?:csddd|cs3d)(?![\p{L}\p{N}])|2022\/0051|32024L1760|2024\/1760|należytej staranności.*zrównoważonego rozwoju|sustainability due diligence/iu },
+        { id: 'ETS / ETS2', label: 'ETS / ETS2', rx: /(?<![\p{L}\p{N}])ets\s?2?(?![\p{L}\p{N}])|2021\/0211|32023L0959|2023\/959|handlu uprawnieniami do emisji|emissions trading system|(?<![\p{L}\p{N}])UC39(?![\p{L}\p{N}])/iu },
+        { id: 'RED III / OZE', label: 'RED III / OZE', rx: /(?<![\p{L}\p{N}])red\s?iii(?![\p{L}\p{N}])|2021\/0218|32023L2413|2023\/2413|2023\/0077|32024L1711|2024\/1711|odnawialnych źródeł energii|renewable energy|paliwa odnawialne|(?<![\p{L}\p{N}])(?:UC106|UC118|UC84)(?![\p{L}\p{N}])/iu },
+        { id: 'EPBD / EED', label: 'EPBD / EED', rx: /(?<![\p{L}\p{N}])(?:epbd|eed)(?![\p{L}\p{N}])|2021\/0426|32024L1275|2024\/1275|2021\/0203|32023L1791|2023\/1791|2021\/0425|32024L1788|charakterystyki energetycznej budynków|energy performance of buildings|efektywności energetycznej|energy efficiency|(?<![\p{L}\p{N}])(?:UC178|UC174|UC77|UC121)(?![\p{L}\p{N}])/iu },
+        { id: 'F-gazy', label: 'F-gazy', rx: /2022\/0099|32024R0573|2024\/573|fluorowanych gazów cieplarnianych|fluorinated greenhouse gases|f-gaz/iu },
+      ],
+      presetUids: ['eu:2025/0045/COD', 'eu:2021/0104/COD', 'eu:2022/0051/COD', 'eu:2021/0426/COD', 'eu:2021/0211/COD', 'eu:2021/0218/COD', 'eu:2022/0099/COD', 'sejm:3261'],
+      deadlines2027: [
+        { d: '2027-01-11', tag: 'ETS / ETS2', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: ETS2 — uproszczone metody weryfikacji dla podmiotów o niskim poziomie emisji', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19792_pl' },
+        { d: '2027-01-28', tag: 'RED III / OZE', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: Paliwa odnawialne — systemy certyfikacji w zakresie zrównoważonego rozwoju', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/14364_pl' },
+        { d: '2027-02-01', tag: 'RED III / OZE', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: Paliwa odnawialne pochodzenia niebiologicznego (RFNBO) — kryteria produkcji', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19592_pl' },
+        { d: '2027-03-19', tag: 'CSRD / Omnibus', kind: 'Termin ustawowy UE', t: 'Dyrektywa Omnibus I (UE) 2026/470: termin transpozycji uproszczeń CSRD i CSDDD w państwach członkowskich (PL: Druk 3261 podpisany 22.12.2026)', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32026L0470' },
+        { d: '2028-07-26', tag: 'CSDDD', kind: 'Termin ustawowy UE', t: 'Dyrektywa CSDDD (UE) 2024/1760: termin transpozycji przepisów o należytej staranności w łańcuchu wartości (po zmianach Omnibus I)', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024L1760' },
+      ],
+    },
+    finanse: {
+      slug: 'finanse',
+      sector: 'finance',
+      title: 'Finanse & Płatności',
+      shortTitle: 'Finanse & Płatności',
+      kicker: 'Finanse & Płatności · UE ↔ Polska',
+      subtitle: 'Przepisy UE i Polski dla banków, fintechów i krypto: MiCA, AML/AMLA, PSD3/PSR, CRR3/CRD6, FiDA i DORA.',
+      tags: [
+        { id: 'all', label: 'Wszystkie' },
+        { id: 'MiCA', label: 'MiCA', rx: /(?<![\p{L}\p{N}])micar?(?![\p{L}\p{N}])|2020\/0265|32023R1114|2023\/1114|kryptoaktyw|markets in crypto-assets|(?<![\p{L}\p{N}])(?:UC2|UC131|UC152)(?![\p{L}\p{N}])/iu },
+        { id: 'AML / AMLA', label: 'AML / AMLA', rx: /(?<![\p{L}\p{N}])(?:amlr|amla|amld6|6amld)(?![\p{L}\p{N}])|2021\/0239|2021\/0240|2021\/0250|32024R1624|32024R1620|32024L1640|2024\/1624|2024\/1620|2024\/1640|przeciwdziałani.*praniu pieniędzy|anti-money laundering|(?<![\p{L}\p{N}])UC75(?![\p{L}\p{N}])/iu },
+        { id: 'PSD3 / PSR', label: 'PSD3 / PSR', rx: /(?<![\p{L}\p{N}])(?:psd3|psr)(?![\p{L}\p{N}])|2023\/0209|2023\/0210|2022\/0341|32024R0886|2024\/886|usług płatniczych|payment services|płatności natychmiastowych|instant credit transfers|(?<![\p{L}\p{N}])UC65(?![\p{L}\p{N}])/iu },
+        { id: 'CRR3 / CRD6', label: 'CRR3 / CRD6', rx: /(?<![\p{L}\p{N}])(?:crr3|crd6|basel iii)(?![\p{L}\p{N}])|2021\/0342|2021\/0341|32024R1623|32024L1619|2024\/1623|2024\/1619|(?<![\p{L}\p{N}])UC96(?![\p{L}\p{N}])/iu },
+        { id: 'FiDA / RIS', label: 'FiDA / RIS', rx: /(?<![\p{L}\p{N}])fida(?![\p{L}\p{N}])|2023\/0205|2023\/0167|open finance|dostępu do danych finansowych|financial data access|retail investment/iu },
+        { id: 'DORA', label: 'DORA', rx: /(?<![\p{L}\p{N}])dora(?![\p{L}\p{N}])|2022\/2554|32022R2554|2020\/0266|operacyjnej odporności cyfrowej|(?<![\p{L}\p{N}])UC11(?![\p{L}\p{N}])/iu },
+      ],
+      presetUids: ['eu:2020/0265/COD', 'eu:2021/0239/COD', 'eu:2021/0240/COD', 'eu:2023/0209/COD', 'eu:2023/0210/COD', 'eu:2021/0342/COD', 'eu:2020/0266/COD', 'sejm:3163'],
+      deadlines2027: [
+        { d: '2027-01-11', tag: 'CRR3 / CRD6', kind: 'Termin ustawowy UE', t: 'CRD6 (UE) 2024/1619: termin stosowania nowych wymogów nadzorczych dla oddziałów banków z państw trzecich (PL: wdrożenie Dz.U. 2026 poz. 1206)', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024L1619' },
+        { d: '2027-07-10', tag: 'AML / AMLA', kind: 'Termin ustawowy UE', t: 'Pakiet AML: start bezpośredniego stosowania rozporządzenia AMLR (UE) 2024/1624 oraz główny termin transpozycji dyrektywy AMLD6 (UE) 2024/1640', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R1624' },
+        { d: '2029-07-10', tag: 'AML / AMLA', kind: 'Termin ustawowy UE', t: 'AMLR (UE) 2024/1624: rozszerzenie bezpośrednich obowiązków AML m.in. na profesjonalne kluby i agentów sportowych', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R1624' },
+      ],
+    },
   };
+
+  const RADAR_ORDER = ['przemysl', 'cyber', 'esg', 'finanse'];
 
   function getRadarData(slug) {
     const cfg = RADAR_DEFS[slug] || RADAR_DEFS.przemysl;
@@ -5252,6 +5371,8 @@ window.__BOOT_APP__ = function () {
     const items = [];
     for (const it of ALL) {
       const isPl = it.kind === 'wp' || it.kind === 'sejm';
+      // Exclude non-binding Sejm appeals/reports from sectoral Polish legislative tracks
+      if (it.kind === 'sejm' && !polishActKind(it.raw).isBill) continue;
       const blob = it.kind === 'sec'
         ? `${it.code} ${it.raw.cm || ''} ${it.title} ${it.titleEn || ''} ${it.raw.base || ''} ${it.raw.bTitle || ''}`
         : (isPl
@@ -5326,7 +5447,7 @@ window.__BOOT_APP__ = function () {
   }
 
   function vRadar(slugRaw, qStr) {
-    const slug = slugRaw === 'cyber' ? 'cyber' : 'przemysl';
+    const slug = RADAR_DEFS[slugRaw] ? slugRaw : 'przemysl';
     const openSigId = new URLSearchParams(qStr || '').get('sig') || '';
     const rd = getRadarData(slug);
     const { cfg, euTech, plBills, ministerial, guidance, signals, changelog, deadlines } = rd;
@@ -5602,8 +5723,11 @@ window.__BOOT_APP__ = function () {
     }, 0);
 
     const initSc = getScopedState();
-    const otherHref = isCyber ? '#/radar/przemysl' : '#/radar/cyber';
-    const otherLabel = isCyber ? 'Przemysł →' : 'Cyber →';
+    const curIdx = RADAR_ORDER.indexOf(slug);
+    const nextSlug = RADAR_ORDER[(curIdx + 1) % RADAR_ORDER.length];
+    const nextCfg = RADAR_DEFS[nextSlug];
+    const otherHref = `#/radar/${nextSlug}`;
+    const otherLabel = `${nextCfg.shortTitle} →`;
     const opName = CFG.operator?.name || 'Jakub Kaczmara (Signa)';
     const packAllWatched = cfg.presetUids.length > 0 && cfg.presetUids.every(u => isWatched(u));
 
@@ -5698,7 +5822,7 @@ window.__BOOT_APP__ = function () {
 
   function vBrief(scopeRaw, qStr) {
     const scope = (scopeRaw || 'watch').toLowerCase();
-    const isRadar = scope === 'przemysl' || scope === 'cyber';
+    const isRadar = Boolean(RADAR_DEFS[scope]);
     const mode = new URLSearchParams(qStr || '').get('mode') === 'full' ? 'full' : 'exec';
     const isExec = mode === 'exec';
     const baseDomain = CFG.domain || 'signaradar.pl';
@@ -5780,6 +5904,8 @@ window.__BOOT_APP__ = function () {
         <div class="brief-bar-left">
           <a class="btn sm ${scope === 'przemysl' ? 'dark' : ''}" href="#/brief/przemysl${mode === 'full' ? '?mode=full' : ''}">Przemysł</a>
           <a class="btn sm ${scope === 'cyber' ? 'dark' : ''}" href="#/brief/cyber${mode === 'full' ? '?mode=full' : ''}">Cyber</a>
+          <a class="btn sm ${scope === 'esg' ? 'dark' : ''}" href="#/brief/esg${mode === 'full' ? '?mode=full' : ''}">ESG i Energia</a>
+          <a class="btn sm ${scope === 'finanse' ? 'dark' : ''}" href="#/brief/finanse${mode === 'full' ? '?mode=full' : ''}">Finanse</a>
           <a class="btn sm ${scope === 'watch' ? 'dark' : ''}" href="#/brief/watch${mode === 'full' ? '?mode=full' : ''}">Obserwowane (${watchlist.length})</a>
         </div>
         <div class="brief-bar-right">
@@ -5856,11 +5982,11 @@ window.__BOOT_APP__ = function () {
               <td><div style="font-weight:700">${esc(r.tag)}</div><span class="brief-code">${esc(r.code)}</span></td>
               <td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.t)}</a><div class="brief-sub">${esc(r.st)}</div></td>
             </tr>`).join('')}
-          </tbody></table>` : `<p class="small muted">Lista obserwowanych jest pusta. Dodaj sprawy przyciskiem „Obserwuj” lub otwórz <a class="ext-link" href="#/brief/przemysl">PDF: Przemysł</a> albo <a class="ext-link" href="#/brief/cyber">PDF: Cyber</a>.</p>`}
+          </tbody></table>` : `<p class="small muted">Lista obserwowanych jest pusta. Dodaj sprawy przyciskiem „Obserwuj” lub otwórz <a class="ext-link" href="#/brief/przemysl">PDF: Przemysł</a>, <a class="ext-link" href="#/brief/cyber">Cyber</a>, <a class="ext-link" href="#/brief/esg">ESG</a> albo <a class="ext-link" href="#/brief/finanse">Finanse</a>.</p>`}
         </div>
 
         <div class="brief-foot">
-          <span><b>${esc(CFG.brand || 'Signa')}</b> (${esc(baseDomain)}) · Źródła: EUR-Lex / CELLAR, Komitologia KE, RegDel, Have Your Say, ENISA, EU AI Office, KPRM (WPLiP), RCL, Sejm RP, ELI.</span>
+          <span><b>${esc(CFG.brand || 'Signa')}</b> (${esc(baseDomain)}) · Źródła: EUR-Lex / CELLAR, Komitologia KE, RegDel, Have Your Say, ENISA, EU AI Office, ESMA, EBA, AMLA, KPRM (WPLiP), RCL, Sejm RP, ELI.</span>
           <span>Kontakt: ${esc(contactMail)} · Materiał informacyjny, nie stanowi porady prawnej.</span>
         </div>
       </article>
@@ -5886,6 +6012,8 @@ window.__BOOT_APP__ = function () {
       <div style="display:flex;flex-direction:column;gap:6px">
         <button type="button" class="btn sm" onclick="window.__watchPreset('przemysl')">Przemysł (PPWR · CBAM · ESPR · EUDR)</button>
         <button type="button" class="btn sm" onclick="window.__watchPreset('cyber')">Cyber (CRA · AI Act · NIS2 · DORA)</button>
+        <button type="button" class="btn sm" onclick="window.__watchPreset('esg')">ESG i Energia (CSRD · CSDDD · ETS · RED III)</button>
+        <button type="button" class="btn sm" onclick="window.__watchPreset('finanse')">Finanse (MiCA · AML · PSD3 · CRR3)</button>
       </div>
     </div>`}
     <hr class="side-divider">
@@ -5912,12 +6040,13 @@ window.__BOOT_APP__ = function () {
     let html = '';
     if (r === '') html = vLanding();
     else if (r === 'radar') {
-      const slug = parts[1] === 'cyber' ? 'cyber' : 'przemysl';
-      pageTitle = `${slug === 'cyber' ? 'Cyber & Produkty Cyfrowe' : 'Przemysł & Produkt'} · ${brand}`;
+      const slug = RADAR_DEFS[parts[1]] ? parts[1] : 'przemysl';
+      pageTitle = `${RADAR_DEFS[slug].title} · ${brand}`;
       html = vRadar(slug, q);
     } else if (r === 'brief') {
       const sc = (parts[1] || 'watch').toLowerCase();
-      pageTitle = `PDF (${sc === 'przemysl' ? 'Przemysł' : (sc === 'cyber' ? 'Cyber' : 'Obserwowane')}) · ${brand}`;
+      const scLbl = RADAR_DEFS[sc] ? RADAR_DEFS[sc].shortTitle : 'Obserwowane';
+      pageTitle = `PDF (${scLbl}) · ${brand}`;
       html = vBrief(sc, q);
     } else if (r === 'projekty') {
       pageTitle = `Wyszukiwarka · ${brand}`;
@@ -5956,7 +6085,7 @@ window.__BOOT_APP__ = function () {
     $('#app').innerHTML = html;
     window.scrollTo(0, 0);
     const navKey = r === 'radar'
-      ? `radar/${parts[1] === 'cyber' ? 'cyber' : 'przemysl'}`
+      ? `radar/${RADAR_DEFS[parts[1]] ? parts[1] : 'przemysl'}`
       : (['eu', 'akt', 'wp', 'sejm'].includes(r) ? 'projekty' : (['kalendarz', 'konsultacje', 'opoznienia'].includes(r) ? 'kalendarz' : r));
     $$('nav.main-nav a').forEach(a => a.classList.toggle('on', a.dataset.r === navKey));
   }

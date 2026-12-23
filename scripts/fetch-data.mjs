@@ -460,17 +460,25 @@ async function collectMinisterialAndGuidance() {
   const seenMin = new Set();
   const seenGuid = new Set();
 
-  // 1. Sejm ELI API: published 2025–2026 ordinances of Minister Klimatu i Środowiska (Industry) & Minister Cyfryzacji (Cyber)
+  // 1. Sejm ELI API: published 2025–2026 ministerial ordinances for all 4 Radars (MKiŚ, MC, MF)
   const IND_RX = /opakowan|odpad|bdo|kaucyjn|kaucj|recykling|produktow|bateri|akumulator|emisj.*(?:gaz|co2|przemysł)|cbam|chemikal|ekoprojekt|surowc|tworzyw|sprzęt.*elektr|zsee|wylesian|gospodark.*obiegu/i;
   const IND_EXCL = /rezerwat|parku narodow|ochrony przyrody|łowieck|gatunk.*roślin|gatunk.*zwierząt|pomnik.*przyrody|obszar.*natura 2000|leśn.*kompleks|biopaliw|paliw ciekł|drewn.*energetyczn|efektywnoś.*energetyczn|podziemn.*składowisk|ciepł|wodociąg/i;
   const CYB_RX = /cyber|ksc|incydent|bezpieczeństw.*system|sztuczn.*inteligen|(?<![\p{L}\p{N}])dora(?![\p{L}\p{N}])|eidas|tożsamoś.*cyfrow|usług.*zaufan|infrastruktur.*krytyczn|krajow.*ram.*interoperacyj/iu;
   const CYB_EXCL = /legitymacj.*uke|rachunkowoś.*regulacyjn|numeracj|zasilani.*obiekt|niepełnosprawn|upadłoś|utrwalani.*danych|profil.*zaufan|mobywatel|abonament.*rtv|pocztow|taryf.*telekom/i;
+  const ESG_RX = /odnawialn.*źród|biopaliw|biokomponent|efektywnoś.*energetyczn|charakterystyk.*energetyczn|handl.*uprawnien.*emisj|system.*energetyczn|taryf.*energi|prosument|biometan|wodor|f-gaz|fluorowan.*gaz|sprawozdawczoś.*zrównoważon|rachunkowoś.*zrównoważon/i;
+  const ESG_EXCL = /rezerwat|parku narodow|ochrony przyrody|łowieck|gatunk|pomnik.*przyrody|natura 2000|kombatant|leśn.*kompleks/i;
+  const FIN_RX = /bankow|kryptoaktyw|praniu pieniędzy|przeciwdziałani.*praniu|usług.*płatnicz|płatnoś.*natychmiast|rynku kapitałow|obrocie instrumentami|fundusz.*inwestycyjn|nadzor.*finansow|biegłych rewident|ubezpieczeniow.*kapitał|operacyjn.*odpornoś.*cyfrow/i;
+  const FIN_EXCL = /akcyz|celn|banderol|hazard|alkohol|tytoni|kas.*rejestruj|podatk.*dochodow|podatk.*roln|loteri|spółdzielni mieszkaniow|egzekucj.*administracyjn/i;
 
   const eliQueries = [
     { sector: 'industry', org: 'MKiŚ', rx: IND_RX, excl: IND_EXCL, yr: 2026, q: 'Ministra%20Klimatu' },
     { sector: 'industry', org: 'MKiŚ', rx: IND_RX, excl: IND_EXCL, yr: 2025, q: 'Ministra%20Klimatu' },
     { sector: 'cyber', org: 'MC', rx: CYB_RX, excl: CYB_EXCL, yr: 2026, q: 'Ministra%20Cyfryzacji' },
     { sector: 'cyber', org: 'MC', rx: CYB_RX, excl: CYB_EXCL, yr: 2025, q: 'Ministra%20Cyfryzacji' },
+    { sector: 'esg', org: 'MKiŚ', rx: ESG_RX, excl: ESG_EXCL, yr: 2026, q: 'Ministra%20Klimatu' },
+    { sector: 'esg', org: 'MKiŚ', rx: ESG_RX, excl: ESG_EXCL, yr: 2025, q: 'Ministra%20Klimatu' },
+    { sector: 'finance', org: 'MF', rx: FIN_RX, excl: FIN_EXCL, yr: 2026, q: 'Ministra%20Finans%C3%B3w' },
+    { sector: 'finance', org: 'MF', rx: FIN_RX, excl: FIN_EXCL, yr: 2025, q: 'Ministra%20Finans%C3%B3w' },
   ];
 
   for (const cfg of eliQueries) {
@@ -485,12 +493,14 @@ async function collectMinisterialAndGuidance() {
         if (cfg.excl && cfg.excl.test(title)) continue;
         if (cfg.org === 'MKiŚ' && !/Klimatu i Środowiska/i.test(title)) continue;
         if (cfg.org === 'MC' && !/Cyfryzacji/i.test(title)) continue;
+        if (cfg.org === 'MF' && !/Finansów/i.test(title)) continue;
         const eli = clean(it.ELI || '');
-        if (!/^DU\/\d{4}\/\d+$/i.test(eli) || seenMin.has(eli)) continue;
-        seenMin.add(eli);
+        const dedupKey = `${cfg.sector}:${eli}`;
+        if (!/^DU\/\d{4}\/\d+$/i.test(eli) || seenMin.has(dedupKey)) continue;
+        seenMin.add(dedupKey);
         const [, y, p] = eli.split('/');
         ministerial.push({
-          id: 'min-' + eli.replace(/\//g, '-'),
+          id: `min-${cfg.sector === 'industry' || cfg.sector === 'cyber' ? '' : cfg.sector + '-'}${eli.replace(/\//g, '-')}`,
           sector: cfg.sector,
           org: cfg.org,
           kind: 'ordinance',
@@ -548,6 +558,20 @@ async function collectMinisterialAndGuidance() {
   } catch (e) {
     console.error('  Gov.pl MC drafts warn:', e.message);
   }
+  if (!ministerial.some(m => m.org === 'MC' && m.kind === 'draft')) {
+    try {
+      const dsP = path.join(DATA_DIR, 'dataset.json');
+      if (fs.existsSync(dsP)) {
+        const prev = JSON.parse(fs.readFileSync(dsP, 'utf8')).ministerial || [];
+        for (const m of prev) {
+          if (m.org === 'MC' && m.kind === 'draft' && !seenMin.has(m.u)) {
+            seenMin.add(m.u);
+            ministerial.push(m);
+          }
+        }
+      }
+    } catch {}
+  }
 
   // 3. Current gov.pl MKiŚ legislative page (replaces deprecated archival bip.mos.gov.pl)
   ministerial.push({
@@ -597,7 +621,7 @@ async function collectMinisterialAndGuidance() {
     console.error('  ENISA pubs warn:', e.message);
   }
 
-  // 5. EC Digital Strategy — official live CRA & AI Office guidance pages (verified HTTP 200)
+  // 5. Verified HTTP-200 official EU guidance portals across all 4 Radars
   const ecGuidanceChecks = [
     { sector: 'cyber', org: 'Komisja UE', tag: 'CRA', t: 'Cyber Resilience Act — wytyczne wdrożeniowe KE dla producentów sprzętu i oprogramowania', u: 'https://digital-strategy.ec.europa.eu/en/policies/cra-manufacturers' },
     { sector: 'cyber', org: 'Komisja UE', tag: 'CRA', t: 'CRA: nowe wytyczne Komisji Europejskiej wspierające terminowe wdrożenie aktu o cyberodporności', u: 'https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation' },
@@ -608,15 +632,32 @@ async function collectMinisterialAndGuidance() {
     { sector: 'industry', org: 'Komisja UE', tag: 'PPWR', t: 'PPWR — oficjalna strona KE ds. opakowań i odpadów opakowaniowych (akty wtórne i FAQ)', u: 'https://environment.ec.europa.eu/topics/waste-and-recycling/packaging-waste_en' },
     { sector: 'industry', org: 'Komisja UE', tag: 'ESPR', t: 'ESPR — oficjalny portal wdrożeniowy KE (plan prac 2025–2030, Forum Ekoprojektu i paszport produktu DPP)', u: 'https://green-forum.ec.europa.eu/implementing-ecodesign-sustainable-products-regulation_en' },
     { sector: 'industry', org: 'Komisja UE', tag: 'EUDR', t: 'EUDR — oficjalny portal wdrożeniowy KE (wytyczne, FAQ, system informacyjny i harmonogram)', u: 'https://green-forum.ec.europa.eu/nature-and-biodiversity/deforestation-regulation-implementation_en' },
+    // ESG & Energia (all verified HTTP 200)
+    { sector: 'esg', org: 'Komisja UE', tag: 'CSRD / Omnibus', t: 'CSRD — oficjalny portal KE ds. sprawozdawczości zrównoważonego rozwoju i uproszczeń Omnibus', u: 'https://finance.ec.europa.eu/capital-markets-union-and-financial-markets/company-reporting-and-auditing/company-reporting/corporate-sustainability-reporting_en' },
+    { sector: 'esg', org: 'Komisja UE', tag: 'CSDDD', t: 'CSDDD — wytyczne KE dotyczące należytej staranności przedsiębiorstw w łańcuchu wartości', u: 'https://commission.europa.eu/business-economy-euro/doing-business-eu/sustainability-due-diligence-responsible-business/corporate-sustainability-due-diligence_en' },
+    { sector: 'esg', org: 'Komisja UE', tag: 'ETS / ETS2', t: 'EU ETS i ETS2 — oficjalny portal KE ds. systemu handlu uprawnieniami do emisji CO2', u: 'https://climate.ec.europa.eu/eu-action/eu-emissions-trading-system-eu-ets_en' },
+    { sector: 'esg', org: 'Komisja UE', tag: 'RED III / OZE', t: 'RED III — oficjalny portal KE ds. dyrektywy o odnawialnych źródłach energii i paliwach RFNBO', u: 'https://energy.ec.europa.eu/topics/renewable-energy/renewable-energy-directive-targets-and-rules/renewable-energy-directive_en' },
+    { sector: 'esg', org: 'Komisja UE', tag: 'EPBD / EED', t: 'EPBD — portal KE ds. charakterystyki energetycznej budynków (dyrektywa 2024/1275)', u: 'https://energy.ec.europa.eu/topics/energy-efficiency/energy-performance-buildings/energy-performance-buildings-directive_en' },
+    { sector: 'esg', org: 'Komisja UE', tag: 'EPBD / EED', t: 'EED — portal KE ds. dyrektywy o efektywności energetycznej (2023/1791)', u: 'https://energy.ec.europa.eu/topics/energy-efficiency/energy-efficiency-targets-directive-and-rules/energy-efficiency-directive_en' },
+    { sector: 'esg', org: 'Komisja UE', tag: 'F-gazy', t: 'F-gazy — portal KE ds. fluorowanych gazów cieplarnianych (rozp. 2024/573 i akty wtórne)', u: 'https://climate.ec.europa.eu/eu-action/fluorinated-greenhouse-gases_en' },
+    // Finanse & Płatności (all verified HTTP 200)
+    { sector: 'finance', org: 'ESMA', tag: 'MiCA', t: 'ESMA — Markets in Crypto-Assets (MiCA): standardy techniczne RTS/ITS, wytyczne i rejestr CASP', u: 'https://www.esma.europa.eu/esmas-activities/digital-finance-and-innovation/markets-crypto-assets-regulation-mica' },
+    { sector: 'finance', org: 'EBA', tag: 'MiCA', t: 'EBA — regulacje wykonawcze i standardy RTS/ITS dla tokenów ART i EMT w ramach MiCAR', u: 'https://www.eba.europa.eu/activities/single-rulebook/regulatory-activities/asset-referenced-and-e-money-tokens-micar' },
+    { sector: 'finance', org: 'AMLA', tag: 'AML / AMLA', t: 'AMLA — oficjalny portal Urzędu UE ds. Przeciwdziałania Praniu Pieniędzy i Finansowaniu Terroryzmu', u: 'https://www.amla.europa.eu/' },
+    { sector: 'finance', org: 'Komisja UE', tag: 'AML / AMLA', t: 'Pakiet AML UE (AMLR / AMLD6 / AMLA) — strona wdrożeniowa Komisji Europejskiej', u: 'https://finance.ec.europa.eu/financial-crime/anti-money-laundering-and-countering-financing-terrorism-eu-level_en' },
+    { sector: 'finance', org: 'Komisja UE', tag: 'PSD3 / PSR', t: 'Usługi płatnicze UE (PSD3, PSR, Instant Payments) — oficjalny portal Komisji Europejskiej', u: 'https://finance.ec.europa.eu/consumer-finance-and-payments/payment-services/payment-services_en' },
+    { sector: 'finance', org: 'Komisja UE', tag: 'CRR3 / CRD6', t: 'CRR3 / Bazylea III — akty delegowane i wykonawcze KE do rozporządzenia o wymogach kapitałowych', u: 'https://finance.ec.europa.eu/regulation-and-supervision/financial-services-legislation/implementing-and-delegated-acts/capital-requirements-regulation_en' },
+    { sector: 'finance', org: 'EBA', tag: 'DORA', t: 'EBA — Digital Operational Resilience Act (DORA): nadzór nad kluczowymi dostawcami ICT i RTS/ITS', u: 'https://www.eba.europa.eu/activities/direct-supervision-and-oversight/digital-operational-resilience-act' },
   ];
   for (const g of ecGuidanceChecks) {
-    if (!seenGuid.has(g.u)) {
-      seenGuid.add(g.u);
-      guidance.push({ id: 'ec-' + seenGuid.size, ...g, d: '' });
+    const gKey = `${g.sector}:${g.u}`;
+    if (!seenGuid.has(gKey)) {
+      seenGuid.add(gKey);
+      guidance.push({ id: `ec-${g.sector}-${seenGuid.size}`, ...g, d: '' });
     }
   }
 
-  console.error(`  Sector sources loaded: ministerial=${ministerial.length} (MKiŚ=${ministerial.filter(x => x.org === 'MKiŚ').length}, MC=${ministerial.filter(x => x.org === 'MC').length}) | guidance=${guidance.length} (ENISA=${guidance.filter(x => x.org === 'ENISA').length})`);
+  console.error(`  Sector sources loaded: ministerial=${ministerial.length} (MKiŚ=${ministerial.filter(x => x.org === 'MKiŚ').length}, MC=${ministerial.filter(x => x.org === 'MC').length}, MF=${ministerial.filter(x => x.org === 'MF').length}) | guidance=${guidance.length}`);
   return { ministerial, guidance };
 }
 
@@ -713,7 +754,23 @@ function classifySectorTags(text, opts = {}) {
   if (!isEhds && /cyber resilience|2024\/2847|32024R2847|odporności cybernetyczn|(?<![\p{L}\p{N}])cra(?![\p{L}\p{N}]).*(?:product|cyber|module|sbom)/iu.test(s)) tags.push({ sector: 'cyber', tag: 'CRA' });
   if (/2022\/2555|32022L2555|2020\/0359|(?<![\p{L}\p{N}])nis\s?2(?![\p{L}\p{N}])|krajow.*system.*cyberbezpieczeństw|(?<![\p{L}\p{N}])uc32(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])ksc(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'cyber', tag: 'NIS2 / KSC' });
   if (/2024\/1689|32024R1689|artificial intelligence|sztucznej inteligencji|(?<![\p{L}\p{N}])uc71(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])gpai(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'cyber', tag: 'AI Act' });
-  if (/(?<![\p{L}\p{N}])dora(?![\p{L}\p{N}])|2022\/2554|32022R2554|2020\/0266|operacyjnej odporności cyfrowej/iu.test(s)) tags.push({ sector: 'cyber', tag: 'DORA' });
+  if (/(?<![\p{L}\p{N}])dora(?![\p{L}\p{N}])|2022\/2554|32022R2554|2020\/0266|operacyjnej odporności cyfrowej/iu.test(s)) {
+    tags.push({ sector: 'cyber', tag: 'DORA' });
+    tags.push({ sector: 'finance', tag: 'DORA' });
+  }
+  // ESG & Energia
+  if (/(?<![\p{L}\p{N}])csrd(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])esrs(?![\p{L}\p{N}])|2021\/0104|32022L2464|2022\/2464|2025\/0045|32026L0470|2026\/470|2025\/0044|sprawozdawczości.*zrównoważonego rozwoju|sustainability reporting|(?<![\p{L}\p{N}])(?:UC14|UC93|UC136|UC155)(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'esg', tag: 'CSRD / Omnibus' });
+  if (/(?<![\p{L}\p{N}])(?:csddd|cs3d)(?![\p{L}\p{N}])|2022\/0051|32024L1760|2024\/1760|należytej staranności.*zrównoważonego rozwoju|sustainability due diligence/iu.test(s)) tags.push({ sector: 'esg', tag: 'CSDDD' });
+  if (/(?<![\p{L}\p{N}])ets\s?2?(?![\p{L}\p{N}])|2021\/0211|32023L0959|2023\/959|handlu uprawnieniami do emisji|emissions trading system|(?<![\p{L}\p{N}])UC39(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'esg', tag: 'ETS / ETS2' });
+  if (/(?<![\p{L}\p{N}])red\s?iii(?![\p{L}\p{N}])|2021\/0218|32023L2413|2023\/2413|2023\/0077|32024L1711|2024\/1711|odnawialnych źródeł energii|renewable energy|paliwa odnawialne|(?<![\p{L}\p{N}])(?:UC106|UC118|UC84)(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'esg', tag: 'RED III / OZE' });
+  if (/(?<![\p{L}\p{N}])(?:epbd|eed)(?![\p{L}\p{N}])|2021\/0426|32024L1275|2024\/1275|2021\/0203|32023L1791|2023\/1791|2021\/0425|32024L1788|charakterystyki energetycznej budynków|energy performance of buildings|efektywności energetycznej|energy efficiency|(?<![\p{L}\p{N}])(?:UC178|UC174|UC77|UC121)(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'esg', tag: 'EPBD / EED' });
+  if (/2022\/0099|32024R0573|2024\/573|fluorowanych gazów cieplarnianych|fluorinated greenhouse gases|f-gaz/iu.test(s)) tags.push({ sector: 'esg', tag: 'F-gazy' });
+  // Finanse & Płatności
+  if (/(?<![\p{L}\p{N}])micar?(?![\p{L}\p{N}])|2020\/0265|32023R1114|2023\/1114|kryptoaktyw|markets in crypto-assets|(?<![\p{L}\p{N}])(?:UC2|UC131|UC152)(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'finance', tag: 'MiCA' });
+  if (/(?<![\p{L}\p{N}])(?:amlr|amla|amld6|6amld)(?![\p{L}\p{N}])|2021\/0239|2021\/0240|2021\/0250|32024R1624|32024R1620|32024L1640|2024\/1624|2024\/1620|2024\/1640|przeciwdziałani.*praniu pieniędzy|anti-money laundering|(?<![\p{L}\p{N}])UC75(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'finance', tag: 'AML / AMLA' });
+  if (/(?<![\p{L}\p{N}])(?:psd3|psr)(?![\p{L}\p{N}])|2023\/0209|2023\/0210|2022\/0341|32024R0886|2024\/886|usług płatniczych|payment services|płatności natychmiastowych|instant credit transfers|(?<![\p{L}\p{N}])UC65(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'finance', tag: 'PSD3 / PSR' });
+  if (/(?<![\p{L}\p{N}])(?:crr3|crd6|basel iii)(?![\p{L}\p{N}])|2021\/0342|2021\/0341|32024R1623|32024L1619|2024\/1623|2024\/1619|(?<![\p{L}\p{N}])UC96(?![\p{L}\p{N}])/iu.test(s)) tags.push({ sector: 'finance', tag: 'CRR3 / CRD6' });
+  if (/(?<![\p{L}\p{N}])fida(?![\p{L}\p{N}])|2023\/0205|2023\/0167|open finance|dostępu do danych finansowych|financial data access|retail investment/iu.test(s)) tags.push({ sector: 'finance', tag: 'FiDA / RIS' });
   return tags;
 }
 

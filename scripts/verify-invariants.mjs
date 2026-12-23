@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, euStatus, wplipKind, polishActKind, truncSentences, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -222,6 +222,8 @@ const l2Checks = [
   { id: '2021/0214/COD', name: 'CBAM', min: 15 },
   { id: '2020/0353/COD', name: 'Baterie', min: 3 },
   { id: '2020/0359/COD', name: 'NIS2', min: 1 },
+  { id: '2020/0265/COD', name: 'MiCA', min: 30 },
+  { id: '2022/0099/COD', name: 'F-gazy', min: 20 },
 ];
 for (const c of l2Checks) {
   const cnt = countLevel2(c.id);
@@ -240,8 +242,39 @@ const uc140 = wpByNum.get('UC140');
 const sj2693 = sjByNum.get('2693');
 check('GoldenSet', 'UC140 & Druk 2693 use 2026 RCL 12406906 (not IX-term 12370650)', Boolean(uc140?.rclU?.endsWith('/12406906') && sj2693?.sn?.rclU?.endsWith('/12406906')), `uc140=${uc140?.rclU}, sj2693=${sj2693?.sn?.rclU}`);
 
+const uc2 = wpByNum.get('UC2');
+const sj1424 = sjByNum.get('1424');
+check('GoldenSet', 'UC2 & Druk 1424 use 2024 RCL 12382311 (not Accessibility 12379866)', Boolean(uc2?.rclU?.endsWith('/12382311') && sj1424?.sn?.rclU?.endsWith('/12382311')), `uc2=${uc2?.rclU}, sj1424=${sj1424?.sn?.rclU}`);
+
+const uc131 = wpByNum.get('UC131');
+const sj2064 = sjByNum.get('2064');
+check('GoldenSet', 'UC131 & Druk 2064 use 2025 RCL 12405051 (not IX-term 12364812)', Boolean(uc131?.rclU?.endsWith('/12405051') && sj2064?.sn?.rclU?.endsWith('/12405051')), `uc131=${uc131?.rclU}, sj2064=${sj2064?.sn?.rclU}`);
+
 const aiAct = euById.get('2021/0106/COD');
 check('GoldenSet', 'AI Act does NOT link false-positive Druk 1241 (mObywatel)', Boolean(aiAct && !(aiAct.sj || []).includes('1241')), `sj=${JSON.stringify(aiAct?.sj)}`);
+
+// 4b. All 4 Sector Radars structural integrity + hero media presence
+for (const slug of ['przemysl', 'cyber', 'esg', 'finanse']) {
+  const rd = getRadarData(slug);
+  const nonBillLeak = (rd.plBills || []).filter(i => i.kind === 'sejm' && !polishActKind(i.raw).isBill);
+  const pastDl = (rd.deadlines || []).filter(dl => dl.d && dl.d < DATA_DATE);
+  check('Radars', `Radar ${slug}: euTech>=10, plBills>=5, signals>=2, deadlines>=3, guidance>=4, changelog>=5`, Boolean(
+    rd.euTech.length >= 10 &&
+    rd.plBills.length >= 5 &&
+    rd.signals.length >= 2 &&
+    rd.deadlines.length >= 3 &&
+    rd.guidance.length >= 4 &&
+    rd.changelog.length >= 5
+  ), `eu=${rd.euTech.length}, pl=${rd.plBills.length}, sig=${rd.signals.length}, dl=${rd.deadlines.length}, guid=${rd.guidance.length}, ch=${rd.changelog.length}`);
+  check('Radars', `Radar ${slug}: 0 non-bill Sejm leaks & 0 past deadlines`, nonBillLeak.length === 0 && pastDl.length === 0, `nonBills=${nonBillLeak.length}, pastDl=${pastDl.length}`);
+}
+
+const heroMp4 = path.join(ROOT, 'src', 'media', 'hero-eu.mp4');
+const heroPoster = path.join(ROOT, 'src', 'media', 'hero-eu-poster.jpg');
+check('Media', 'Hero EU video & poster exist and are non-empty', Boolean(
+  fs.existsSync(heroMp4) && fs.statSync(heroMp4).size > 200000 &&
+  fs.existsSync(heroPoster) && fs.statSync(heroPoster).size > 15000
+), `mp4=${fs.existsSync(heroMp4) ? fs.statSync(heroMp4).size : 0}B`);
 
 // Zero MP/ or non-bill leaked into any EU procedure's `sj` array
 const leakedNonBills = [];
@@ -279,7 +312,7 @@ for (const sig of signals || []) {
 }
 
 /* ==========================================================================
-   SECTION C: 32 runSearch Regression Assertions (REAL src/app.js)
+   SECTION C: 44 runSearch Regression Assertions (REAL src/app.js)
    ========================================================================== */
 const SEARCH_TESTS = [
   // Flagship EU acronyms (Top 1 / Top 2)
@@ -301,6 +334,17 @@ const SEARCH_TESTS = [
   { q: 'DSA', maxRank: 1, match: it => it.uid === 'eu:2020/0361/COD' },
   { q: 'DMA', maxRank: 1, match: it => it.uid === 'eu:2020/0374/COD' },
 
+  // ESG & Energia + Finanse & Płatności flagship acronyms
+  { q: 'CSRD', maxRank: 1, match: it => it.uid === 'eu:2021/0104/COD' },
+  { q: 'CSDDD', maxRank: 1, match: it => it.uid === 'eu:2022/0051/COD' },
+  { q: 'EPBD', maxRank: 1, match: it => it.uid === 'eu:2021/0426/COD' },
+  { q: 'ETS', maxRank: 2, match: it => it.uid === 'eu:2021/0211/COD' },
+  { q: 'MiCA', maxRank: 1, match: it => it.uid === 'eu:2020/0265/COD' },
+  { q: 'AMLR', maxRank: 1, match: it => it.uid === 'eu:2021/0239/COD' },
+  { q: 'AMLA', maxRank: 1, match: it => it.uid === 'eu:2021/0240/COD' },
+  { q: 'PSD3', maxRank: 1, match: it => it.uid === 'eu:2023/0209/COD' },
+  { q: 'CRR3', maxRank: 1, match: it => it.uid === 'eu:2021/0342/COD' },
+
   // Exact official EU act numbers (slash notation)
   { q: '2024/2847', maxRank: 1, match: it => it.uid === 'eu:2022/0272/COD' },
   { q: '2023/1542', maxRank: 1, match: it => it.uid === 'eu:2020/0353/COD' },
@@ -308,12 +352,15 @@ const SEARCH_TESTS = [
   { q: '2024/1689', maxRank: 1, match: it => it.uid === 'eu:2021/0106/COD' },
   { q: '2022/2555', maxRank: 1, match: it => it.uid === 'eu:2020/0359/COD' },
   { q: '2023/956', maxRank: 1, match: it => it.uid === 'eu:2021/0214/COD' },
+  { q: '2023/1114', maxRank: 1, match: it => it.uid === 'eu:2020/0265/COD' },
 
   // Exact Polish registry codes (with and without spaces/prefixes)
   { q: 'UC100', maxRank: 1, match: it => it.uid === 'wp:UC100' },
   { q: 'uc 100', maxRank: 1, match: it => it.uid === 'wp:UC100' },
   { q: 'UC71', maxRank: 1, match: it => it.uid === 'wp:UC71' },
+  { q: 'UC155', maxRank: 1, match: it => it.uid === 'wp:UC155' },
   { q: 'Druk 1955', maxRank: 1, match: it => it.uid === 'sejm:1955' },
+  { q: 'Druk 3261', maxRank: 1, match: it => it.uid === 'sejm:3261' },
   { q: '3444', maxRank: 1, match: it => it.uid === 'sejm:3444' },
 
   // Polish & English domain queries

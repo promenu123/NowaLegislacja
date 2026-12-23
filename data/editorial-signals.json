@@ -65,5 +65,73 @@
       { "label": "EUR-Lex — Cyber Resilience Act (UE) 2024/2847", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R2847" },
       { "label": "KE — Cyber Resilience Act (wytyczne dla producentów)", "url": "https://digital-strategy.ec.europa.eu/en/policies/cra-manufacturers" }
     ]
+  },
+  {
+    "id": "sig-omnibus-esg-pl-signed-2026-12-22",
+    "sector": "esg",
+    "tag": "CSRD / Omnibus",
+    "severity": "critical",
+    "date": "2026-12-22",
+    "checked": "2026-12-23",
+    "targets": ["sejm:3261", "wp:UC155", "eu:2025/0045/COD", "eu:2021/0104/COD"],
+    "title": "Ustawa upraszczająca raportowanie ESG w Polsce (UC155 / Druk 3261) podpisana przez Prezydenta RP 22.12.2026",
+    "summary": "22 grudnia 2026 r. Prezydent RP podpisał nowelizację ustawy o rachunkowości (Druk 3261 / UC155), wdrażającą unijną dyrektywę Omnibus I (UE) 2026/470 w zakresie uproszczeń CSRD i CSDDD. Ustawa czeka na ogłoszenie w Dzienniku Ustaw, natomiast unijny termin pełnej transpozycji Omnibus I mija 19 marca 2027 r.",
+    "action": "Zweryfikuj nowe progi podmiotowe raportowania ESG w grupie kapitałowej i porównaj harmonogram z dyrektywą Omnibus I (UE) 2026/470 przed zamknięciem roku obrotowego.",
+    "sources": [
+      { "label": "Karta projektu UC155 w RCL", "url": "https://legislacja.rcl.gov.pl/projekt/12412300" },
+      { "label": "EUR-Lex — Dyrektywa Omnibus I (UE) 2026/470", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32026L0470" },
+      { "label": "KE — Corporate Sustainability Reporting (CSRD)", "url": "https://finance.ec.europa.eu/capital-markets-union-and-financial-markets/company-reporting-and-auditing/company-reporting/corporate-sustainability-reporting_en" }
+    ]
+  },
+  {
+    "id": "sig-ets2-rfnbo-consults-2026-12-20",
+    "sector": "esg",
+    "tag": "ETS / ETS2",
+    "severity": "info",
+    "date": "2026-12-20",
+    "checked": "2026-12-23",
+    "targets": ["eu:2021/0211/COD", "eu:2021/0218/COD", "eu:2022/0099/COD"],
+    "title": "Otwarte konsultacje KE dot. weryfikacji ETS2 (do 11.01.2027) i paliw RFNBO / RED III (do 01.02.2027)",
+    "summary": "Komisja Europejska prowadzi konsultacje projektów wykonawczych dla ETS2 (uproszczona weryfikacja podmiotów o niskim poziomie emisji do 11.01.2027 r.) oraz paliw odnawialnych RFNBO z RED III (do 28.01 i 01.02.2027 r.). Równolegle obowiązuje już 29 aktów wtórnych do rozporządzenia F-gazowego (UE) 2024/573.",
+    "action": "Zgłoś uwagi do aktów wykonawczych ETS2 i RFNBO przez Have Your Say przed zamknięciem okien w styczniu 2027 r. i sprawdź krajowe projekty UC106, UC118 oraz UC174.",
+    "sources": [
+      { "label": "Have Your Say — Konsultacje ETS2 (do 11.01.2027)", "url": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19792_pl" },
+      { "label": "KE — EU Emissions Trading System (EU ETS)", "url": "https://climate.ec.europa.eu/eu-action/eu-emissions-trading-system-eu-ets_en" },
+      { "label": "KE — Renewable Energy Directive (RED III)", "url": "https://energy.ec.europa.eu/topics/renewable-energy/renewable-energy-directive-targets-and-rules/renewable-energy-directive_en" }
+    ]
+  },
+  {
+    "id": "sig-psd3-psr-signed-2026-12-16",
+    "sector": "finance",
+    "tag": "PSD3 / PSR",
+    "severity": "critical",
+    "date": "2026-12-16",
+    "checked": "2026-12-23",
+    "targets": ["eu:2023/0209/COD", "eu:2023/0210/COD"],
+    "title": "Pakiet płatniczy PSD3 i PSR podpisany przez PE i Radę UE (16.12.2026) — oczekiwanie na publikację w Dz.Urz. UE",
+    "summary": "16 grudnia 2026 r. Parlament Europejski i Rada UE podpisały dyrektywę PSD3 (2023/0209/COD) oraz bezpośrednio stosowane rozporządzenie PSR (2023/0210/COD). Publikacja w Dzienniku Urzędowym UE otworzy formalny termin dostosowania systemów antyfraudowych, weryfikacji odbiorcy (VoP), silnego uwierzytelniania SCA i licencjonowania dostawców płatniczych.",
+    "action": "Przygotuj analizę luki dla wymogów PSR (odpowiedzialność za oszustwa typu spoofing i zasady Open Banking) oraz monitoruj datę publikacji obu aktów w Dz.Urz. UE.",
+    "sources": [
+      { "label": "EU Law Tracker — PSD3 (2023/0209/COD)", "url": "https://law-tracker.europa.eu/procedure/2023_209?lang=pl" },
+      { "label": "EU Law Tracker — PSR (2023/0210/COD)", "url": "https://law-tracker.europa.eu/procedure/2023_210?lang=pl" },
+      { "label": "KE — Payment Services (PSD3 / PSR)", "url": "https://finance.ec.europa.eu/consumer-finance-and-payments/payment-services/payment-services_en" }
+    ]
+  },
+  {
+    "id": "sig-aml-pl-signed-mica-veto-2026-12-22",
+    "sector": "finance",
+    "tag": "AML / AMLA",
+    "severity": "warn",
+    "date": "2026-12-22",
+    "checked": "2026-12-23",
+    "targets": ["sejm:3163", "wp:UC75", "eu:2021/0239/COD", "eu:2020/0265/COD", "sejm:2529"],
+    "title": "Polska nowelizacja AML (UC75 / Druk 3163) podpisana 22.12.2026 przed startem AMLR (10.07.2027); ustawa MiCA nadal po wecie",
+    "summary": "22 grudnia 2026 r. Prezydent RP podpisał ustawę rozszerzającą uprawnienia kontrolne GIIF i zmieniającą dostęp do CRBR (Druk 3163 / UC75), podczas gdy unijne rozporządzenie AMLR (UE) 2024/1624 zacznie obowiązywać 10 lipca 2027 r. Jednocześnie polska ustawa o rynku kryptoaktywów do MiCA (37 aktów Poziomu 2 w UE) pozostaje bez uchwalenia po kolejnych wetach (druki 1424, 2064, 2529).",
+    "action": "Zaktualizuj procedury AML i weryfikacji CRBR w instytucjach obowiązanych pod AMLR (lipiec 2027), a dla podmiotów CASP śledź standardy RTS/ITS ESMA i EBA do MiCA.",
+    "sources": [
+      { "label": "Karta projektu UC75 w RCL", "url": "https://legislacja.rcl.gov.pl/projekt/12396501" },
+      { "label": "EUR-Lex — Rozporządzenie AMLR (UE) 2024/1624", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R1624" },
+      { "label": "ESMA — Markets in Crypto-Assets (MiCA)", "url": "https://www.esma.europa.eu/esmas-activities/digital-finance-and-innovation/markets-crypto-assets-regulation-mica" }
+    ]
   }
 ]

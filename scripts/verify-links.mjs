@@ -305,8 +305,12 @@ function bootAppInVm(dataset, cfg) {
 }
 
 const lastReqByHost = new Map();
+const hostTimeoutStreak = new Map();
 async function politeFetch(url) {
   const host = new URL(url).hostname.toLowerCase();
+  if ((hostTimeoutStreak.get(host) || 0) >= 2 && !/(legislacja\.rcl\.gov\.pl|api\.sejm\.gov\.pl)$/i.test(host)) {
+    return { ok: false, status: 0, finalUrl: url, contentType: '', isPdf: false, byteLen: 0, html: '', error: 'host_unreachable_fast' };
+  }
   const minDelay = /(legislacja\.rcl\.gov\.pl|sejm\.gov\.pl)$/i.test(host) ? 1150 : 450;
   const prev = lastReqByHost.get(host) || 0;
   const wait = minDelay - (Date.now() - prev);
@@ -326,6 +330,7 @@ async function politeFetch(url) {
         'Cache-Control': 'no-cache',
       },
     });
+    hostTimeoutStreak.set(host, 0);
     const ct = res.headers.get('content-type') || '';
     let text = '';
     if (/pdf/i.test(ct)) {
@@ -337,6 +342,7 @@ async function politeFetch(url) {
       return { ok: res.ok, status: res.status, finalUrl: res.url, contentType: ct, isPdf: false, byteLen: text.length, html: text };
     }
   } catch (err) {
+    hostTimeoutStreak.set(host, (hostTimeoutStreak.get(host) || 0) + 1);
     return { ok: false, status: 0, finalUrl: url, contentType: '', isPdf: false, byteLen: 0, html: '', error: err?.name === 'AbortError' ? 'timeout' : String(err?.message || err) };
   } finally {
     clearTimeout(timer);
@@ -370,7 +376,7 @@ async function main() {
   const sjScope = new Set(Object.keys(overrides.sejm || {}));
   const euScope = new Set(Object.keys(overrides.eu || {}));
 
-  for (const slug of ['przemysl', 'cyber']) {
+  for (const slug of ['przemysl', 'cyber', 'esg', 'finanse']) {
     const rd = getRadarData(slug);
     for (const it of rd.items || []) {
       if (it.kind === 'eu') euScope.add(it.raw.id);
@@ -432,7 +438,7 @@ async function main() {
       if (src.url) addTarget(src.url, { recKey: `sig:${sig.id}`, role: 'signal', title: src.label || sig.title, code: sig.id, recordDate: sig.date || '' });
     }
   }
-  for (const slug of ['przemysl', 'cyber']) {
+  for (const slug of ['przemysl', 'cyber', 'esg', 'finanse']) {
     for (const dl of RADAR_DEFS[slug]?.deadlines2027 || []) {
       if (dl.u) addTarget(dl.u, { recKey: `dl:${slug}:${dl.d}`, role: 'deadline', title: dl.t, code: dl.tag, recordDate: dl.d });
     }

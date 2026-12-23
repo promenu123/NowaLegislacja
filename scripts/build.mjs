@@ -123,6 +123,8 @@ function renderShell({ standalone }) {
         <a href="#/" data-r="">Start</a>
         <a href="#/radar/przemysl" data-r="radar/przemysl">Przemysł</a>
         <a href="#/radar/cyber" data-r="radar/cyber">Cyber</a>
+        <a href="#/radar/esg" data-r="radar/esg">ESG i Energia</a>
+        <a href="#/radar/finanse" data-r="radar/finanse">Finanse</a>
         <a href="#/projekty" data-r="projekty">Wyszukiwarka</a>
         <a href="#/kalendarz" data-r="kalendarz">Terminy</a>
       </nav>
@@ -146,8 +148,8 @@ function renderShell({ standalone }) {
         <div class="footer-col-h">Radary</div>
         <a href="#/radar/przemysl">Przemysł &amp; Produkt</a>
         <a href="#/radar/cyber">Cyber &amp; Produkty Cyfrowe</a>
-        <a href="#/brief/przemysl">PDF: Przemysł</a>
-        <a href="#/brief/cyber">PDF: Cyber</a>
+        <a href="#/radar/esg">ESG &amp; Energia</a>
+        <a href="#/radar/finanse">Finanse &amp; Płatności</a>
       </div>
       <div class="footer-col">
         <div class="footer-col-h">Narzędzia</div>
@@ -206,6 +208,15 @@ const FAVICON_SVG = `<svg width="40" height="40" viewBox="0 0 40 40" fill="none"
 fs.writeFileSync(path.join(PUB, 'favicon.svg'), FAVICON_SVG, 'utf8');
 fs.writeFileSync(path.join(ASSETS, 'styles.css'), css, 'utf8');
 fs.writeFileSync(path.join(ASSETS, 'app.js'), js, 'utf8');
+const SRC_MEDIA = path.join(ROOT, 'src', 'media');
+if (fs.existsSync(SRC_MEDIA)) {
+  const PUB_MEDIA = path.join(ASSETS, 'media');
+  fs.mkdirSync(PUB_MEDIA, { recursive: true });
+  for (const f of fs.readdirSync(SRC_MEDIA)) {
+    const srcP = path.join(SRC_MEDIA, f);
+    if (fs.statSync(srcP).isFile()) fs.copyFileSync(srcP, path.join(PUB_MEDIA, f));
+  }
+}
 fs.writeFileSync(path.join(ASSETS, 'data.js'), `window.__SITE_CONFIG__=${safeJson(config)};window.__LAW_DATA__=${safeJson(dataset)};`, 'utf8');
 fs.writeFileSync(path.join(PUB, 'index.html'), renderShell({ standalone: false }), 'utf8');
 fs.writeFileSync(path.join(PUB, '.nojekyll'), '', 'utf8');

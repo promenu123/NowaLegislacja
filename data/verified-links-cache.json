@@ -1,7 +1,7 @@
 {
   "version": 1,
   "ttlDays": 14,
-  "updatedAt": "2026-12-23T18:39:16.383Z",
+  "updatedAt": "2026-12-23T19:27:17.318Z",
   "entries": {
     "https://legislacja.rcl.gov.pl/projekt/12401003": {
       "checkedAt": "2026-12-23T18:38:41.151Z",
@@ -28,7 +28,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-opakowaniach-i-odpadach-opakowaniowych": {
-      "checkedAt": "2026-12-23T18:38:41.433Z",
+      "checkedAt": "2026-12-23T19:20:45.416Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-opakowaniach-i-odpadach-opakowaniowych",
@@ -77,7 +77,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi3": {
-      "checkedAt": "2026-12-23T18:38:42.473Z",
+      "checkedAt": "2026-12-23T19:20:45.808Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi3",
@@ -136,7 +136,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-wdrozeniem-rozwiazan-dotyczacych-zwalczania-wylesiania-i-degradacji-lasow": {
-      "checkedAt": "2026-12-23T18:38:43.615Z",
+      "checkedAt": "2026-12-23T19:20:46.258Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-wdrozeniem-rozwiazan-dotyczacych-zwalczania-wylesiania-i-degradacji-lasow",
@@ -150,7 +150,7 @@
       "semanticMatches": {}
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-bateriach-i-zuzytych-bateriach": {
-      "checkedAt": "2026-12-23T18:38:44.065Z",
+      "checkedAt": "2026-12-23T19:20:46.709Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-bateriach-i-zuzytych-bateriach",
@@ -199,7 +199,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zuzytym-sprzecie-elektrycznym-i-elektronicznym-oraz-niektorych-innych-ustaw": {
-      "checkedAt": "2026-12-23T18:38:44.766Z",
+      "checkedAt": "2026-12-23T19:20:47.159Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zuzytym-sprzecie-elektrycznym-i-elektronicznym-oraz-niektorych-innych-ustaw",
@@ -253,7 +253,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-systemie-zarzadzania-emisjami-gazow-cieplarnianych-i-innych-substancji-oraz-ustawy-o-systemie-handlu-uprawnieniami-do-emisji-gazow-cieplarnianych": {
-      "checkedAt": "2026-12-23T18:38:45.926Z",
+      "checkedAt": "2026-12-23T19:20:47.609Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-systemie-zarzadzania-emisjami-gazow-cieplarnianych-i-innych-substancji-oraz-ustawy-o-systemie-handlu-uprawnieniami-do-emisji-gazow-cieplarnianych",
@@ -300,7 +300,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-krajowym-systemie-cyberbezpieczenstwa-oraz-niektorych-innych-ustaw3": {
-      "checkedAt": "2026-12-23T18:38:47.065Z",
+      "checkedAt": "2026-12-23T19:20:48.060Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-krajowym-systemie-cyberbezpieczenstwa-oraz-niektorych-innych-ustaw3",
@@ -361,7 +361,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-zapewnieniem-operacyjnej-odpornosci-cyfrowej-sektora-finansowego": {
-      "checkedAt": "2026-12-23T18:38:48.216Z",
+      "checkedAt": "2026-12-23T19:20:48.512Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-zapewnieniem-operacyjnej-odpornosci-cyfrowej-sektora-finansowego",
@@ -408,7 +408,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-systemach-sztucznej-inteligencji": {
-      "checkedAt": "2026-12-23T18:38:49.368Z",
+      "checkedAt": "2026-12-23T19:20:48.963Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-systemach-sztucznej-inteligencji",
@@ -453,7 +453,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zarzadzaniu-kryzysowym-oraz-niektorych-innych-ustaw5": {
-      "checkedAt": "2026-12-23T18:38:50.521Z",
+      "checkedAt": "2026-12-23T19:20:49.412Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zarzadzaniu-kryzysowym-oraz-niektorych-innych-ustaw5",
@@ -502,7 +502,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw": {
-      "checkedAt": "2026-12-23T18:38:51.666Z",
+      "checkedAt": "2026-12-23T19:20:49.862Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw",
@@ -571,7 +571,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw5": {
-      "checkedAt": "2026-12-23T18:38:52.821Z",
+      "checkedAt": "2026-12-23T19:20:50.312Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw5",
@@ -585,7 +585,7 @@
       "semanticMatches": {}
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw4": {
-      "checkedAt": "2026-12-23T18:38:53.272Z",
+      "checkedAt": "2026-12-23T19:20:50.764Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw4",
@@ -635,7 +635,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-celu-zapewnienia-stosowania-przepisow-unijnych-poprawiajacych-funkcjonowanie-rynku-wewnetrznego": {
-      "checkedAt": "2026-12-23T18:38:53.969Z",
+      "checkedAt": "2026-12-23T19:20:51.213Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-celu-zapewnienia-stosowania-przepisow-unijnych-poprawiajacych-funkcjonowanie-rynku-wewnetrznego",
@@ -678,7 +678,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-zmieniajacej-ustawe-o-zmianie-ustawy-o-rachunkowosci-ustawy-o-bieglych-rewidentach-firmach-audytorskich-oraz-nadzorze-publicznym-oraz-niektorych-innych-ustaw3": {
-      "checkedAt": "2026-12-23T18:38:55.132Z",
+      "checkedAt": "2026-12-23T19:20:51.663Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-zmieniajacej-ustawe-o-zmianie-ustawy-o-rachunkowosci-ustawy-o-bieglych-rewidentach-firmach-audytorskich-oraz-nadzorze-publicznym-oraz-niektorych-innych-ustaw3",
@@ -721,7 +721,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-rachunkowosci-oraz-niektorych-innych-ustaw6": {
-      "checkedAt": "2026-12-23T18:38:56.298Z",
+      "checkedAt": "2026-12-23T19:20:52.115Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-rachunkowosci-oraz-niektorych-innych-ustaw6",
@@ -764,7 +764,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-ochrony-srodowiska-oraz-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi": {
-      "checkedAt": "2026-12-23T18:38:57.430Z",
+      "checkedAt": "2026-12-23T19:21:17.305Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-ochrony-srodowiska-oraz-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi",
@@ -778,7 +778,7 @@
       "semanticMatches": {}
     },
     "https://www.gov.pl/web/premier/projekt-rozporzadzenia-rady-ministrow-w-sprawie-bezpieczenstwa-systemow-informacyjnych-wykorzystywanych-przez-podmioty-krajowego-systemu-cyberbezpieczenstwa": {
-      "checkedAt": "2026-12-23T18:38:57.882Z",
+      "checkedAt": "2026-12-23T19:21:17.755Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-rozporzadzenia-rady-ministrow-w-sprawie-bezpieczenstwa-systemow-informacyjnych-wykorzystywanych-przez-podmioty-krajowego-systemu-cyberbezpieczenstwa",
@@ -792,7 +792,7 @@
       "semanticMatches": {}
     },
     "https://www.gov.pl/web/premier/projekt-uchwaly-rady-ministrow-w-sprawie-ustanowienia-polityki-rozwoju-sztucznej-inteligencji-w-polsce-do-2030-roku": {
-      "checkedAt": "2026-12-23T18:38:58.332Z",
+      "checkedAt": "2026-12-23T19:21:18.208Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-uchwaly-rady-ministrow-w-sprawie-ustanowienia-polityki-rozwoju-sztucznej-inteligencji-w-polsce-do-2030-roku",
@@ -841,7 +841,7 @@
       }
     },
     "https://www.gov.pl/web/premier/projekt-ustawy-o-krajowym-systemie-certyfikacji-cyberbezpieczenstwa": {
-      "checkedAt": "2026-12-23T18:38:58.780Z",
+      "checkedAt": "2026-12-23T19:21:18.658Z",
       "status": "blocked",
       "httpStatus": 0,
       "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-krajowym-systemie-certyfikacji-cyberbezpieczenstwa",
@@ -1761,6 +1761,2297 @@
       "status": "ok",
       "httpStatus": 202,
       "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R2083",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12381804": {
+      "checkedAt": "2026-12-23T19:20:52.242Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12381804",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o rachunkowości, ustawy o biegłych rewidentach, firmach audytorskich oraz nadzorze publicznym oraz niektórych innych ustaw",
+      "rclCreated": "2024-02-09",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC14": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "rachunkowosci",
+            "bieglych",
+            "rewidentach",
+            "firmach",
+            "audytorskich",
+            "nadzorze",
+            "publicznym"
+          ]
+        },
+        "sejm:726": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "rachunkowosci",
+            "bieglych",
+            "rewidentach",
+            "firmach",
+            "audytorskich",
+            "nadzorze",
+            "publicznym"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-rachunkowosci-oraz-niektorych-innych-ustawy": {
+      "checkedAt": "2026-12-23T19:20:52.566Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-rachunkowosci-oraz-niektorych-innych-ustawy",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12397501": {
+      "checkedAt": "2026-12-23T19:20:53.360Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12397501",
+      "pageTitle": "Projekt ustawy zmieniającej ustawę o zmianie ustawy o rachunkowości, ustawy o biegłych rewidentach, firmach audytorskich oraz nadzorze publicznym oraz niektórych innych ustaw",
+      "rclCreated": "2025-05-07",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC93": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zmieniajacej",
+            "ustawe",
+            "rachunkowosci",
+            "bieglych",
+            "rewidentach",
+            "firmach",
+            "audytorskich",
+            "nadzorze",
+            "publicznym"
+          ]
+        },
+        "sejm:1375": {
+          "matched": true,
+          "overlap": 0.889,
+          "shared": [
+            "ustawe",
+            "rachunkowosci",
+            "bieglych",
+            "rewidentach",
+            "firmach",
+            "audytorskich",
+            "nadzorze",
+            "publicznym"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-zmieniajacej-ustawe-o-zmianie-ustawy-o-rachunkowosci-ustawy-o-bieglych-rewidentach-firmach-audytorskich-oraz-nadzorze-publicznym-oraz-niektorych-innych-ustaw": {
+      "checkedAt": "2026-12-23T19:20:53.614Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-zmieniajacej-ustawe-o-zmianie-ustawy-o-rachunkowosci-ustawy-o-bieglych-rewidentach-firmach-audytorskich-oraz-nadzorze-publicznym-oraz-niektorych-innych-ustaw",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12397351": {
+      "checkedAt": "2026-12-23T19:20:54.509Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12397351",
+      "pageTitle": "Projekt ustawy o zmianie niektórych ustaw w celu wsparcia zrównoważonego lotnictwa",
+      "rclCreated": "2025-04-30",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC39": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "wsparcia",
+            "zrownowazonego",
+            "lotnictwa"
+          ]
+        },
+        "sejm:2822": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "wsparcia",
+            "zrownowazonego",
+            "lotnictwa"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-systemie-handlu-uprawnieniami-do-emisji-gazow-cieplarnianych-oraz-niektorych-innych-ustaw6": {
+      "checkedAt": "2026-12-23T19:20:54.763Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-systemie-handlu-uprawnieniami-do-emisji-gazow-cieplarnianych-oraz-niektorych-innych-ustaw6",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12396003": {
+      "checkedAt": "2026-12-23T19:20:55.653Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12396003",
+      "pageTitle": "Projekt ustawy o zmianie ustawy – Prawo energetyczne oraz niektórych innych ustaw",
+      "rclCreated": "2025-03-24",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC84": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "energetyczne"
+          ]
+        },
+        "sejm:2150": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "energetyczne"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustaw--prawo-energetyczne-oraz-niektorych-innych-ustaw": {
+      "checkedAt": "2026-12-23T19:20:55.907Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustaw--prawo-energetyczne-oraz-niektorych-innych-ustaw",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12406050": {
+      "checkedAt": "2026-12-23T19:20:56.807Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12406050",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o biokomponentach i biopaliwach ciekłych oraz niektórych innych ustaw",
+      "rclCreated": "2026-01-14",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC106": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "biokomponentach",
+            "biopaliwach",
+            "cieklych"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-biokomponentach-i-biopaliwach-cieklych-oraz-ustawy-o-odnawialnych-zrodlach-energii": {
+      "checkedAt": "2026-12-23T19:20:57.062Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-biokomponentach-i-biopaliwach-cieklych-oraz-ustawy-o-odnawialnych-zrodlach-energii",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12410252": {
+      "checkedAt": "2026-12-23T19:20:57.958Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12410252",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o odnawialnych źródłach energii oraz niektórych innych ustaw",
+      "rclCreated": "2026-05-14",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC118": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "odnawialnych",
+            "zrodlach",
+            "energii"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-odnawialnych-zrodlach-energii-oraz-niektorych-innych-ustaw14": {
+      "checkedAt": "2026-12-23T19:20:58.211Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-odnawialnych-zrodlach-energii-oraz-niektorych-innych-ustaw14",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12402653": {
+      "checkedAt": "2026-12-23T19:20:59.137Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12402653",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o efektywności energetycznej oraz niektórych innych ustaw",
+      "rclCreated": "2025-09-30",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC77": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "efektywnosci",
+            "energetycznej"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-efektywnosci-energetycznej-oraz-niektorych-innych-ustaw4": {
+      "checkedAt": "2026-12-23T19:20:59.391Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-efektywnosci-energetycznej-oraz-niektorych-innych-ustaw4",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12410401": {
+      "checkedAt": "2026-12-23T19:21:09.352Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12410401",
+      "pageTitle": "Projekt ustawy o zmianie ustawy – Prawo energetyczne",
+      "rclCreated": "2026-05-19",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC121": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "energetyczne"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-energetyczne": {
+      "checkedAt": "2026-12-23T19:21:09.606Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-energetyczne",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12417408": {
+      "checkedAt": "2026-12-23T19:21:09.696Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12417408",
+      "pageTitle": "Projekt ustawy o zmianie ustawy – Prawo energetyczne oraz niektórych innych ustaw",
+      "rclCreated": "2026-12-01",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC174": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "energetyczne"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy--prawo-energetyczne-oraz-niektorych-innych-ustaw14": {
+      "checkedAt": "2026-12-23T19:21:10.058Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy--prawo-energetyczne-oraz-niektorych-innych-ustaw14",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12382311": {
+      "checkedAt": "2026-12-23T19:21:10.851Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12382311",
+      "pageTitle": "Projekt ustawy o rynku kryptoaktywów",
+      "rclCreated": "2024-02-23",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC2": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "kryptoaktywow"
+          ]
+        },
+        "sejm:1424": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "kryptoaktywow"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-kryptoaktywach": {
+      "checkedAt": "2026-12-23T19:21:11.105Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-kryptoaktywach",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12405051": {
+      "checkedAt": "2026-12-23T19:21:12.000Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12405051",
+      "pageTitle": "Projekt ustawy o rynku kryptoaktywów",
+      "rclCreated": "2025-12-09",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC131": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "kryptoaktywow"
+          ]
+        },
+        "sejm:2064": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "kryptoaktywow"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-rynku-kryptoaktywow2": {
+      "checkedAt": "2026-12-23T19:21:12.253Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-rynku-kryptoaktywow2",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12409950": {
+      "checkedAt": "2026-12-23T19:21:13.172Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12409950",
+      "pageTitle": "Projekt ustawy o rynku kryptoaktywów",
+      "rclCreated": "2026-05-06",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC152": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "kryptoaktywow"
+          ]
+        },
+        "sejm:2529": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "kryptoaktywow"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-rynku-kryptoaktywow5": {
+      "checkedAt": "2026-12-23T19:21:13.426Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-rynku-kryptoaktywow5",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12391105": {
+      "checkedAt": "2026-12-23T19:21:14.297Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12391105",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o Bankowym Funduszu Gwarancyjnym, systemie gwarantowania depozytów oraz przymusowej restrukturyzacji oraz niektórych innych ustaw, Nowy tytuł: projekt ustawy o zmianie niektórych ustaw związanych z funkcjonowaniem rynku finansow",
+      "rclCreated": "2024-10-31",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC65": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zwiazanych",
+            "funkcjonowaniem",
+            "finansowego",
+            "ochrona",
+            "uczestnikow",
+            "tego"
+          ]
+        },
+        "sejm:2101": {
+          "matched": true,
+          "overlap": 0.75,
+          "shared": [
+            "zwiazanych",
+            "funkcjonowaniem",
+            "finansowego",
+            "ochrona",
+            "uczestnikow",
+            "tego"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-bankowym-funduszu-gwarancyjnym-systemie-gwarantowania-depozytow-oraz-przymusowej-restrukturyzacji-oraz-niektorych-innych-ustaw8": {
+      "checkedAt": "2026-12-23T19:21:14.554Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-bankowym-funduszu-gwarancyjnym-systemie-gwarantowania-depozytow-oraz-przymusowej-restrukturyzacji-oraz-niektorych-innych-ustaw8",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12396501": {
+      "checkedAt": "2026-12-23T19:21:15.455Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12396501",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o przeciwdziałaniu praniu pieniędzy oraz finansowaniu terroryzmu",
+      "rclCreated": "2025-04-07",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC75": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "przeciwdzialaniu",
+            "praniu",
+            "pieniedzy",
+            "finansowaniu",
+            "terroryzmu"
+          ]
+        },
+        "sejm:3163": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "przeciwdzialaniu",
+            "praniu",
+            "pieniedzy",
+            "finansowaniu",
+            "terroryzmu"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-przeciwdzialaniu-praniu-pieniedzy-oraz-finansowaniu-terroryzmu2": {
+      "checkedAt": "2026-12-23T19:21:15.739Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-przeciwdzialaniu-praniu-pieniedzy-oraz-finansowaniu-terroryzmu2",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12399111": {
+      "checkedAt": "2026-12-23T19:21:16.602Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12399111",
+      "pageTitle": "Projekt ustawy o zmianie ustawy – Prawo bankowe oraz niektórych innych ustaw",
+      "rclCreated": "2025-06-20",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC96": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "bankowe"
+          ]
+        },
+        "sejm:2642": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "bankowe"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-bankowe-oraz-niektorych-innych-ustaw": {
+      "checkedAt": "2026-12-23T19:21:16.855Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-bankowe-oraz-niektorych-innych-ustaw",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-elektromobilnosci-i-paliwach-alternatywnych2": {
+      "checkedAt": "2026-12-23T19:21:19.108Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-elektromobilnosci-i-paliwach-alternatywnych2",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/premier/projekt-uchwaly-rady-ministrow-w-sprawie-przyjecia-strategii-przeciwdzialania-praniu-pieniedzy-oraz-finansowaniu-terroryzmu3": {
+      "checkedAt": "2026-12-23T19:21:19.558Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-uchwaly-rady-ministrow-w-sprawie-przyjecia-strategii-przeciwdzialania-praniu-pieniedzy-oraz-finansowaniu-terroryzmu3",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12414651": {
+      "checkedAt": "2026-12-23T19:21:19.651Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12414651",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o działalności ubezpieczeniowej i reasekuracyjnej oraz ustawy o nadzorze nad rynkiem finansowym",
+      "rclCreated": "2026-09-15",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC159": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "ubezpieczeniowej",
+            "reasekuracyjnej",
+            "nadzorze",
+            "rynkiem",
+            "finansowym"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-dzialalnosci-ubezpieczeniowej-i-reasekuracyjnej-oraz-ustawy-o-nadzorze-nad-rynkiem-finansowym": {
+      "checkedAt": "2026-12-23T19:21:20.010Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-dzialalnosci-ubezpieczeniowej-i-reasekuracyjnej-oraz-ustawy-o-nadzorze-nad-rynkiem-finansowym",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12394351": {
+      "checkedAt": "2026-12-23T19:21:20.795Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12394351",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o promowaniu wytwarzania energii elektrycznej w morskich farmach wiatrowych oraz niektórych innych ustaw",
+      "rclCreated": "2025-02-07",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UD162": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "promowaniu",
+            "wytwarzania",
+            "energii",
+            "elektrycznej",
+            "morskich",
+            "farmach",
+            "wiatrowych"
+          ]
+        },
+        "sejm:1746": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "promowaniu",
+            "wytwarzania",
+            "energii",
+            "elektrycznej",
+            "morskich",
+            "farmach",
+            "wiatrowych"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-promowaniu-wytwarzania-energii-elektrycznej-w-morskich-farmach-wiatrowych-oraz-niektorych-innych-ustaw": {
+      "checkedAt": "2026-12-23T19:21:21.049Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-promowaniu-wytwarzania-energii-elektrycznej-w-morskich-farmach-wiatrowych-oraz-niektorych-innych-ustaw",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12384751": {
+      "checkedAt": "2026-12-23T19:21:30.664Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12384751",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o szczególnych rozwiązaniach w zakresie przeciwdziałania wspieraniu agresji na Ukrainę oraz służących ochronie bezpieczeństwa narodowego, ustawy o Krajowej Administracji Skarbowej oraz ustawy o przeciwdziałaniu praniu pieniędzy ",
+      "rclCreated": "2024-05-02",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC41": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "szczegolnych",
+            "rozwiazaniach",
+            "przeciwdzialania",
+            "wspieraniu",
+            "agresji",
+            "ukraine",
+            "sluzacych",
+            "ochronie",
+            "narodowego",
+            "krajowej",
+            "administracji",
+            "skarbowej"
+          ]
+        },
+        "sejm:878": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "szczegolnych",
+            "rozwiazaniach",
+            "przeciwdzialania",
+            "wspieraniu",
+            "agresji",
+            "ukraine",
+            "sluzacych",
+            "ochronie",
+            "narodowego",
+            "krajowej",
+            "administracji",
+            "skarbowej"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-szczegolnych-rozwiazaniach-w-zakresie-przeciwdzialania-wspieraniu-agresji-na-ukraine-oraz-sluzacych-ochronie-bezpieczenstwa-narodowego-oraz-ustawy-o-krajowej-administracji-skarbowej3": {
+      "checkedAt": "2026-12-23T19:21:30.919Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-szczegolnych-rozwiazaniach-w-zakresie-przeciwdzialania-wspieraniu-agresji-na-ukraine-oraz-sluzacych-ochronie-bezpieczenstwa-narodowego-oraz-ustawy-o-krajowej-administracji-skarbowej3",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12400351": {
+      "checkedAt": "2026-12-23T19:21:37.638Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12400351",
+      "pageTitle": "Ustawa o zmianie ustawy o wymianie informacji podatkowych z innymi państwami oraz niektórych innych ustaw",
+      "rclCreated": "2025-07-25",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC110": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "wymianie",
+            "podatkowych",
+            "innymi",
+            "panstwami"
+          ]
+        },
+        "sejm:2106": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "wymianie",
+            "podatkowych",
+            "innymi",
+            "panstwami"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-wymianie-informacji-podatkowych-z-innymi-panstwami-oraz-niektorych-innych-ustaw5": {
+      "checkedAt": "2026-12-23T19:21:37.893Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-wymianie-informacji-podatkowych-z-innymi-panstwami-oraz-niektorych-innych-ustaw5",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://dziennikustaw.gov.pl/DU/2024/1863": {
+      "checkedAt": "2026-12-23T19:21:48.301Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2024/1863",
+      "pageTitle": "Dz.U. 2024 poz. 1863 — Ustawa z dnia 6 grudnia 2024 r. o zmianie ustawy o rachunkowości, ustawy o biegłych rewidentach, firmach audytorskich oraz nadzorze publicznym oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:726": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "grudnia",
+            "rachunkowosci",
+            "bieglych",
+            "rewidentach",
+            "firmach",
+            "audytorskich",
+            "nadzorze",
+            "publicznym"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1020": {
+      "checkedAt": "2026-12-23T19:21:58.867Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1020",
+      "pageTitle": "Dz.U. 2025 poz. 1020 — Ustawa z dnia 9 lipca 2025 r. zmieniająca ustawę o zmianie ustawy o rachunkowości, ustawy o biegłych rewidentach, firmach audytorskich oraz nadzorze publicznym oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1375": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "lipca",
+            "ustawe",
+            "rachunkowosci",
+            "bieglych",
+            "rewidentach",
+            "firmach",
+            "audytorskich",
+            "nadzorze",
+            "publicznym"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1535": {
+      "checkedAt": "2026-12-23T19:22:09.436Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1535",
+      "pageTitle": "Dz.U. 2025 poz. 1535 — Ustawa z dnia 9 października 2025 r. o zmianie ustawy o promowaniu wytwarzania energii elektrycznej w morskich farmach wiatrowych oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1746": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "pazdziernika",
+            "promowaniu",
+            "wytwarzania",
+            "energii",
+            "elektrycznej",
+            "morskich",
+            "farmach",
+            "wiatrowych"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/340": {
+      "checkedAt": "2026-12-23T19:22:19.864Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/340",
+      "pageTitle": "Dz.U. 2026 poz. 340 — Ustawa z dnia 23 stycznia 2026 r. o zmianie niektórych ustaw związanych z funkcjonowaniem rynku finansowego oraz ochroną uczestników tego rynku",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2101": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "23",
+            "stycznia",
+            "zwiazanych",
+            "funkcjonowaniem",
+            "finansowego",
+            "ochrona",
+            "uczestnikow",
+            "tego"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/516": {
+      "checkedAt": "2026-12-23T19:22:30.261Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/516",
+      "pageTitle": "Dz.U. 2026 poz. 516 — Ustawa z dnia 13 marca 2026 r. o zmianie ustawy - Prawo energetyczne oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2150": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "13",
+            "marca",
+            "energetyczne"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1206": {
+      "checkedAt": "2026-12-23T19:22:41.033Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1206",
+      "pageTitle": "Dz.U. 2026 poz. 1206 — Ustawa z dnia 31 lipca 2026 r. o zmianie ustawy - Prawo bankowe oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2642": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "31",
+            "lipca",
+            "bankowe"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1157": {
+      "checkedAt": "2026-12-23T19:22:51.279Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1157",
+      "pageTitle": "Dz.U. 2026 poz. 1157 — Ustawa z dnia 31 lipca 2026 r. o zmianie ustaw w celu wsparcia zrównoważonego lotnictwa",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2822": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "31",
+            "lipca",
+            "wsparcia",
+            "zrownowazonego",
+            "lotnictwa"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12398905": {
+      "checkedAt": "2026-12-23T19:22:59.363Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12398905",
+      "pageTitle": "projekt ustawy o zmianie ustawy – Kodeks spółek handlowych i niektórych innych ustaw",
+      "rclCreated": "2025-06-13",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "sejm:1440": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "kodeks",
+            "spolek",
+            "handlowych"
+          ]
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/172": {
+      "checkedAt": "2026-12-23T19:23:09.937Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/172",
+      "pageTitle": "Dz.U. 2025 poz. 172 — Ustawa z dnia 9 stycznia 2025 r. o zmianie ustawy o szczególnych rozwiązaniach w zakresie przeciwdziałania wspieraniu agresji na Ukrainę oraz służących ochronie bezpieczeństwa narodowego, ustawy o Krajowej Administracji Skarbowej oraz ust",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:878": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "stycznia",
+            "szczegolnych",
+            "rozwiazaniach",
+            "przeciwdzialania",
+            "wspieraniu",
+            "agresji",
+            "ukraine",
+            "sluzacych",
+            "ochronie",
+            "narodowego",
+            "krajowej",
+            "administracji"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/347": {
+      "checkedAt": "2026-12-23T19:23:20.475Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/347",
+      "pageTitle": "Dz.U. 2026 poz. 347 — Ustawa z dnia 13 lutego 2026 r. o zmianie ustawy o wymianie informacji podatkowych z innymi państwami oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2106": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "13",
+            "lutego",
+            "wymianie",
+            "podatkowych",
+            "innymi",
+            "panstwami"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1614": {
+      "checkedAt": "2026-12-23T19:23:31.111Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1614",
+      "pageTitle": "Dz.U. 2026 poz. 1614 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 1 grudnia 2026 r. zmieniające rozporządzenie w sprawie wzoru formularza wpłaty gotówkowej oraz polecenia przelewu na rachunek bankowy urzędu skarbowego",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-1614": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "grudnia",
+            "zmieniajace",
+            "wzoru",
+            "formularza",
+            "wplaty",
+            "gotowkowej",
+            "polecenia",
+            "przelewu",
+            "rachunek",
+            "bankowy"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1292": {
+      "checkedAt": "2026-12-23T19:23:41.539Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1292",
+      "pageTitle": "Dz.U. 2026 poz. 1292 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 17 września 2026 r. w sprawie dokumentacji geologiczno-inwestycyjnej złoża węglowodorów",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2026-1292": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "17",
+            "wrzesnia",
+            "dokumentacji",
+            "geologiczno",
+            "inwestycyjnej",
+            "zloza",
+            "weglowodorow"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1268": {
+      "checkedAt": "2026-12-23T19:23:52.050Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1268",
+      "pageTitle": "Dz.U. 2026 poz. 1268 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 23 września 2026 r. w sprawie dokonywania przez fundusz inwestycyjny zamknięty lokat, których przedmiotem są instrumenty pochodne oraz niektóre prawa majątkowe",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-1268": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "23",
+            "wrzesnia",
+            "dokonywania",
+            "fundusz",
+            "inwestycyjny",
+            "zamkniety",
+            "lokat",
+            "przedmiotem",
+            "instrumenty",
+            "pochodne"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1267": {
+      "checkedAt": "2026-12-23T19:24:02.549Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1267",
+      "pageTitle": "Dz.U. 2026 poz. 1267 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 23 września 2026 r. w sprawie zawierania przez fundusz inwestycyjny otwarty umów, których przedmiotem są instrumenty pochodne",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-1267": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "23",
+            "wrzesnia",
+            "zawierania",
+            "fundusz",
+            "inwestycyjny",
+            "otwarty",
+            "umow",
+            "przedmiotem",
+            "instrumenty",
+            "pochodne"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1266": {
+      "checkedAt": "2026-12-23T19:24:12.925Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1266",
+      "pageTitle": "Dz.U. 2026 poz. 1266 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 23 września 2026 r. w sprawie zawierania przez specjalistyczny fundusz inwestycyjny otwarty umów, których przedmiotem są instrumenty pochodne",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-1266": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "23",
+            "wrzesnia",
+            "zawierania",
+            "specjalistyczny",
+            "fundusz",
+            "inwestycyjny",
+            "otwarty",
+            "umow",
+            "przedmiotem",
+            "instrumenty"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1093": {
+      "checkedAt": "2026-12-23T19:24:23.664Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1093",
+      "pageTitle": "Dz.U. 2026 poz. 1093 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 8 sierpnia 2026 r. w sprawie planu obszarów przyspieszonego rozwoju instalacji odnawialnego źródła energii",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2026-1093": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "sierpnia",
+            "planu",
+            "obszarow",
+            "przyspieszonego",
+            "rozwoju",
+            "instalacji",
+            "odnawialnego",
+            "zrodla",
+            "energii"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1002": {
+      "checkedAt": "2026-12-23T19:24:33.997Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1002",
+      "pageTitle": "Dz.U. 2026 poz. 1002 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 14 lipca 2026 r. w sprawie przekazywania informacji z bieżącego dokumentowania przebiegu prac geologicznych oraz przekazywania bieżących parametrów wydobywania węglowodorów ze złoża",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2026-1002": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "14",
+            "lipca",
+            "przekazywania",
+            "biezacego",
+            "dokumentowania",
+            "przebiegu",
+            "prac",
+            "geologicznych",
+            "biezacych",
+            "parametrow"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/964": {
+      "checkedAt": "2026-12-23T19:24:44.433Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/964",
+      "pageTitle": "Dz.U. 2026 poz. 964 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 15 lipca 2026 r. zmieniające rozporządzenie w sprawie nadania statutu Bankowemu Funduszowi Gwarancyjnemu",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-964": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "15",
+            "lipca",
+            "zmieniajace",
+            "nadania",
+            "statutu",
+            "bankowemu",
+            "funduszowi",
+            "gwarancyjnemu"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/710": {
+      "checkedAt": "2026-12-23T19:24:55.120Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/710",
+      "pageTitle": "Dz.U. 2026 poz. 710 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 18 maja 2026 r. w sprawie wymagań jakościowych, metod badań jakości oraz sposobu pobierania próbek biokomponentów, z wyłączeniem biokomponentów wytwarzanych w procesie współuwodornienia,",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2026-710": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "18",
+            "maja",
+            "wymagan",
+            "jakosciowych",
+            "metod",
+            "badan",
+            "jakosci",
+            "pobierania",
+            "probek",
+            "biokomponentow"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/581": {
+      "checkedAt": "2026-12-23T19:25:05.579Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/581",
+      "pageTitle": "Dz.U. 2026 poz. 581 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 22 kwietnia 2026 r. zmieniające rozporządzenie w sprawie szczególnych zasad rachunkowości Bankowego Funduszu Gwarancyjnego",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-581": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "22",
+            "kwietnia",
+            "zmieniajace",
+            "szczegolnych",
+            "rachunkowosci",
+            "bankowego",
+            "funduszu",
+            "gwarancyjnego"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/357": {
+      "checkedAt": "2026-12-23T19:25:16.102Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/357",
+      "pageTitle": "Dz.U. 2026 poz. 357 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 17 marca 2026 r. w sprawie przesyłania formularza rejestracyjnego w zakresie automatycznej wymiany informacji o użytkownikach kryptoaktywów",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-357": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "17",
+            "marca",
+            "przesylania",
+            "formularza",
+            "rejestracyjnego",
+            "automatycznej",
+            "wymiany",
+            "uzytkownikach",
+            "kryptoaktywow"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/356": {
+      "checkedAt": "2026-12-23T19:25:26.502Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/356",
+      "pageTitle": "Dz.U. 2026 poz. 356 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 17 marca 2026 r. w sprawie przesyłania informacji o użytkownikach kryptoaktywów",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-356": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "17",
+            "marca",
+            "przesylania",
+            "uzytkownikach",
+            "kryptoaktywow"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/355": {
+      "checkedAt": "2026-12-23T19:25:37.019Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/355",
+      "pageTitle": "Dz.U. 2026 poz. 355 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 17 marca 2026 r. w sprawie kaucji gwarancyjnej składanej przez operatorów kryptoaktywów",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2026-355": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "17",
+            "marca",
+            "kaucji",
+            "gwarancyjnej",
+            "skladanej",
+            "operatorow",
+            "kryptoaktywow"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1648": {
+      "checkedAt": "2026-12-23T19:25:47.436Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1648",
+      "pageTitle": "Dz.U. 2025 poz. 1648 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 24 listopada 2025 r. zmieniające rozporządzenie w sprawie szczegółowego zakresu i sposobu sporządzania audytu efektywności energetycznej oraz metod obliczania oszczędności energii",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2025-1648": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "24",
+            "listopada",
+            "zmieniajace",
+            "szczegolowego",
+            "zakresu",
+            "sporzadzania",
+            "audytu",
+            "efektywnosci",
+            "energetycznej",
+            "metod"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1309": {
+      "checkedAt": "2026-12-23T19:25:57.987Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1309",
+      "pageTitle": "Dz.U. 2025 poz. 1309 — Rozporządzenie Ministra Finansów i Gospodarki z dnia 25 września 2025 r. w sprawie postępowania kwalifikacyjnego na biegłych rewidentów oraz ubiegania się o uprawnienie do atestacji sprawozdawczości zrównoważonego rozwoju",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2025-1309": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "gospodarki",
+            "25",
+            "wrzesnia",
+            "postepowania",
+            "kwalifikacyjnego",
+            "bieglych",
+            "rewidentow",
+            "ubiegania",
+            "uprawnienie",
+            "atestacji",
+            "sprawozdawczosci"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1291": {
+      "checkedAt": "2026-12-23T19:26:08.468Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1291",
+      "pageTitle": "Dz.U. 2025 poz. 1291 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 18 września 2025 r. w sprawie minimalnego udziału biokomponentów zawartych w oleju napędowym stosowanym we wszystkich rodzajach transportu",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2025-1291": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "18",
+            "wrzesnia",
+            "minimalnego",
+            "udzialu",
+            "biokomponentow",
+            "zawartych",
+            "oleju",
+            "napedowym",
+            "stosowanym",
+            "wszystkich"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1199": {
+      "checkedAt": "2026-12-23T19:26:18.901Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1199",
+      "pageTitle": "Dz.U. 2025 poz. 1199 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 29 sierpnia 2025 r. w sprawie zmiany wielkości udziału ilościowego sumy energii elektrycznej wynikającej z umorzonych świadectw pochodzenia potwierdzających wytworzenie energii elektryc",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2025-1199": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "29",
+            "sierpnia",
+            "zmiany",
+            "wielkosci",
+            "udzialu",
+            "ilosciowego",
+            "sumy",
+            "energii",
+            "elektrycznej",
+            "wynikajacej"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1026": {
+      "checkedAt": "2026-12-23T19:26:29.537Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1026",
+      "pageTitle": "Dz.U. 2025 poz. 1026 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 23 lipca 2025 r. w sprawie metodyki obliczania stopnia przereagowania biomasy oraz minimalnego poziomu przereagowania biomasy w procesie współuwodornienia",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2025-1026": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "23",
+            "lipca",
+            "metodyki",
+            "obliczania",
+            "stopnia",
+            "przereagowania",
+            "biomasy",
+            "minimalnego",
+            "poziomu",
+            "procesie"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/956": {
+      "checkedAt": "2026-12-23T19:26:40.179Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/956",
+      "pageTitle": "Dz.U. 2025 poz. 956 — Rozporządzenie Ministra Finansów z dnia 17 lipca 2025 r. zmieniające rozporządzenie w sprawie przekazywania Komisji Nadzoru Finansowego informacji przez firmy inwestycyjne, banki państwowe prowadzące działalność maklerską, banki, o któryc",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-finance-DU-2025-956": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "finansow",
+            "17",
+            "lipca",
+            "zmieniajace",
+            "przekazywania",
+            "nadzoru",
+            "finansowego",
+            "firmy",
+            "inwestycyjne",
+            "banki",
+            "panstwowe",
+            "prowadzace"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/545": {
+      "checkedAt": "2026-12-23T19:26:50.460Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/545",
+      "pageTitle": "Dz.U. 2025 poz. 545 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 18 kwietnia 2025 r. w sprawie wartości energetycznej poszczególnych biokomponentów, biopaliw ciekłych, ciekłych paliw węglowych pochodzących z recyklingu, gazowych paliw węglowych pochod",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2025-545": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "18",
+            "kwietnia",
+            "wartosci",
+            "energetycznej",
+            "poszczegolnych",
+            "biokomponentow",
+            "biopaliw",
+            "cieklych",
+            "paliw",
+            "weglowych"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/426": {
+      "checkedAt": "2026-12-23T19:27:01.256Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/426",
+      "pageTitle": "Dz.U. 2025 poz. 426 — Rozporządzenie Ministra Przemysłu oraz Ministra Klimatu i Środowiska z dnia 21 marca 2025 r. w sprawie wymagań jakościowych dla biopaliw ciekłych",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2025-426": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "przemyslu",
+            "klimatu",
+            "srodowiska",
+            "21",
+            "marca",
+            "wymagan",
+            "jakosciowych",
+            "biopaliw",
+            "cieklych"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/38": {
+      "checkedAt": "2026-12-23T19:27:11.523Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/38",
+      "pageTitle": "Dz.U. 2025 poz. 38 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 7 stycznia 2025 r. zmieniające rozporządzenie w sprawie wartości referencyjnych oszczędności energii finalnej dla przedsięwzięć służących poprawie efektywności energetycznej oraz w sprawi",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-esg-DU-2025-38": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "stycznia",
+            "zmieniajace",
+            "wartosci",
+            "referencyjnych",
+            "oszczednosci",
+            "energii",
+            "finalnej",
+            "przedsiewziec",
+            "sluzacych",
+            "poprawie"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://www.enisa.europa.eu/publications/cra-module-b-and-h-cabs-accreditation-for-notification": {
+      "checkedAt": "2026-12-23T19:27:11.627Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.enisa.europa.eu/publications/cra-module-b-and-h-cabs-accreditation-for-notification",
+      "pageTitle": "CRA-Module B and H: CABs accreditation for notification",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.enisa.europa.eu/publications/joint-advisory-on-the-use-of-frontier-ai-models-for-code-review": {
+      "checkedAt": "2026-12-23T19:27:11.999Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.enisa.europa.eu/publications/joint-advisory-on-the-use-of-frontier-ai-models-for-code-review",
+      "pageTitle": "Joint Advisory on the Use of Frontier AI Models for Code Review",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.enisa.europa.eu/publications/enisa-technical-advisory-on-secure-update-mechanisms": {
+      "checkedAt": "2026-12-23T19:27:12.446Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.enisa.europa.eu/publications/enisa-technical-advisory-on-secure-update-mechanisms",
+      "pageTitle": "ENISA Technical Advisory on Secure Update Mechanisms",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.enisa.europa.eu/publications/enisa-technical-advisory-for-software-bill-of-materials": {
+      "checkedAt": "2026-12-23T19:27:12.897Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.enisa.europa.eu/publications/enisa-technical-advisory-for-software-bill-of-materials",
+      "pageTitle": "ENISA Technical Advisory for Software Bill of Materials",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://finance.ec.europa.eu/capital-markets-union-and-financial-markets/company-reporting-and-auditing/company-reporting/corporate-sustainability-reporting_en": {
+      "checkedAt": "2026-12-23T19:27:13.039Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://finance.ec.europa.eu/financial-markets/company-reporting-and-auditing/company-reporting/corporate-sustainability-reporting_en",
+      "pageTitle": "Corporate sustainability reporting",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://commission.europa.eu/business-economy-euro/doing-business-eu/sustainability-due-diligence-responsible-business/corporate-sustainability-due-diligence_en": {
+      "checkedAt": "2026-12-23T19:27:13.134Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://commission.europa.eu/topics/business-and-industry/company-law-and-corporate-governance/corporate-sustainability-due-diligence_en",
+      "pageTitle": "Corporate sustainability due diligence",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://climate.ec.europa.eu/eu-action/eu-emissions-trading-system-eu-ets_en": {
+      "checkedAt": "2026-12-23T19:27:13.244Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://climate.ec.europa.eu/areas-action/carbon-markets/eu-emissions-trading-system-eu-ets_en",
+      "pageTitle": "EU Emissions Trading System (EU ETS)",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://energy.ec.europa.eu/topics/renewable-energy/renewable-energy-directive-targets-and-rules/renewable-energy-directive_en": {
+      "checkedAt": "2026-12-23T19:27:13.365Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://energy.ec.europa.eu/topics/renewable-energy/renewable-energy-directive-rules-and-financing/renewable-energy-directive_en",
+      "pageTitle": "Renewable Energy Directive",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://energy.ec.europa.eu/topics/energy-efficiency/energy-performance-buildings/energy-performance-buildings-directive_en": {
+      "checkedAt": "2026-12-23T19:27:13.722Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://energy.ec.europa.eu/topics/energy-efficiency/energy-performance-buildings/energy-performance-buildings-directive_en",
+      "pageTitle": "Energy Performance of Buildings Directive",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://energy.ec.europa.eu/topics/energy-efficiency/energy-efficiency-targets-directive-and-rules/energy-efficiency-directive_en": {
+      "checkedAt": "2026-12-23T19:27:14.166Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://energy.ec.europa.eu/topics/energy-efficiency/energy-efficiency-targets-directive-and-rules/energy-efficiency-directive_en",
+      "pageTitle": "Energy Efficiency Directive",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://climate.ec.europa.eu/eu-action/fluorinated-greenhouse-gases_en": {
+      "checkedAt": "2026-12-23T19:27:14.209Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://climate.ec.europa.eu/areas-action/fluorinated-greenhouse-gases_en",
+      "pageTitle": "Fluorinated greenhouse gases",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.esma.europa.eu/esmas-activities/digital-finance-and-innovation/markets-crypto-assets-regulation-mica": {
+      "checkedAt": "2026-12-23T19:27:14.267Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.esma.europa.eu/esmas-activities/digital-finance-and-innovation/markets-crypto-assets-regulation-mica",
+      "pageTitle": "Markets in Crypto-Assets Regulation (MiCA)",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.eba.europa.eu/activities/single-rulebook/regulatory-activities/asset-referenced-and-e-money-tokens-micar": {
+      "checkedAt": "2026-12-23T19:27:14.508Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.eba.europa.eu/activities/single-rulebook/regulatory-activities/asset-referenced-and-e-money-tokens-micar/regulatory-technical-standards-requirements-policies-and-procedures-conflicts-interest-issuers-asset",
+      "pageTitle": "Regulatory Technical Standards on requirements for policies and procedures on conflicts of interest for issuers of asset-referenced tokens (ARTs) under MiCAR",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.amla.europa.eu/": {
+      "checkedAt": "2026-12-23T19:27:14.738Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.amla.europa.eu/select-language?destination=/node/1",
+      "pageTitle": "Language selection | Authority for Anti-Money Laundering and Countering the Financing of Terrorism",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://finance.ec.europa.eu/financial-crime/anti-money-laundering-and-countering-financing-terrorism-eu-level_en": {
+      "checkedAt": "2026-12-23T19:27:14.766Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://finance.ec.europa.eu/financial-crime/anti-money-laundering-and-countering-financing-terrorism-eu-level_en",
+      "pageTitle": "Anti-money laundering and countering the financing of terrorism at EU level",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://finance.ec.europa.eu/consumer-finance-and-payments/payment-services/payment-services_en": {
+      "checkedAt": "2026-12-23T19:27:15.210Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://finance.ec.europa.eu/consumer-finance-and-payments/payment-services/payment-services_en",
+      "pageTitle": "Payment services",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://finance.ec.europa.eu/regulation-and-supervision/financial-services-legislation/implementing-and-delegated-acts/capital-requirements-regulation_en": {
+      "checkedAt": "2026-12-23T19:27:15.655Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://finance.ec.europa.eu/regulation-and-supervision/financial-services-legislation/implementing-and-delegated-acts/capital-requirements-regulation_en",
+      "pageTitle": "Implementing and delegated acts - CRR",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.eba.europa.eu/activities/direct-supervision-and-oversight/digital-operational-resilience-act": {
+      "checkedAt": "2026-12-23T19:27:15.744Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.eba.europa.eu/activities/direct-supervision-and-oversight/digital-operational-resilience-act",
+      "pageTitle": "Digital Operational Resilience Act",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32026L0470": {
+      "checkedAt": "2026-12-23T19:27:15.811Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32026L0470",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19792_pl": {
+      "checkedAt": "2026-12-23T19:27:15.868Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19792_pl",
+      "pageTitle": "Have your say",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://law-tracker.europa.eu/procedure/2023_209?lang=pl": {
+      "checkedAt": "2026-12-23T19:27:15.945Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://law-tracker.europa.eu/procedure/2023_209?lang=pl",
+      "pageTitle": "EU Law Tracker - European Union",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://law-tracker.europa.eu/procedure/2023_210?lang=pl": {
+      "checkedAt": "2026-12-23T19:27:16.374Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://law-tracker.europa.eu/procedure/2023_210?lang=pl",
+      "pageTitle": "EU Law Tracker - European Union",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R1624": {
+      "checkedAt": "2026-12-23T19:27:16.382Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R1624",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/14364_pl": {
+      "checkedAt": "2026-12-23T19:27:16.406Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/14364_pl",
+      "pageTitle": "Have your say",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19592_pl": {
+      "checkedAt": "2026-12-23T19:27:16.859Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19592_pl",
+      "pageTitle": "Have your say",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024L1760": {
+      "checkedAt": "2026-12-23T19:27:16.867Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024L1760",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024L1619": {
+      "checkedAt": "2026-12-23T19:27:17.318Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024L1619",
       "pageTitle": "JavaScript is disabled",
       "rclCreated": "",
       "dead": false,

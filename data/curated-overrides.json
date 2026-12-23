@@ -1,12 +1,14 @@
 {
   "_meta": {
-    "version": 1,
+    "version": 2,
     "updatedAt": "2026-12-23",
-    "description": "Nadrzędna biała lista Golden Set (Signa) dla kluczowych spraw obu Radarów (Przemysł & Cyber). Aplikowana na końcu scripts/fetch-data.mjs oraz przy --patch-refresh."
+    "description": "Nadrzędna biała lista Golden Set (Signa) dla kluczowych spraw wszystkich 4 Radarów (Przemysł, Cyber, ESG & Energia, Finanse & Płatności). Aplikowana na końcu scripts/fetch-data.mjs oraz przy --patch-refresh i --apply-overrides."
   },
   "blockedRclIds": {
     "12369201": "Kolizja międzykadencyjna (IX kadencja, 08-02-2023 — ustawa o wymianie informacji podatkowych) błędnie podpinana pod X-kadencyjny UC136 (rachunkowość / Omnibus I)",
-    "12370650": "Kolizja międzykadencyjna (IX kadencja, 22-03-2023 — ustawa o nadzorze nad zdrowiem zwierząt) błędnie podpinana pod X-kadencyjny UC140 (DSA)"
+    "12370650": "Kolizja międzykadencyjna (IX kadencja, 22-03-2023 — ustawa o nadzorze nad zdrowiem zwierząt) błędnie podpinana pod X-kadencyjny UC140 (DSA)",
+    "12364812": "Kolizja międzykadencyjna (IX kadencja, 04-10-2022 — finansowanie WPR 2023-2027) błędnie podpinana pod X-kadencyjny UC131 (rynek kryptoaktywów / MiCA)",
+    "12379866": "Kolizja symbolu UC2 (11-12-2023 — ustawa o dostępności produktów i usług) błędnie podpinana pod UC2 (rynek kryptoaktywów / MiCA, właściwy RCL: 12382311)"
   },
   "eu": {
     "2022/0396/COD": {
@@ -102,7 +104,7 @@
       "sj": ["1757", "2694", "2693"],
       "dropLinks": { "wp": ["UC130"], "sj": ["423", "1761", "2443"] },
       "linkConfidence": "verified",
-      "note": "Digital Services Act (UE) 2022/2065 — właściwe polskie ustawy wdrażające UŚUDE: UC21/Druk 1757, UC141/Druk 2694 (Dz.U. 2026 poz. 1296), UC140/Druk 2693; wykluczono akty incydentalne (PKE, GPSR, AI Act, KRRiT)."
+      "note": "Digital Services Act (UE) 2022/2065 — właściwe polskie ustawy wdrażające UŚUDE: UC21/Druk 1757, UC141/Druk 2694 (Dz.U. 2026 poz. 1296), UC140/Druk 2693."
     },
     "2020/0374/COD": {
       "wp": ["UC27"],
@@ -114,7 +116,116 @@
       "wp": ["UC136", "UC155"],
       "sj": ["2277", "3261"],
       "linkConfidence": "verified",
-      "note": "Omnibus I ESG (UE) 2026/470 — polskie wdrożenia w ustawie o rachunkowości: UC136/Druk 2277 (Dz.U. 2026 poz. 333) oraz UC155/Druk 3261."
+      "note": "Omnibus I ESG (UE) 2026/470 — polskie wdrożenia w ustawie o rachunkowości: UC136/Druk 2277 (Dz.U. 2026 poz. 333) oraz UC155/Druk 3261 (podpisana 22.12.2026)."
+    },
+    "2021/0104/COD": {
+      "wp": ["UC14", "UC93", "UC136", "UC155"],
+      "sj": ["726", "1375", "2277", "3261"],
+      "linkConfidence": "verified",
+      "note": "CSRD (UE) 2022/2464 — polskie transpozycje w ustawie o rachunkowości: UC14/Druk 726 (Dz.U. 2024 poz. 1863) oraz nowelizacje Omnibus."
+    },
+    "2022/0051/COD": {
+      "wp": ["UC93", "UC136", "UC155"],
+      "sj": ["1375", "2277", "3261"],
+      "linkConfidence": "verified",
+      "note": "CSDDD (UE) 2024/1760 — dyrektywa o należytej staranności; termin transpozycji zmieniony przez Omnibus I na 26.07.2028."
+    },
+    "2021/0426/COD": {
+      "wp": ["UC178"],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "EPBD (UE) 2024/1275 — dyrektywa budynkowa (4 akty Poziomu 2 w UE, w Polsce m.in. UC178)."
+    },
+    "2021/0218/COD": {
+      "wp": ["UC106", "UC118"],
+      "sj": ["1746"],
+      "linkConfidence": "verified",
+      "note": "RED III (UE) 2023/2413 — odnawialne źródła energii (PL: Druk 1746 Dz.U. 2025 poz. 1535, UC106 biopaliwa, UC118 OZE)."
+    },
+    "2021/0211/COD": {
+      "wp": ["UC39"],
+      "sj": ["2822"],
+      "linkConfidence": "verified",
+      "note": "EU ETS / ETS2 (UE) 2023/959 — reforma systemu handlu uprawnieniami do emisji (PL: UC39 / Druk 2822 Dz.U. 2026 poz. 1157)."
+    },
+    "2021/0203/COD": {
+      "wp": ["UC77", "UC121", "UC174"],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "EED (UE) 2023/1791 — dyrektywa o efektywności energetycznej (PL: UC77, UC121, UC174)."
+    },
+    "2022/0099/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "Rozporządzenie F-gazowe (UE) 2024/573 — stosowane bezpośrednio (29 aktów wykonawczych/delegowanych UE)."
+    },
+    "2023/0077/COD": {
+      "wp": ["UC84"],
+      "sj": ["2150"],
+      "linkConfidence": "verified",
+      "note": "Reforma rynku energii elektrycznej EMD (UE) 2024/1711 — PL: UC84 / Druk 2150 (Dz.U. 2026 poz. 516)."
+    },
+    "2020/0265/COD": {
+      "wp": ["UC2", "UC131", "UC152"],
+      "sj": ["1424", "2064", "2529"],
+      "dropLinks": { "wp": ["UD490", "UC110"], "sj": ["2106"] },
+      "linkConfidence": "verified",
+      "note": "MiCA (UE) 2023/1114 — 37 aktów Poziomu 2 w UE; polskie projekty ustawy o rynku kryptoaktywów: UC2/1424, UC131/2064, UC152/2529 (po wetach Prezydenta)."
+    },
+    "2021/0239/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "AMLR (UE) 2024/1624 — unijne rozporządzenie AML stosowane bezpośrednio od 10.07.2027."
+    },
+    "2021/0240/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "AMLA (UE) 2024/1620 — Urząd UE ds. Przeciwdziałania Praniu Pieniędzy."
+    },
+    "2021/0250/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "AMLD6 (UE) 2024/1640 — dyrektywa AML (główny termin transpozycji 10.07.2027)."
+    },
+    "2023/0209/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "PSD3 — dyrektywa o usługach płatniczych podpisana przez PE i Radę UE 16.12.2026 (czeka na publikację w Dz.Urz. UE)."
+    },
+    "2023/0210/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "PSR — rozporządzenie o usługach płatniczych podpisane przez PE i Radę UE 16.12.2026 (czeka na publikację w Dz.Urz. UE)."
+    },
+    "2022/0341/COD": {
+      "wp": ["UC65"],
+      "sj": ["2101"],
+      "linkConfidence": "verified",
+      "note": "Instant Payments (UE) 2024/886 — płatności natychmiastowe w euro; PL: UC65 / Druk 2101 (Dz.U. 2026 poz. 340)."
+    },
+    "2021/0342/COD": {
+      "wp": ["UC96"],
+      "sj": ["2642"],
+      "linkConfidence": "verified",
+      "note": "CRR3 (UE) 2024/1623 — pakiet bankowy Bazylea III; PL: UC96 / Druk 2642 (Dz.U. 2026 poz. 1206)."
+    },
+    "2021/0341/COD": {
+      "wp": ["UC96"],
+      "sj": ["2642"],
+      "linkConfidence": "verified",
+      "note": "CRD6 (UE) 2024/1619 — dyrektywa bankowa Bazylea III; PL: UC96 / Druk 2642 (Dz.U. 2026 poz. 1206)."
+    },
+    "2023/0205/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "FiDA — projekt rozporządzenia UE o dostępie do danych finansowych (Open Finance)."
     }
   },
   "wplip": {
@@ -230,7 +341,114 @@
       "eu": ["2025/0045/COD", "2021/0104/COD", "2022/0051/COD", "2025/0044/COD"],
       "rclU": "https://legislacja.rcl.gov.pl/projekt/12412300",
       "linkConfidence": "verified",
-      "note": "Zweryfikowany tytuł RCL (10-07-2026): Projekt nowelizacji ustawy o rachunkowości (Omnibus I) → Druk 3261."
+      "note": "Zweryfikowany tytuł RCL (10-07-2026): Projekt nowelizacji ustawy o rachunkowości (Omnibus I) → Druk 3261 (podpisana 22.12.2026)."
+    },
+    "UC14": {
+      "sj": "726",
+      "eu": ["2021/0104/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12381804",
+      "linkConfidence": "verified",
+      "note": "Wdrożenie CSRD w ustawie o rachunkowości → Druk 726 (Dz.U. 2024 poz. 1863)."
+    },
+    "UC93": {
+      "sj": "1375",
+      "eu": ["2025/0044/COD", "2021/0104/COD", "2022/0051/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12397501",
+      "linkConfidence": "verified",
+      "note": "Odroczenie terminów raportowania CSRD (Stop-the-clock) → Druk 1375 (Dz.U. 2025 poz. 1020)."
+    },
+    "UC39": {
+      "sj": "2822",
+      "eu": ["2021/0211/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12397351",
+      "linkConfidence": "verified",
+      "note": "Wdrożenie ETS / pakietu klimatyczno-energetycznego → Druk 2822 (Dz.U. 2026 poz. 1157)."
+    },
+    "UC84": {
+      "sj": "2150",
+      "eu": ["2023/0077/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12396003",
+      "linkConfidence": "verified",
+      "note": "Reforma rynku energii elektrycznej (EMD 2024/1711) → Druk 2150 (Dz.U. 2026 poz. 516)."
+    },
+    "UC106": {
+      "sj": "",
+      "eu": ["2021/0218/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12406050",
+      "linkConfidence": "verified",
+      "note": "Nowelizacja ustawy o biokomponentach i biopaliwach ciekłych (RED III)."
+    },
+    "UC118": {
+      "sj": "",
+      "eu": ["2021/0218/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12410252",
+      "linkConfidence": "verified",
+      "note": "Nowelizacja ustawy o odnawialnych źródłach energii (RED III)."
+    },
+    "UC77": {
+      "sj": "",
+      "eu": ["2021/0203/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12402653",
+      "linkConfidence": "verified",
+      "note": "Nowelizacja ustawy o efektywności energetycznej (EED)."
+    },
+    "UC121": {
+      "sj": "",
+      "eu": ["2021/0203/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12410401",
+      "linkConfidence": "verified",
+      "note": "Nowelizacja Prawa energetycznego (EED)."
+    },
+    "UC174": {
+      "sj": "",
+      "eu": ["2021/0203/COD", "2021/0425/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12417408",
+      "linkConfidence": "verified",
+      "note": "Nowelizacja Prawa energetycznego (pakiet gazowo-wodorowy i EED)."
+    },
+    "UC2": {
+      "sj": "1424",
+      "eu": ["2020/0265/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12382311",
+      "blockedRclIds": ["12379866"],
+      "linkConfidence": "verified",
+      "note": "Naprawiono kolizję symbolu UC2 (12379866 dotyczył dostępności); oficjalne przekierowanie RM-0610-101-25 wskazuje 12382311 (23-02-2024, rynek kryptoaktywów / MiCA) → Druk 1424."
+    },
+    "UC131": {
+      "sj": "2064",
+      "eu": ["2020/0265/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12405051",
+      "blockedRclIds": ["12364812"],
+      "linkConfidence": "verified",
+      "note": "Naprawiono kolizję międzykadencyjną z 2022 r. (12364812 — WPR); oficjalne przekierowanie RM-0610-231-25 wskazuje 12405051 (09-12-2025, rynek kryptoaktywów / MiCA) → Druk 2064."
+    },
+    "UC152": {
+      "sj": "2529",
+      "eu": ["2020/0265/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12409950",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (06-05-2026): Projekt ustawy o rynku kryptoaktywów (MiCA) → Druk 2529."
+    },
+    "UC65": {
+      "sj": "2101",
+      "eu": ["2022/0341/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12391105",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (31-10-2024): System finansowy / Instant Payments → Druk 2101 (Dz.U. 2026 poz. 340)."
+    },
+    "UC75": {
+      "sj": "3163",
+      "eu": [],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12396501",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (07-04-2025): Nowelizacja ustawy o AML (GIIF / CRBR) → Druk 3163 (podpisana 22.12.2026)."
+    },
+    "UC96": {
+      "sj": "2642",
+      "eu": ["2021/0341/COD", "2021/0342/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12399111",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (20-06-2025): Prawo bankowe / CRR3 i CRD6 → Druk 2642 (Dz.U. 2026 poz. 1206)."
     }
   },
   "sejm": {
@@ -341,7 +559,86 @@
       "eu": ["2025/0045/COD", "2021/0104/COD", "2022/0051/COD", "2025/0044/COD"],
       "rclU": "https://legislacja.rcl.gov.pl/projekt/12412300",
       "linkConfidence": "verified",
-      "note": "Rządowy projekt nowelizacji ustawy o rachunkowości / Omnibus I (UC155, RM-0610-182-26)."
+      "note": "Ustawa podpisana 22.12.2026 r. — uproszczenia ESG w ustawie o rachunkowości / Omnibus I (UC155, RM-0610-182-26)."
+    },
+    "726": {
+      "wp": "UC14",
+      "eu": ["2021/0104/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12381804",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 6.12.2024 r. (Dz.U. 2024 poz. 1863) — transpozycja CSRD (UC14, RM-0610-74-24)."
+    },
+    "1375": {
+      "wp": "UC93",
+      "eu": ["2025/0044/COD", "2021/0104/COD", "2022/0051/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12397501",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 9.07.2025 r. (Dz.U. 2025 poz. 1020) — odroczenie CSRD Stop-the-clock (UC93, RM-0610-96-25)."
+    },
+    "1746": {
+      "wp": "UD162",
+      "eu": ["2021/0218/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12394351",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 9.10.2025 r. (Dz.U. 2025 poz. 1535) — morska energetyka wiatrowa / RED III (RM-0610-171-25)."
+    },
+    "2150": {
+      "wp": "UC84",
+      "eu": ["2023/0077/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12396003",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 13.03.2026 r. (Dz.U. 2026 poz. 516) — Prawo energetyczne / EMD (UC84, RM-0610-246-25)."
+    },
+    "2822": {
+      "wp": "UC39",
+      "eu": ["2021/0211/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12397351",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 31.07.2026 r. (Dz.U. 2026 poz. 1157) — wsparcie transformacji i ETS (UC39, RM-0610-33-26)."
+    },
+    "1424": {
+      "wp": "UC2",
+      "eu": ["2020/0265/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12382311",
+      "blockedRclIds": ["12379866"],
+      "linkConfidence": "verified",
+      "note": "Rządowy projekt ustawy o rynku kryptoaktywów / MiCA (UC2, RM-0610-101-25 → 12382311, weto Prezydenta 01.12.2025)."
+    },
+    "2064": {
+      "wp": "UC131",
+      "eu": ["2020/0265/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12405051",
+      "blockedRclIds": ["12364812"],
+      "linkConfidence": "verified",
+      "note": "Rządowy projekt ustawy o rynku kryptoaktywów / MiCA (UC131, RM-0610-231-25 → 12405051, weto Prezydenta 12.02.2026)."
+    },
+    "2529": {
+      "wp": "UC152",
+      "eu": ["2020/0265/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12409950",
+      "linkConfidence": "verified",
+      "note": "Rządowy projekt ustawy o rynku kryptoaktywów / MiCA (UC152, RM-0610-71-26 → 12409950, weto Prezydenta 11.06.2026)."
+    },
+    "2101": {
+      "wp": "UC65",
+      "eu": ["2022/0341/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12391105",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 23.01.2026 r. (Dz.U. 2026 poz. 340) — system finansowy / Instant Payments (UC65, RM-0610-228-25)."
+    },
+    "3163": {
+      "wp": "UC75",
+      "eu": [],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12396501",
+      "linkConfidence": "verified",
+      "note": "Ustawa podpisana 22.12.2026 r. — nowelizacja AML / GIIF / CRBR (UC75, RM-0610-147-26)."
+    },
+    "2642": {
+      "wp": "UC96",
+      "eu": ["2021/0341/COD", "2021/0342/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12399111",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 31.07.2026 r. (Dz.U. 2026 poz. 1206) — Prawo bankowe / CRR3 i CRD6 (UC96, RM-0610-76-26)."
     }
   }
 }
