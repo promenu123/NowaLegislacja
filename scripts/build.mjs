@@ -121,11 +121,11 @@ function renderShell({ standalone }) {
       </a>
       <nav class="main-nav" aria-label="Nawigacja główna">
         <a href="#/" data-r="">Start</a>
+        <a href="#/projekty" data-r="projekty">Wyszukiwarka</a>
         <a href="#/radar/przemysl" data-r="radar/przemysl">Przemysł</a>
         <a href="#/radar/cyber" data-r="radar/cyber">Cyber</a>
         <a href="#/radar/esg" data-r="radar/esg">ESG i Energia</a>
         <a href="#/radar/finanse" data-r="radar/finanse">Finanse</a>
-        <a href="#/projekty" data-r="projekty">Wyszukiwarka</a>
         <a href="#/kalendarz" data-r="kalendarz">Terminy</a>
       </nav>
       <button type="button" class="watch-pill" onclick="window.__openDrawer()">

@@ -235,77 +235,313 @@ window.__BOOT_APP__ = function () {
     '2025/0238/COD': 'ERDF Interreg Cohesion Fund EFRR Fundusz Spójności MFF 2028-2034',
     '2025/0847/COD': 'Military Mobility mobilność wojskowa transport sprzętu wojskowego',
   };
+
+  /* ---------- Unified Bilingual B2B Concept Graph (Single Source of Truth for PL ↔ EN Search) ---------- */
+  const LEGAL_CONCEPTS = [
+    {
+      id: 'ppwr', short: 'PPWR / Opakowania', label: 'PPWR — Opakowania i ROP', radar: 'przemysl',
+      primaryUids: ['eu:2022/0396/COD'],
+      relatedUids: ['wp:UC100', 'sejm:3310', 'wp:UD45', 'sejm:760', 'eu:2026/0399/COD'],
+      baseCelex: ['32025R0040'],
+      prefixes: ['ppw', 'opak', 'pack', 'rop', 'epr'],
+      terms: ['ppwr', 'rop', 'epr', '2025/40', '32025r0040', '2022/0396', 'opakowania', 'opakowanie', 'opakowan', 'packaging', 'rozszerzonej odpowiedzialnosci producenta', 'extended producer responsibility'],
+    },
+    {
+      id: 'cea', short: 'Circular Economy Act', label: 'Circular Economy Act (Gospodarka o obiegu zamkniętym)', radar: 'przemysl',
+      primaryUids: ['eu:2026/0399/COD'],
+      relatedUids: ['eu:2022/0396/COD', 'eu:2022/0095/COD'],
+      baseCelex: [],
+      prefixes: ['cea', 'circ'],
+      terms: ['cea', 'circular economy act', 'circular economy', 'gospodarce o obiegu zamknietym', '2026/0399'],
+    },
+    {
+      id: 'kaucja', short: 'System kaucyjny', label: 'System kaucyjny i ROP', radar: 'przemysl',
+      primaryUids: ['sejm:760', 'wp:UD45', 'wp:UC100'],
+      relatedUids: ['sejm:3310', 'eu:2022/0396/COD'],
+      baseCelex: [],
+      prefixes: ['kauc', 'butel', 'drs', 'depos'],
+      terms: ['system kaucyjny', 'kaucja', 'kaucyjny', 'kaucyjn', 'butelkomaty', 'deposit return scheme', 'drs'],
+    },
+    {
+      id: 'cbam', short: 'CBAM', label: 'CBAM — Podatek graniczny CO₂', radar: 'przemysl',
+      primaryUids: ['eu:2021/0214/COD'],
+      relatedUids: ['eu:2025/0039/COD', 'wp:UC38', 'sejm:1855'],
+      baseCelex: ['32023R0956', '32025R2083'],
+      prefixes: ['cba', 'carb'],
+      terms: ['cbam', '2023/956', '32023r0956', '2021/0214', '2025/2083', 'carbon border adjustment', 'podatek graniczny', 'dostosowywania cen na granicach'],
+    },
+    {
+      id: 'espr', short: 'ESPR / DPP', label: 'ESPR i Cyfrowy Paszport Produktu (DPP)', radar: 'przemysl',
+      primaryUids: ['eu:2022/0095/COD'],
+      relatedUids: ['sec:32026R1778', 'eu:2020/0353/COD'],
+      baseCelex: ['32024R1781'],
+      prefixes: ['esp', 'ekop', 'ecod', 'dpp', 'pasz'],
+      terms: ['espr', '2024/1781', '32024r1781', '2022/0095', 'ekoprojekt', 'ecodesign', 'dpp', 'cyfrowy paszport produktu', 'digital product passport', 'paszport produktu'],
+    },
+    {
+      id: 'eudr', short: 'EUDR / Wylesianie', label: 'EUDR — Przeciwdziałanie wylesianiu', radar: 'przemysl',
+      primaryUids: ['eu:2021/0366/COD'],
+      relatedUids: ['eu:2024/0249/COD', 'eu:2025/0329/COD', 'wp:UC101', 'sejm:3444'],
+      baseCelex: ['32023R1115'],
+      prefixes: ['eud', 'wyle', 'defo'],
+      terms: ['eudr', '2023/1115', '32023r1115', '2021/0366', 'wylesianie', 'wylesiania', 'wylesian', 'deforestation'],
+    },
+    {
+      id: 'baterie', short: 'Baterie', label: 'Rozporządzenie bateryjne (Baterie i zużyte baterie)', radar: 'przemysl',
+      primaryUids: ['eu:2020/0353/COD'],
+      relatedUids: ['wp:UC107', 'sejm:3262'],
+      baseCelex: ['32023R1542'],
+      prefixes: ['bat', 'akum'],
+      terms: ['baterie', 'bateria', 'bater', 'battery', 'batteries', '2023/1542', '32023r1542', '2020/0353', 'paszport baterii', 'akumulatory'],
+    },
+    {
+      id: 'reach', short: 'REACH / PFAS', label: 'REACH, PFAS i mikroplastik', radar: 'przemysl',
+      primaryUids: ['sec:32025R1988', 'sec:32024R2462', 'sec:32021R1297', 'sec:comit-D102503-03', 'eu:2023/0373/COD'],
+      relatedUids: [],
+      baseCelex: ['32006R1907'],
+      prefixes: ['rea', 'pfa', 'pfh', 'mikr', 'micr'],
+      terms: ['reach', '1907/2006', '32006r1907', 'pfas', 'pfhxa', 'substancje perfluoroalkilowe', 'wieczne chemikalia', 'forever chemicals', 'mikroplastik', 'microplastics'],
+    },
+    {
+      id: 'clp', short: 'CLP', label: 'CLP — Klasyfikacja i oznakowanie chemikaliów', radar: 'przemysl',
+      primaryUids: ['eu:2022/0432/COD'],
+      relatedUids: [],
+      baseCelex: ['32008R1272', '32024R2865'],
+      prefixes: ['clp'],
+      terms: ['clp', '1272/2008', '32008r1272', '2024/2865', '32024r2865', '2022/0432'],
+    },
+    {
+      id: 'fgazy', short: 'F-gazy / ODS', label: 'F-gazy i substancje zubożające ozon (ODS)', radar: 'esg',
+      primaryUids: ['eu:2022/0099/COD', 'eu:2022/0100/COD'],
+      relatedUids: [],
+      baseCelex: ['32024R0573', '32024R0590'],
+      prefixes: ['f-g', 'fga', 'fluo', 'ods'],
+      terms: ['f-gazy', 'f-gaz', 'fgazy', 'fgaz', 'f-gas', 'fluorowane gazy cieplarniane', 'fluorowan', 'czynniki chlodnicze', 'ozon', 'ods', '2024/573', '32024r0573', '2024/590', '32024r0590'],
+    },
+    {
+      id: 'maszyny', short: 'Maszyny (Machinery)', label: 'Rozporządzenie maszynowe (Machinery Regulation)', radar: 'przemysl',
+      primaryUids: ['eu:2021/0105/COD'],
+      relatedUids: [],
+      baseCelex: ['32023R1230'],
+      prefixes: ['masz', 'mach'],
+      terms: ['rozporzadzenie maszynowe', 'dyrektywa maszynowa', 'maszynowe', 'maszyny', 'maszyn', 'machinery', 'machinery regulation', '2023/1230', '32023r1230'],
+    },
+    {
+      id: 'gpsr', short: 'GPSR', label: 'GPSR — Ogólne bezpieczeństwo produktów', radar: 'przemysl',
+      primaryUids: ['eu:2021/0170/COD'],
+      relatedUids: [],
+      baseCelex: ['32023R0988'],
+      prefixes: ['gps'],
+      terms: ['gpsr', '2023/988', '32023r0988', '2021/0170', 'ogolne bezpieczenstwo produktow', 'general product safety'],
+    },
+    {
+      id: 'pld', short: 'PLD', label: 'PLD — Odpowiedzialność za produkt wadliwy', radar: 'przemysl',
+      primaryUids: ['eu:2022/0302/COD'],
+      relatedUids: [],
+      baseCelex: ['32024L2853'],
+      prefixes: ['pld'],
+      terms: ['pld', '2024/2853', '32024l2853', '2022/0302', 'odpowiedzialnosc za produkt wadliwy', 'product liability', 'szkody wyrzadzone przez produkt'],
+    },
+    {
+      id: 'cpr', short: 'CPR (Budownictwo)', label: 'CPR — Wyroby budowlane', radar: 'przemysl',
+      primaryUids: ['eu:2022/0094/COD'],
+      relatedUids: [],
+      baseCelex: ['32024R3110'],
+      prefixes: ['cpr', 'budow'],
+      terms: ['cpr', '2024/3110', '32024r3110', '2022/0094', 'wyroby budowlane', 'construction products', 'oznakowanie ce budownictwo'],
+    },
+    {
+      id: 'nzia', short: 'NZIA', label: 'NZIA — Przemysł neutralny emisyjnie', radar: 'esg',
+      primaryUids: ['eu:2023/0081/COD'],
+      relatedUids: [],
+      baseCelex: ['32024R1735'],
+      prefixes: ['nzi', 'net-z'],
+      terms: ['nzia', '2024/1735', '32024r1735', '2023/0081', 'net-zero industry', 'net-zero industry act', 'przemysl neutralny emisyjnie', 'czysta energia'],
+    },
+    {
+      id: 'crma', short: 'CRMA', label: 'CRMA — Surowce krytyczne', radar: 'przemysl',
+      primaryUids: ['eu:2023/0079/COD'],
+      relatedUids: ['wp:UC83'],
+      baseCelex: ['32024R1252'],
+      prefixes: ['crm', 'suro'],
+      terms: ['crma', '2024/1252', '32024r1252', '2023/0079', 'critical raw materials', 'surowce krytyczne'],
+    },
+    {
+      id: 'elv', short: 'ELV (Pojazdy)', label: 'ELV — Pojazdy wycofane z eksploatacji', radar: 'przemysl',
+      primaryUids: ['eu:2023/0284/COD'],
+      relatedUids: [],
+      baseCelex: ['32026R1738'],
+      prefixes: ['elv'],
+      terms: ['elv', '2026/1738', '32026r1738', '2023/0284', 'end-of-life vehicles', 'pojazdy wycofane z eksploatacji', 'recykling pojazdow'],
+    },
+    {
+      id: 'r2r', short: 'Prawo do naprawy', label: 'Prawo do naprawy (Right to Repair)', radar: 'przemysl',
+      primaryUids: ['eu:2023/0083/COD'],
+      relatedUids: ['wp:UC154'],
+      baseCelex: ['32024L1799'],
+      prefixes: ['r2r', 'napr'],
+      terms: ['r2r', '2024/1799', '32024l1799', '2023/0083', 'right to repair', 'prawo do naprawy', 'naprawa towarow'],
+    },
+    {
+      id: 'green_claims', short: 'Green Claims', label: 'Green Claims i walka z greenwashingiem', radar: 'esg',
+      primaryUids: ['eu:2023/0085/COD', 'eu:2022/0092/COD'],
+      relatedUids: [],
+      baseCelex: ['32024L0825'],
+      prefixes: ['gree', 'ekos'],
+      terms: ['green claims', 'greenwashing', 'oswiadczenia srodowiskowe', 'ekosciema', '2023/0085', '2024/825', '32024l0825'],
+    },
+    {
+      id: 'carbon_footprint', short: 'Ślad węglowy', label: 'Ślad węglowy (CBAM · Baterie · ESPR)', radar: 'esg',
+      primaryUids: ['eu:2021/0214/COD', 'eu:2020/0353/COD', 'eu:2022/0095/COD'],
+      relatedUids: ['sec:32026R1778'],
+      baseCelex: [],
+      prefixes: ['slad', 'carb'],
+      terms: ['slad weglowy', 'carbon footprint'],
+    },
+    {
+      id: 'cra', short: 'CRA / Podatności', label: 'CRA — Cyberodporność, podatności i SBOM', radar: 'cyber',
+      primaryUids: ['eu:2022/0272/COD'],
+      relatedUids: ['eu:2020/0359/COD', 'eu:2023/0109/COD', 'eu:2022/0032/COD'],
+      baseCelex: ['32024R2847'],
+      prefixes: ['cra', 'poda', 'vuln', 'sbom', 'cve', 'chip'],
+      terms: ['cra', '2024/2847', '32024r2847', '2022/0272', 'cyber resilience', 'odpornosci cybernetycznej', 'podatnosc', 'podatnosci', 'vulnerability', 'vulnerabilities', 'cve', 'sbom', 'cyber solidarity', 'chips act', 'polprzewodniki'],
+    },
+    {
+      id: 'nis2', short: 'NIS2 / KSC', label: 'NIS2 i Krajowy System Cyberbezpieczeństwa (KSC)', radar: 'cyber',
+      primaryUids: ['eu:2020/0359/COD'],
+      relatedUids: ['wp:UC32', 'sejm:1955'],
+      baseCelex: ['32022L2555'],
+      prefixes: ['nis', 'ksc', 'cybe'],
+      terms: ['nis2', 'nis 2', 'nis', 'ksc', '2022/2555', '32022l2555', '2020/0359', 'krajowego systemu cyberbezpieczenstwa', 'cyberbezpieczenstwo', 'cybersecurity', 'uc32'],
+    },
+    {
+      id: 'ai_act', short: 'AI Act', label: 'AI Act — Akt o sztucznej inteligencji', radar: 'cyber',
+      primaryUids: ['eu:2021/0106/COD'],
+      relatedUids: ['wp:UC71'],
+      baseCelex: ['32024R1689'],
+      prefixes: ['ai ', 'gpai', 'sztu'],
+      terms: ['ai act', 'ai-act', 'ai', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'gpai', 'ai office', 'uc71'],
+    },
+    {
+      id: 'dora', short: 'DORA', label: 'DORA — Operacyjna odporność cyfrowa', radar: 'cyber',
+      primaryUids: ['eu:2020/0266/COD'],
+      relatedUids: ['wp:UC11', 'sejm:1262'],
+      baseCelex: ['32022R2554'],
+      prefixes: ['dor'],
+      terms: ['dora', '2022/2554', '32022r2554', '2020/0266', 'operacyjnej odpornosci cyfrowej', 'digital operational resilience'],
+    },
+    {
+      id: 'eidas', short: 'eIDAS 2.0 / EUDI', label: 'eIDAS 2.0 i Portfel Tożsamości Cyfrowej (EUDI)', radar: 'cyber',
+      primaryUids: ['eu:2021/0136/COD'],
+      relatedUids: ['wp:UC122', 'wp:UD352', 'sejm:3400'],
+      baseCelex: ['32024R1183'],
+      prefixes: ['eida', 'e-id', 'eudi'],
+      terms: ['eidas', 'e-idas', 'eidas 2', 'eudi', 'eudi wallet', '2024/1183', '32024r1183', '2021/0136', 'portfel tozsamosci cyfrowej', 'digital identity wallet', 'uslugi zaufania'],
+    },
+    {
+      id: 'csrd', short: 'CSRD / ESG', label: 'CSRD i Omnibus I — Raportowanie ESG', radar: 'esg',
+      primaryUids: ['eu:2021/0104/COD'],
+      relatedUids: ['eu:2025/0045/COD', 'wp:UC155', 'sejm:3261', 'wp:UC136', 'sejm:2277'],
+      baseCelex: ['32022L2464'],
+      prefixes: ['csr', 'esg', 'esrs', 'omni'],
+      terms: ['csrd', '2022/2464', '32022l2464', '2021/0104', 'esg', 'esrs', 'sprawozdawczosci w zakresie zrownowazonego rozwoju'],
+    },
+    {
+      id: 'csddd', short: 'CSDDD', label: 'CSDDD — Należyta staranność w łańcuchu wartości', radar: 'esg',
+      primaryUids: ['eu:2022/0051/COD'],
+      relatedUids: ['eu:2025/0045/COD'],
+      baseCelex: ['32024L1760'],
+      prefixes: ['csdd', 'cs3d'],
+      terms: ['csddd', 'cs3d', '2024/1760', '32024l1760', '2022/0051', 'nalezytej starannosci'],
+    },
+    {
+      id: 'ets', short: 'ETS / ETS2', label: 'EU ETS i ETS2 — Handel emisjami CO₂', radar: 'esg',
+      primaryUids: ['eu:2021/0211/COD'],
+      relatedUids: ['wp:UC39'],
+      baseCelex: ['32023L0959'],
+      prefixes: ['ets'],
+      terms: ['ets', 'ets2', '2023/959', '32023l0959', '2021/0211', 'handlu uprawnieniami do emisji'],
+    },
+    {
+      id: 'red3', short: 'RED III / OZE', label: 'RED III — Energia odnawialna (OZE)', radar: 'esg',
+      primaryUids: ['eu:2021/0218/COD'],
+      relatedUids: ['wp:UC84', 'wp:UC106', 'wp:UC118'],
+      baseCelex: ['32023L2413'],
+      prefixes: ['red ', 'oze'],
+      terms: ['red iii', 'oze', '2023/2413', '32023l2413', '2021/0218', 'odnawialnych zrodel energii', 'odnawialn', 'renewable'],
+    },
+    {
+      id: 'epbd', short: 'EPBD / EED', label: 'EPBD i EED — Budynki i efektywność energetyczna', radar: 'esg',
+      primaryUids: ['eu:2021/0426/COD', 'eu:2021/0203/COD'],
+      relatedUids: ['wp:UC77'],
+      baseCelex: ['32024L1275', '32023L1791'],
+      prefixes: ['epb', 'eed'],
+      terms: ['epbd', '2024/1275', '32024l1275', '2021/0426', 'charakterystyki energetycznej budynkow', 'energy performance of buildings', 'eed', '2023/1791', '32023l1791', '2021/0203', 'efektywnosci energetycznej'],
+    },
+    {
+      id: 'mica', short: 'MiCA / Krypto', label: 'MiCA — Rynek kryptoaktywów', radar: 'finanse',
+      primaryUids: ['eu:2020/0265/COD'],
+      relatedUids: ['wp:UC2', 'wp:UC131', 'wp:UC152', 'sejm:1424', 'sejm:2064', 'sejm:2529'],
+      baseCelex: ['32023R1114'],
+      prefixes: ['mic', 'kryp'],
+      terms: ['mica', 'micar', '2023/1114', '32023r1114', '2020/0265', 'kryptoaktywa', 'kryptoaktyw', 'crypto-assets'],
+    },
+    {
+      id: 'aml', short: 'AML / AMLA', label: 'Pakiet AML / AMLR / AMLA — Przeciwdziałanie praniu pieniędzy', radar: 'finanse',
+      primaryUids: ['eu:2021/0239/COD', 'eu:2021/0240/COD', 'eu:2021/0250/COD'],
+      relatedUids: ['wp:UC75', 'sejm:3163'],
+      baseCelex: ['32024R1624', '32024R1620', '32024L1640'],
+      prefixes: ['aml'],
+      terms: ['aml', 'amlr', 'amla', 'amld6', '2024/1624', '32024r1624', '2024/1620', '32024r1620', '2024/1640', '32024l1640', '2021/0239', '2021/0240', '2021/0250', 'praniu pieniedzy'],
+    },
+    {
+      id: 'psd3', short: 'PSD3 / PSR', label: 'PSD3, PSR i Płatności natychmiastowe', radar: 'finanse',
+      primaryUids: ['eu:2023/0209/COD', 'eu:2023/0210/COD'],
+      relatedUids: ['eu:2022/0341/COD'],
+      baseCelex: ['32024R0886'],
+      prefixes: ['psd', 'psr'],
+      terms: ['psd3', 'psr', '2023/0209', '2023/0210', '2024/886', 'uslug platniczych', 'payment services', 'instant payments'],
+    },
+    {
+      id: 'crr3', short: 'CRR3 / CRD6', label: 'CRR3 / CRD6 — Pakiet bankowy Bazylea III', radar: 'finanse',
+      primaryUids: ['eu:2021/0342/COD', 'eu:2021/0341/COD'],
+      relatedUids: ['wp:UC96'],
+      baseCelex: ['32024R1623', '32024L1619'],
+      prefixes: ['crr', 'crd'],
+      terms: ['crr3', 'crd6', '2024/1623', '32024r1623', '2024/1619', '32024l1619', '2021/0342', '2021/0341', 'wymogow kapitalowych', 'basel iii'],
+    },
+    {
+      id: 'fida', short: 'FiDA', label: 'FiDA — Open Finance (dostęp do danych finansowych)', radar: 'finanse',
+      primaryUids: ['eu:2023/0205/COD'],
+      relatedUids: [],
+      baseCelex: [],
+      prefixes: ['fid'],
+      terms: ['fida', '2023/0205', 'open finance', 'dostepu do danych finansowych'],
+    },
+  ];
+  const CONCEPT_BY_ID = new Map(LEGAL_CONCEPTS.map(c => [c.id, c]));
+
   const SEARCH_SYNONYMS = {
-    nis2: ['nis2', 'nis 2', '2022/2555', '32022l2555', '2020/0359', 'krajowego systemu cyberbezpieczenstwa', 'uc32'],
-    'nis 2': ['nis2', 'nis 2', '2022/2555', '32022l2555', '2020/0359', 'krajowego systemu cyberbezpieczenstwa', 'uc32'],
-    ksc: ['ksc', 'krajowego systemu cyberbezpieczenstwa', '2022/2555', '2020/0359', 'uc32', '1955'],
-    baterie: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
-    bateria: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
-    battery: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
-    batteries: ['bater', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
-    ppwr: ['ppwr', '2025/40', '32025r0040', '2022/0396', 'opakowan', 'uc100'],
-    rop: ['rop', 'epr', 'uc100', '2022/0396', '2026/0399', 'rozszerzonej odpowiedzialnosci producenta', 'extended producer responsibility', 'opakowan'],
-    epr: ['rop', 'epr', 'uc100', '2022/0396', '2026/0399', 'rozszerzonej odpowiedzialnosci producenta', 'extended producer responsibility'],
-    kaucja: ['kaucyjn', 'kaucj', 'opakowan', 'ppwr', 'uc100'],
-    kaucyjny: ['kaucyjn', 'kaucj', 'opakowan', 'ppwr', 'uc100'],
-    opakowania: ['opakowan', 'packaging', 'ppwr', 'uc100', '2022/0396'],
-    opakowanie: ['opakowan', 'packaging', 'ppwr', 'uc100', '2022/0396'],
-    packaging: ['opakowan', 'packaging', 'ppwr', '2022/0396'],
-    cra: ['cra', '2024/2847', '32024r2847', '2022/0272', 'cyber resilience', 'odpornosci cybernetycznej'],
-    podatnosc: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'odpornosci cybernetycznej', 'cyberbezpieczenstw'],
-    podatnosci: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'odpornosci cybernetycznej', 'cyberbezpieczenstw'],
-    vulnerability: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'cyber resilience', 'cybersecurity'],
-    vulnerabilities: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'cyber resilience', 'cybersecurity'],
-    nzia: ['nzia', '2024/1735', '32024r1735', '2023/0081', 'net-zero industry', 'neutralny emisyjnie'],
-    gpsr: ['gpsr', '2023/988', '32023r0988', '2021/0170', 'ogolnego bezpieczenstwa produktow', 'general product safety'],
-    dora: ['dora', '2022/2554', '32022r2554', '2020/0266', 'operacyjnej odpornosci cyfrowej', 'digital operational resilience'],
-    'ai act': ['ai act', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'uc71'],
-    ai: ['ai act', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'gpai', 'uc71'],
-    cbam: ['cbam', '2023/956', '32023r0956', '2021/0214', '2025/2083', 'dostosowywania cen na granicach'],
-    eudr: ['eudr', '2023/1115', '32023r1115', '2021/0366', 'wylesian', 'deforestation'],
-    wylesianie: ['wylesian', 'deforestation', 'eudr', '2023/1115', '2021/0366'],
-    espr: ['espr', '2024/1781', '32024r1781', '2022/0095', 'ekoprojekt', 'ecodesign'],
-    ekoprojekt: ['ekoprojekt', 'ecodesign', 'espr', '2024/1781', '2022/0095'],
-    reach: ['reach', '1907/2006', '32006r1907'],
-    clp: ['clp', '1272/2008', '32008r1272', '2024/2865', '32024r2865', '2022/0432'],
-    'f-gazy': ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
-    'f-gaz': ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
-    fgazy: ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
-    fgaz: ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
-    csrd: ['csrd', '2022/2464', '32022l2464', '2021/0104', 'sprawozdawczosci w zakresie zrownowazonego rozwoju'],
-    csddd: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
-    cs3d: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
-    ets: ['ets', 'ets2', '2023/959', '32023l0959', '2021/0211', 'handlu uprawnieniami do emisji'],
-    ets2: ['ets', 'ets2', '2023/959', '32023l0959', '2021/0211', 'handlu uprawnieniami do emisji'],
-    eed: ['eed', '2023/1791', '32023l1791', '2021/0203', 'efektywnosci energetycznej'],
-    'red iii': ['red iii', '2023/2413', '32023l2413', '2021/0218', 'odnawialnych zrodel energii'],
-    mica: ['mica', 'micar', '2023/1114', '32023r1114', '2020/0265', 'kryptoaktyw', 'crypto-assets'],
-    micar: ['mica', 'micar', '2023/1114', '32023r1114', '2020/0265', 'kryptoaktyw', 'crypto-assets'],
-    kryptoaktywa: ['kryptoaktyw', 'mica', '2023/1114', '2020/0265'],
-    aml: ['amlr', 'amla', 'amld6', '2024/1624', '2024/1620', '2024/1640', 'praniu pieniedzy'],
-    amlr: ['amlr', '2024/1624', '32024r1624', '2021/0239', 'praniu pieniedzy'],
-    amla: ['amla', '2024/1620', '32024r1620', '2021/0240'],
-    amld6: ['amld6', '2024/1640', '32024l1640', '2021/0250'],
-    psd3: ['psd3', '2023/0209', 'uslug platniczych', 'payment services'],
-    psr: ['psr', '2023/0210', 'uslug platniczych', 'payment services'],
-    fida: ['fida', '2023/0205', 'open finance', 'dostepu do danych finansowych'],
-    crr3: ['crr3', '2024/1623', '32024r1623', '2021/0342', 'wymogow kapitalowych'],
-    crd6: ['crd6', '2024/1619', '32024l1619', '2021/0341'],
     ied: ['ied', '2022/0104', 'emisji przemyslowych', 'industrial emissions'],
     dsa: ['dsa', '2020/0361', 'uslugach cyfrowych', 'digital services'],
     dma: ['dma', '2020/0374', 'rynkach cyfrowych', 'digital markets'],
     cer: ['cer', '2020/0365', 'podmiotow krytycznych', 'critical entities'],
-    epbd: ['epbd', '2024/1275', '32024l1275', '2021/0426', 'charakterystyki energetycznej budynkow', 'energy performance of buildings'],
     ehds: ['ehds', '2022/0140', '2025/327', 'przestrzeni danych dotyczacych zdrowia', 'health data space'],
-    cea: ['cea', '2026/0399', 'circular economy', 'gospodarce o obiegu zamknietym'],
-    oze: ['oze', 'odnawialn', 'renewable', '2021/0218'],
     paliwa: ['paliw', 'fuel', 'fuels'],
     paliwo: ['paliw', 'fuel', 'fuels'],
     fuel: ['paliw', 'fuel', 'fuels'],
     fuels: ['paliw', 'fuel', 'fuels'],
-    cyberbezpieczenstwo: ['cyberbezpieczenstw', 'cybersecurity', 'nis2', 'ksc', 'cra', 'dora'],
-    cybersecurity: ['cyberbezpieczenstw', 'cybersecurity', 'nis2', 'ksc', 'cra', 'dora'],
+    enisa: ['enisa', 'cyberbezpieczenstw', 'cra', 'nis2'],
   };
+  for (const con of LEGAL_CONCEPTS) {
+    const coreTerms = con.terms.slice(0, 10);
+    for (const term of con.terms) {
+      if (!SEARCH_SYNONYMS[term]) SEARCH_SYNONYMS[term] = [];
+      for (const ct of coreTerms) {
+        if (!SEARCH_SYNONYMS[term].includes(ct)) SEARCH_SYNONYMS[term].push(ct);
+      }
+    }
+  }
 
   const DG_PL = {
     ENV: 'DG ENV · Środowisko', CLIMA: 'DG CLIMA · Działania w dziedzinie klimatu', ENER: 'DG ENER · Energia',
@@ -1153,8 +1389,12 @@ window.__BOOT_APP__ = function () {
     const isCouncilImpl = isCouncilImplAct(s);
     const isRts = isRtsAct(s);
     const isIts = isItsAct(s);
-    const stageKey = s.st === 'OBJECTED' ? 'stopped' : (isPub ? 'published' : 'sec_work');
-    const pastEvDates = (s.ev || []).map(e => e[0]).filter(dt => dt && dt <= TODAY);
+    const evList = s.ev || [];
+    const fbEv = evList.find(e => e[1] === 'DA_PUBLIC_FEEDBACK');
+    const hasAdoptedEv = evList.some(e => e[1] === 'DA_ADOPTED' || e[1] === 'DA_PUBLIC_FEEDBACK_END');
+    const isRegDelConsult = !isPub && s.st !== 'OBJECTED' && !hasAdoptedEv && !!(s.fbOpen || (fbEv && fbEv[0] && ((Date.parse(TODAY) - Date.parse(fbEv[0])) / 86400000) <= 35));
+    const stageKey = s.st === 'OBJECTED' ? 'stopped' : (isPub ? 'published' : (isRegDelConsult ? 'consult' : 'sec_work'));
+    const pastEvDates = evList.map(e => e[0]).filter(dt => dt && dt <= TODAY);
     const safeDate = (!isPub && s.d && s.d > TODAY) ? (pastEvDates[pastEvDates.length - 1] || '') : (s.d || '');
     const futurePlanDate = s.planD || (!isPub && s.d && s.d > TODAY ? s.d : '');
     ALL.push({
@@ -1163,6 +1403,7 @@ window.__BOOT_APP__ = function () {
       href: '#/akt/' + encodeURIComponent(sid),
       ext: false,
       code: s.cc || s.c,
+      ownActShort: actShortNum(s.c),
       typeLabel: isRts ? 'Standard RTS (ESA)' : (isIts ? 'Standard ITS (ESA)' : (s.k === 'del' ? 'Akt delegowany' : (isCouncilImpl ? 'Akt wykonawczy Rady' : 'Akt wykonawczy'))),
       typeCls: s.k === 'del' ? 'del' : 'impl',
       sub: [isRts ? 'Art. 10–14 rozp. ESA · RTS' : (isIts ? 'Art. 15 rozp. ESA · ITS (bez komitologii)' : (s.k === 'del' ? 'Art. 290 TFUE' : (isCouncilImpl ? 'Art. 291 ust. 2 TFUE · Rada UE' : 'Art. 291 TFUE'))), s.proc ? 'akt bazowy: ' + s.proc : (s.bCode || s.base || '')].filter(Boolean).join(' · '),
@@ -1303,6 +1544,65 @@ window.__BOOT_APP__ = function () {
       raw: x,
     });
   }
+  for (const m of (D.ministerial || [])) {
+    const isOrd = m.kind === 'ordinance';
+    ALL.push({
+      uid: 'min:' + m.id,
+      kind: 'min',
+      href: m.u,
+      ext: true,
+      code: m.code || m.org,
+      typeLabel: isOrd ? `Rozporządzenie ${m.org}` : `Projekt ${m.org}`,
+      typeCls: isOrd ? 'pl-law' : 'pl-reg',
+      sub: [m.org, m.sector || ''].filter(Boolean).join(' · '),
+      title: cleanWorkTitle(m.t || ''),
+      titleEn: '',
+      date: m.d || '',
+      year: (m.d || '').slice(0, 4),
+      deadline: '',
+      stageKey: isOrd ? 'published' : 'pl_gov',
+      actTypeKey: 'pl_reg',
+      dg: '',
+      stTxt: m.st || (isOrd ? 'Opublikowane (Dz.U.)' : 'Projekt resortowy'),
+      stDot: isOrd ? 'green' : 'amber',
+      open: !isOrd,
+      hasHys: false,
+      hasPl: true,
+      hasEuPlLink: false,
+      hayPl: norm(`${m.code || ''} ${m.org || ''} ${m.t || ''} ${m.st || ''} rozporzadzenie ministerialne projekt`),
+      hayEn: '',
+      raw: m,
+    });
+  }
+  for (const g of (D.guidance || [])) {
+    ALL.push({
+      uid: 'guid:' + g.id,
+      kind: 'guid',
+      href: g.u,
+      ext: true,
+      code: g.org || 'UE',
+      typeLabel: 'Wytyczne UE',
+      typeCls: 'impl',
+      sub: [g.org, g.tag || ''].filter(Boolean).join(' · '),
+      title: g.t || '',
+      titleEn: g.t || '',
+      date: g.d || '',
+      year: (g.d || '').slice(0, 4),
+      deadline: '',
+      stageKey: 'published',
+      actTypeKey: 'guidance',
+      dg: g.org || '',
+      stTxt: g.st || 'Wytyczne oficjalne',
+      stDot: 'blue',
+      open: false,
+      hasHys: false,
+      hasPl: false,
+      hasEuPlLink: false,
+      hayPl: norm(`${g.org || ''} ${g.tag || ''} ${g.t || ''} ${g.sum || ''} wytyczne guidance`),
+      hayEn: norm(`${g.org || ''} ${g.tag || ''} ${g.t || ''} ${g.sum || ''} guidance guidelines`),
+      raw: g,
+    });
+  }
   const PL_ALIASES = {
     'wp:UC100': 'ROP PPWR EPR opakowania kaucja kaucyjny rozszerzona odpowiedzialność producenta',
     'wp:UC101': 'EUDR wylesianie deforestation',
@@ -1319,10 +1619,50 @@ window.__BOOT_APP__ = function () {
     const t = norm(s).replace(/[/.\-]+/g, ' ').replace(/\s+/g, ' ').trim();
     return t ? ` ${t} ` : '';
   };
+
+  // Pre-build lookup maps from LEGAL_CONCEPTS for unified alias & primary-act injection
+  const primaryConceptsByUid = new Map();
+  const relatedConceptsByUid = new Map();
+  const conceptsByBaseCelex = new Map();
+  for (const con of LEGAL_CONCEPTS) {
+    for (const u of con.primaryUids || []) {
+      if (!primaryConceptsByUid.has(u)) primaryConceptsByUid.set(u, []);
+      primaryConceptsByUid.get(u).push(con);
+    }
+    for (const u of con.relatedUids || []) {
+      if (!relatedConceptsByUid.has(u)) relatedConceptsByUid.set(u, []);
+      relatedConceptsByUid.get(u).push(con);
+    }
+    for (const bx of con.baseCelex || []) {
+      const k = String(bx).toUpperCase();
+      if (!conceptsByBaseCelex.has(k)) conceptsByBaseCelex.set(k, []);
+      conceptsByBaseCelex.get(k).push(con);
+    }
+  }
+
   for (const it of ALL) {
-    if (!it.aliasNorm && PL_ALIASES[it.uid]) {
-      it.aliasNorm = norm(PL_ALIASES[it.uid]);
-      it.hayPl = `${it.hayPl} ${it.aliasNorm}`;
+    it.ownPadAlias = it.aliasNorm ? padNorm(it.aliasNorm) : (PL_ALIASES[it.uid] ? padNorm(PL_ALIASES[it.uid]) : '');
+    const extraAlias = [];
+    if (!it.aliasNorm && PL_ALIASES[it.uid]) extraAlias.push(PL_ALIASES[it.uid]);
+    const pCons = primaryConceptsByUid.get(it.uid) || [];
+    const rCons = relatedConceptsByUid.get(it.uid) || [];
+    const bKey = String(it.raw?.base || '').toUpperCase();
+    const bCons = bKey ? (conceptsByBaseCelex.get(bKey) || []) : [];
+    it.primaryConcepts = new Set(pCons.map(c => c.id));
+    it.conceptIds = new Set([...pCons, ...rCons, ...bCons].map(c => c.id));
+    for (const c of [...pCons, ...rCons]) extraAlias.push(c.terms.join(' '));
+    if (extraAlias.length) {
+      const addNorm = norm(extraAlias.join(' '));
+      it.aliasNorm = it.aliasNorm ? `${it.aliasNorm} ${addNorm}` : addNorm;
+      it.hayPl = `${it.hayPl} ${addNorm}`;
+      if (it.hayEn) it.hayEn = `${it.hayEn} ${addNorm}`;
+    }
+    if (bCons.length) {
+      const bNorm = norm(bCons.map(c => c.terms.slice(0, 6).join(' ')).join(' '));
+      if (bNorm) {
+        it.hayPl = `${it.hayPl} ${bNorm}`;
+        if (it.hayEn) it.hayEn = `${it.hayEn} ${bNorm}`;
+      }
     }
     it.nCode = norm(it.code);
     it.nCodeCompact = it.nCode.replace(/[^a-z0-9]/g, '');
@@ -1337,6 +1677,55 @@ window.__BOOT_APP__ = function () {
     it.padAlias = it.aliasNorm ? padNorm(it.aliasNorm) : '';
   }
   ALL.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  /* ---------- Inverted Prefix-3/4 & Word Index (Zero-Lag < 3 ms Search Engine) ---------- */
+  const uidToIdx = new Map();
+  const wordIdxRaw = new Map();
+  const pref3IdxRaw = new Map();
+  const pref4IdxRaw = new Map();
+  const conceptDocRaw = new Map();
+  const addIdxHit = (map, key, docIdx) => {
+    let arr = map.get(key);
+    if (!arr) { arr = [docIdx]; map.set(key, arr); }
+    else if (arr[arr.length - 1] !== docIdx) arr.push(docIdx);
+  };
+  for (let i = 0; i < ALL.length; i++) {
+    const it = ALL[i];
+    uidToIdx.set(it.uid, i);
+    if (it.conceptIds) {
+      for (const cid of it.conceptIds) addIdxHit(conceptDocRaw, cid, i);
+    }
+    const ws = it.padAll.trim().split(' ');
+    for (let j = 0; j < ws.length; j++) {
+      const w = ws[j];
+      if (!w) continue;
+      addIdxHit(wordIdxRaw, w, i);
+      if (w.length >= 3) addIdxHit(pref3IdxRaw, w.slice(0, 3), i);
+      if (w.length >= 4) addIdxHit(pref4IdxRaw, w.slice(0, 4), i);
+    }
+    if (it.nCodeCompact && it.nCodeCompact.length >= 3) {
+      addIdxHit(wordIdxRaw, it.nCodeCompact, i);
+      addIdxHit(pref3IdxRaw, it.nCodeCompact.slice(0, 3), i);
+      if (it.nCodeCompact.length >= 4) addIdxHit(pref4IdxRaw, it.nCodeCompact.slice(0, 4), i);
+    }
+    if (it.ownActShort) {
+      const parts = it.ownActShort.split('/');
+      for (const p of parts) {
+        if (p.length >= 3) addIdxHit(pref3IdxRaw, p.slice(0, 3), i);
+        if (p.length >= 4) addIdxHit(pref4IdxRaw, p.slice(0, 4), i);
+        if (p) addIdxHit(wordIdxRaw, p, i);
+      }
+    }
+  }
+  const wordIndex = new Map();
+  for (const [k, arr] of wordIdxRaw.entries()) wordIndex.set(k, Int32Array.from(arr));
+  const prefix3Index = new Map();
+  for (const [k, arr] of pref3IdxRaw.entries()) prefix3Index.set(k, Int32Array.from(arr));
+  const prefix4Index = new Map();
+  for (const [k, arr] of pref4IdxRaw.entries()) prefix4Index.set(k, Int32Array.from(arr));
+  const conceptDocSets = new Map();
+  for (const [k, arr] of conceptDocRaw.entries()) conceptDocSets.set(k, Int32Array.from(arr));
+  const prefBucket = w => (w.length >= 4 ? prefix4Index.get(w.slice(0, 4)) : (w.length === 3 ? prefix3Index.get(w) : null)) || null;
 
   /* ---------- Persistent Watchlist & Alert Subscriptions ---------- */
   const STORE_KEY = 'nl_watch_v5';
@@ -1380,8 +1769,9 @@ window.__BOOT_APP__ = function () {
     renderDrawer();
     $$(`[data-w="${CSS.escape(uid)}"]`).forEach(b => {
       const on = isWatched(uid);
-      b.classList.toggle('dark', on);
-      b.textContent = on ? 'Obserwujesz ✓' : 'Obserwuj';
+      if (b.classList.contains('rrow-watch-btn')) b.classList.toggle('on', on);
+      else b.classList.toggle('dark', on);
+      b.textContent = on ? 'Obserwujesz ✓' : (b.dataset.wLabel || 'Obserwuj');
     });
   }
   function addWatchMany(uids) {
@@ -1396,11 +1786,108 @@ window.__BOOT_APP__ = function () {
     renderDrawer();
     for (const uid of uids || []) {
       $$(`[data-w="${CSS.escape(uid)}"]`).forEach(b => {
-        b.classList.add('dark');
+        if (b.classList.contains('rrow-watch-btn')) b.classList.add('on');
+        else b.classList.add('dark');
         b.textContent = 'Obserwujesz ✓';
       });
     }
     return added;
+  }
+
+  /* ---------- Recent Searches, Source Badges & Contextual Regulatory Package Banners ---------- */
+  const RECENT_Q_KEY = 'signa_recent_q_v1';
+  const QUICK_TOPICS = [
+    { label: 'PPWR', q: 'PPWR' },
+    { label: 'CBAM', q: 'CBAM' },
+    { label: 'ESPR / DPP', q: 'ESPR' },
+    { label: 'EUDR', q: 'EUDR' },
+    { label: 'CRA', q: 'CRA' },
+    { label: 'AI Act', q: 'AI Act' },
+    { label: 'NIS2 / KSC', q: 'NIS2' },
+    { label: 'DORA', q: 'DORA' },
+    { label: 'CSRD / ESG', q: 'CSRD' },
+    { label: 'MiCA', q: 'MiCA' },
+    { label: 'F-gazy', q: 'F-gazy' },
+    { label: 'Maszyny', q: 'Maszynowe' },
+  ];
+  function getRecentSearches() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(RECENT_Q_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter(x => typeof x === 'string' && x.trim().length >= 2).slice(0, 5) : [];
+    } catch { return []; }
+  }
+  function pushRecentSearch(q) {
+    const clean = String(q || '').trim().slice(0, 64);
+    if (clean.length < 2) return;
+    const prev = getRecentSearches().filter(x => x.toLowerCase() !== clean.toLowerCase());
+    try { localStorage.setItem(RECENT_Q_KEY, JSON.stringify([clean, ...prev].slice(0, 5))); } catch {}
+  }
+  function clearRecentSearches() {
+    try { localStorage.removeItem(RECENT_Q_KEY); } catch {}
+  }
+  function itemSourceLabel(it, compact = false) {
+    if (it.kind === 'eu') return compact ? 'UE' : 'Unia Europejska';
+    if (it.kind === 'sec') {
+      if (isRtsAct(it.raw)) return compact ? 'Standard RTS (ESA)' : 'ESA / KE · Standard RTS';
+      if (isItsAct(it.raw)) return compact ? 'Standard ITS (ESA)' : 'ESA / KE · Standard ITS';
+      if (it.raw?.k === 'del') return compact ? 'Akt delegowany UE' : 'KE · akt delegowany';
+      if (isCouncilImplAct(it.raw)) return compact ? 'Akt wyk. Rady UE' : 'Rada UE · akt wykonawczy';
+      return compact ? 'Akt wykonawczy UE' : 'KE · akt wtórny';
+    }
+    if (it.kind === 'wp') return compact ? 'Wykaz RM' : 'Rząd · Wykaz RM';
+    if (it.kind === 'sejm') return 'Sejm RP';
+    if (it.kind === 'min') return compact ? (it.raw?.org || 'Resort PL') : `Resort PL · ${it.raw?.org || 'projekt'}`;
+    if (it.kind === 'guid') return compact ? `Wytyczne ${it.raw?.org || 'UE'}` : `Wytyczne UE · ${it.raw?.org || 'agencja'}`;
+    return 'Rejestr';
+  }
+  function itemSourceCls(it) {
+    return (it.kind === 'eu' || it.kind === 'sec' || it.kind === 'guid') ? 'eu' : 'pl';
+  }
+  function renderConceptBanner(concept, compact = false) {
+    if (!concept) return '';
+    const byUid = u => {
+      const idx = uidToIdx.get(u);
+      return idx != null ? ALL[idx] : null;
+    };
+    const primaryItem = (concept.primaryUids || []).map(byUid).find(Boolean) || null;
+    const plCandidates = [...(concept.primaryUids || []), ...(concept.relatedUids || [])];
+    const plItem = plCandidates.filter(u => u.startsWith('sejm:') || u.startsWith('wp:')).map(byUid).find(Boolean) || null;
+    const docIdxArr = conceptDocSets.get(concept.id);
+    let l2Count = 0;
+    if (docIdxArr) {
+      for (let i = 0; i < docIdxArr.length; i++) {
+        if (ALL[docIdxArr[i]]?.kind === 'sec') l2Count++;
+      }
+    }
+    const radarMeta = concept.radar ? RADAR_DEFS[concept.radar] : null;
+    if (compact) {
+      return `<div class="dd-concept">
+        <div class="dd-concept-l">
+          <span class="dd-concept-k">Pakiet</span>
+          <strong>${esc(concept.label)}</strong>
+        </div>
+        <div class="dd-concept-links">
+          ${primaryItem ? `<a href="${esc(primaryItem.href)}" ${primaryItem.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(primaryItem.code)}</a>` : ''}
+          ${plItem && plItem.uid !== primaryItem?.uid ? `<a href="${esc(plItem.href)}">${esc(plItem.code)}</a>` : ''}
+          ${radarMeta ? `<a href="#/radar/${esc(concept.radar)}">Radar →</a>` : ''}
+        </div>
+      </div>`;
+    }
+    return `<div class="concept-banner">
+      <div class="concept-banner-main">
+        <span class="concept-banner-eyebrow">Pakiet regulacyjny UE ↔ PL</span>
+        <div class="concept-banner-title">${esc(concept.label)}</div>
+        <div class="concept-banner-meta">
+          ${primaryItem ? `<span>Akt bazowy: <a href="${esc(primaryItem.href)}" ${primaryItem.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(primaryItem.code)}</a></span>` : ''}
+          ${plItem && plItem.uid !== primaryItem?.uid ? `<span>Polska: <a href="${esc(plItem.href)}">${esc(plItem.code)}</a></span>` : ''}
+          ${l2Count ? `<span>Akty wyk./del.: <b>${l2Count}</b></span>` : ''}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        ${primaryItem ? `<a class="btn sm" href="${esc(primaryItem.href)}" ${primaryItem.ext ? 'target="_blank" rel="noopener"' : ''}>Otwórz akt główny</a>` : ''}
+        ${radarMeta ? `<a class="btn dark sm" href="#/radar/${esc(concept.radar)}">Radar: ${esc(radarMeta.shortTitle)} →</a>` : ''}
+      </div>
+    </div>`;
   }
 
   function renderBreadcrumbs(items, rightHtml = '') {
@@ -1581,7 +2068,19 @@ window.__BOOT_APP__ = function () {
     'rop', 'epr', 'cra', 'dora', 'ai', 'ksc', 'cbam', 'eudr', 'espr', 'reach', 'clp',
     'ied', 'nis', 'nis2', 'dsa', 'dma', 'cer', 'csrd', 'csddd', 'cs3d', 'epbd', 'ehds',
     'cea', 'vat', 'cit', 'pit', 'oze', 'bdo', 'kpo', 'tk', 'ue', 'ke', 'pe', 'rm',
+    'gpsr', 'pld', 'cpr', 'nzia', 'crma', 'elv', 'r2r', 'dpp', 'drs', 'ods', 'cve',
+    'sbom', 'eudi', 'aml', 'amlr', 'amla', 'psd3', 'psr', 'crr3', 'crd6', 'fida', 'mica',
+    'ets', 'ets2', 'eed', 'esg',
   ]);
+  const LEGAL_STOP_WORDS = new Set([
+    'rozporzadzenie', 'rozporzadzenia', 'rozporzadzeniu', 'dyrektywa', 'dyrektywy', 'dyrektywie',
+    'decyzja', 'decyzji', 'projekt', 'projekty', 'projektu', 'ustawa', 'ustawy', 'ustawie', 'ustaw',
+    'uchwala', 'uchwaly', 'zmiana', 'zmianie', 'zmieniajace', 'zmieniajaca', 'sprawie', 'niektorych',
+    'innych', 'parlamentu', 'europejskiego', 'rady', 'komisji', 'realizacji', 'realizacja', 'realizacje',
+    'artykul', 'artykulu', 'art', 'drogowym', 'drogowego', 'droga', 'drogi', 'macedonia', 'macedonii',
+    'regulation', 'directive', 'decision', 'proposal', 'amending', 'concerning', 'parliament', 'council', 'commission',
+  ]);
+  const AMEND_CLAUSE_RX = /\s(?:zmieniajac\w*|o zmianie|uchylajac\w*|amending|repealing)\s/;
   const PL_OSC_SUFFIXES = ['osciami', 'osciach', 'osciom', 'oscia', 'osci', 'osc'];
   const PL_SUFFIXES = [
     'iami', 'iach', 'iego', 'iemu', 'nymi', 'nych', 'nego', 'nemu',
@@ -1607,7 +2106,8 @@ window.__BOOT_APP__ = function () {
   }
   function enStem(tok) {
     if (!/^[a-z]{5,}$/.test(tok) || STRICT_ACRONYMS.has(tok)) return '';
-    if (tok.endsWith('ies') && tok.length >= 6) return tok.slice(0, -3) + 'y';
+    if (tok.endsWith('ies') && tok.length >= 6) return tok.slice(0, -3);
+    if (/[bcdfghjklmnpqrstvwxz]y$/.test(tok) && tok.length >= 6) return tok.slice(0, -1);
     if (tok.endsWith('ing') && tok.length >= 7) return tok.slice(0, -3);
     if (tok.endsWith('es') && tok.length >= 6) return tok.slice(0, -2);
     if (tok.endsWith('s') && !tok.endsWith('ss') && tok.length >= 5) return tok.slice(0, -1);
@@ -1626,30 +2126,26 @@ window.__BOOT_APP__ = function () {
   }
 
   function makeTokenSpec(tok) {
-    const isCodeLike = /\d/.test(tok) || tok.includes('/') || tok.includes('-') || tok.includes('.');
+    const isCodeLike = /\d/.test(tok);
     const isStrictAcr = STRICT_ACRONYMS.has(tok);
-    const stem = !isCodeLike && !isStrictAcr ? plStem(tok) : '';
-    const estem = !isCodeLike && !isStrictAcr ? enStem(tok) : '';
-    const syns = SEARCH_SYNONYMS[tok] || null;
-    const synsPre = syns ? syns.map(compileSynTerm).filter(Boolean) : null;
+    const hasHyphen = !isCodeLike && tok.includes('-');
     const compact = tok.replace(/[^a-z0-9]/g, '');
     const tokSpaced = tok.replace(/[/.\-]+/g, ' ').trim();
+    const stem = !isCodeLike && !isStrictAcr && !hasHyphen ? plStem(tok) : '';
+    const estem = !isCodeLike && !isStrictAcr && !hasHyphen ? enStem(tok) : '';
+    const syns = SEARCH_SYNONYMS[tok] || (hasHyphen ? (SEARCH_SYNONYMS[compact] || SEARCH_SYNONYMS[tokSpaced] || null) : null);
+    const synsPre = syns ? syns.map(compileSynTerm).filter(Boolean) : null;
     return {
-      tok, isCodeLike, isStrictAcr, stem, estem, syns, synsPre, compact, tokSpaced,
+      tok, isCodeLike, isStrictAcr, hasHyphen, stem, estem, syns, synsPre, compact, tokSpaced,
       padExact: ` ${tok} `,
       padPref: ` ${tok}`,
+      padCompactExact: (hasHyphen && compact.length >= 3) ? ` ${compact} ` : '',
+      padCompactPref: (hasHyphen && compact.length >= 3) ? ` ${compact}` : '',
       padSpacedExact: tokSpaced ? ` ${tokSpaced} ` : '',
       padSpacedPref: tokSpaced ? ` ${tokSpaced}` : '',
       padStem: stem ? ` ${stem}` : '',
       padEstem: (estem && estem !== stem) ? ` ${estem}` : '',
     };
-  }
-
-  function matchSynTerm(term, padStr, rawStr) {
-    if (!term) return false;
-    if (/\d|\//.test(term)) return rawStr.includes(term) || padStr.includes(` ${term.replace(/[/.\-]+/g, ' ')}`);
-    if (STRICT_ACRONYMS.has(term)) return padStr.includes(` ${term} `);
-    return padStr.includes(` ${term}`);
   }
 
   function matchSynsPre(synsPre, padStr, rawStr) {
@@ -1667,7 +2163,7 @@ window.__BOOT_APP__ = function () {
   // Returns tier: 4=exact word, 3=word-start prefix / code, 2=stem, 1=synonym, 0=no match
   function matchSpecIn(spec, padStr, rawStr, codeCompact) {
     if (!padStr && !rawStr) return 0;
-    const { tok, isCodeLike, isStrictAcr, synsPre, compact, padExact, padPref, padSpacedExact, padSpacedPref, padStem, padEstem } = spec;
+    const { tok, isCodeLike, isStrictAcr, hasHyphen, synsPre, compact, padExact, padPref, padCompactExact, padCompactPref, padSpacedExact, padSpacedPref, padStem, padEstem } = spec;
     if (isCodeLike) {
       if (padStr && padSpacedExact && padStr.includes(padSpacedExact)) return 4;
       if (rawStr && rawStr.includes(tok)) return 3;
@@ -1681,6 +2177,15 @@ window.__BOOT_APP__ = function () {
       if (synsPre && matchSynsPre(synsPre, padStr, rawStr)) return 1;
       return 0;
     }
+    if (hasHyphen) {
+      if (padStr && padSpacedExact && padStr.includes(padSpacedExact)) return 4;
+      if (padStr && padCompactExact && padStr.includes(padCompactExact)) return 4;
+      if (rawStr && rawStr.includes(tok)) return 3;
+      if (padStr && padCompactPref && padStr.includes(padCompactPref)) return 3;
+      if (padStr && padSpacedPref && padStr.includes(padSpacedPref)) return 3;
+      if (synsPre && matchSynsPre(synsPre, padStr, rawStr)) return 1;
+      return 0;
+    }
     if (padStr) {
       if (padStr.includes(padExact)) return 4;
       if (padStr.includes(padPref)) return 3;
@@ -1689,6 +2194,173 @@ window.__BOOT_APP__ = function () {
     }
     if (synsPre && matchSynsPre(synsPre, padStr, rawStr)) return 1;
     return 0;
+  }
+
+  function isStopOnlyTitleHit(tok, padTitle, padTitleEn) {
+    if (!tok || tok.length < 2 || tok.length > 4 || !/^[a-z]+$/.test(tok) || STRICT_ACRONYMS.has(tok)) return false;
+    const needle = ` ${tok}`;
+    let matchedAny = false;
+    for (const hay of [padTitle, padTitleEn]) {
+      if (!hay) continue;
+      let pos = 0;
+      while ((pos = hay.indexOf(needle, pos)) !== -1) {
+        const ws = pos + 1;
+        let we = ws + tok.length;
+        while (we < hay.length && hay[we] !== ' ') we++;
+        const word = hay.slice(ws, we);
+        matchedAny = true;
+        if (!LEGAL_STOP_WORDS.has(word)) return false;
+        pos = we;
+      }
+    }
+    return matchedAny;
+  }
+
+  function matchConceptsForQuery(nq, tokens) {
+    if (!nq || nq.length < 2) return [];
+    const nqClean = nq.replace(/[/.\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const hits = [];
+    for (const con of LEGAL_CONCEPTS) {
+      let bestRank = 0;
+      for (const term of con.terms) {
+        if (term === nq || term === nqClean) { bestRank = Math.max(bestRank, 4); break; }
+        if (tokens.length === 1 && term === tokens[0]) bestRank = Math.max(bestRank, 3);
+        else if (tokens.length > 1 && tokens.includes(term) && term.length >= 3) bestRank = Math.max(bestRank, 2);
+        else if (nq.length >= 3 && term.startsWith(nq) && !/\s/.test(nq)) bestRank = Math.max(bestRank, 1);
+      }
+      if (!bestRank && nq.length >= 3 && con.prefixes) {
+        for (const pref of con.prefixes) {
+          if (pref.startsWith(nq) || (pref.length >= 3 && nq.startsWith(pref))) {
+            bestRank = Math.max(bestRank, 1);
+            break;
+          }
+        }
+      }
+      if (bestRank > 0) hits.push({ con, rank: bestRank });
+    }
+    hits.sort((a, b) => b.rank - a.rank);
+    return hits.map(h => h.con);
+  }
+
+  const EMPTY_I32 = new Int32Array(0);
+  function addArrToSet(arr, targetSet) {
+    if (!arr) return;
+    for (let i = 0; i < arr.length; i++) targetSet.add(arr[i]);
+  }
+
+  // Picks the smallest inverted-index bucket across all words of a synonym/phrase
+  // (e.g. '2023/956' picks '956' [~12 docs] instead of '2023' [~1,200 docs] or '202' [~4,800 docs])
+  function narrowestBucketForTerm(term) {
+    const parts = term.replace(/[/.\-]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return null;
+    let best = null;
+    for (let i = 0; i < parts.length; i++) {
+      const w = parts[i];
+      let arr = null;
+      if (STRICT_ACRONYMS.has(w) || /^\d+$/.test(w)) {
+        arr = wordIndex.get(w) || null;
+        if (!arr && w.length >= 3 && !/^(?:202|201|199|320)/.test(w)) {
+          arr = prefBucket(w);
+        }
+      } else if (/\d/.test(w) && w.length >= 4) {
+        arr = wordIndex.get(w) || null;
+        if (!arr && !/^(?:202|201|199|320)/.test(w)) {
+          arr = prefBucket(w);
+        }
+      } else if (w.length >= 3) {
+        arr = prefBucket(w);
+      } else {
+        continue;
+      }
+      if (!arr) return EMPTY_I32;
+      if (!best || arr.length < best.length) best = arr;
+    }
+    return best;
+  }
+
+  function collectCandidates(specs, matchedConcepts, phraseSynRaw) {
+    if (!specs.length) return null;
+    // Build one candidate Set per token; if any token cannot be indexed (<3 chars without exact/concept hits), fall back cleanly to full scan
+    const perTokSets = [];
+    for (let t = 0; t < specs.length; t++) {
+      const sp = specs[t];
+      const s = new Set();
+      let indexable = false;
+
+      if (sp.isCodeLike) {
+        // Pick narrowest bucket among code segments (e.g. 2024/2847 -> '2847' ~5 docs, never '202' 4,800 docs!)
+        const parts = sp.tokSpaced.split(/\s+/).filter(Boolean);
+        let bestArr = null;
+        for (const p of parts) {
+          if (p.length < 2) continue;
+          let a = null;
+          if (/^20\d\d$/.test(p) || /^19\d\d$/.test(p)) {
+            a = wordIndex.get(p) || null;
+          } else if (p.length >= 3 && !/^(?:202|201|320)/.test(p)) {
+            a = prefBucket(p) || wordIndex.get(p) || null;
+          } else {
+            a = wordIndex.get(p) || null;
+          }
+          if (a && (!bestArr || a.length < bestArr.length)) bestArr = a;
+        }
+        if (bestArr) { addArrToSet(bestArr, s); indexable = true; }
+        if (sp.compact.length >= 3 && parts.length === 1) {
+          const ca = wordIndex.get(sp.compact) || (!/^(?:202|201|320)/.test(sp.compact) ? prefBucket(sp.compact) : null);
+          if (ca) { addArrToSet(ca, s); indexable = true; }
+        } else if (sp.compact.length >= 3 && wordIndex.has(sp.compact)) {
+          addArrToSet(wordIndex.get(sp.compact), s);
+          indexable = true;
+        }
+      } else if (sp.isStrictAcr) {
+        addArrToSet(wordIndex.get(sp.tok), s);
+        indexable = true;
+      } else if (sp.hasHyphen) {
+        if (sp.compact.length >= 3) { addArrToSet(prefBucket(sp.compact), s); indexable = true; }
+        const parts = sp.tokSpaced.split(/\s+/).filter(p => p.length >= 3);
+        for (const p of parts) { addArrToSet(prefBucket(p), s); indexable = true; }
+      } else if (sp.tok.length >= 3) {
+        addArrToSet(prefBucket(sp.tok), s);
+        if (sp.stem && sp.stem.length >= 3) addArrToSet(prefBucket(sp.stem), s);
+        if (sp.estem && sp.estem.length >= 3) addArrToSet(prefBucket(sp.estem), s);
+        indexable = true;
+      }
+
+      if (sp.syns) {
+        for (const syn of sp.syns) {
+          const b = narrowestBucketForTerm(syn);
+          if (b && b.length) addArrToSet(b, s);
+        }
+        if (sp.syns.length) indexable = true;
+      }
+      if (matchedConcepts.length) {
+        for (const mc of matchedConcepts) addArrToSet(conceptDocSets.get(mc.id), s);
+        indexable = true;
+      }
+      if (!indexable) return null;
+      perTokSets.push(s);
+    }
+
+    // Intersect smallest-first for O(min(|S_i|)) speed
+    perTokSets.sort((a, b) => a.size - b.size);
+    let result = perTokSets[0];
+    for (let i = 1; i < perTokSets.length; i++) {
+      const next = new Set();
+      const other = perTokSets[i];
+      for (const id of result) { if (other.has(id)) next.add(id); }
+      result = next;
+    }
+
+    // Union multi-word phrase synonym docs & matched concept docs so phrase queries never miss
+    if (phraseSynRaw) {
+      for (const syn of phraseSynRaw) {
+        const b = narrowestBucketForTerm(syn);
+        if (b && b.length) addArrToSet(b, result);
+      }
+    }
+    if (matchedConcepts.length && specs.length === 1) {
+      for (const mc of matchedConcepts) addArrToSet(conceptDocSets.get(mc.id), result);
+    }
+    return [...result];
   }
 
   let searchVocabByFirst = null;
@@ -1744,7 +2416,6 @@ window.__BOOT_APP__ = function () {
       if (tok.length < 5 || !/^[a-z]+$/.test(tok) || STRICT_ACRONYMS.has(tok) || isUpperAcronym) return tok;
       const bucket = vocab[tok[0]];
       if (!bucket) return tok;
-      // If token already matches as a word-start prefix in vocabulary, keep it as-is
       for (let i = 0; i < bucket.length; i++) {
         if (bucket[i][0].startsWith(tok)) return tok;
       }
@@ -1768,6 +2439,9 @@ window.__BOOT_APP__ = function () {
   function executeSearchPass(tokens, opts) {
     const { scope, stage, actType, year, sort, org, dg, nq } = opts;
     const specs = tokens.map(makeTokenSpec);
+    const matchedConcepts = matchConceptsForQuery(nq, tokens);
+    const matchedConceptIds = new Set(matchedConcepts.map(c => c.id));
+    const topConcept = matchedConcepts[0] || null;
     const phraseSynRaw = specs.length > 1 ? (SEARCH_SYNONYMS[nq] || null) : null;
     const phraseSynPre = phraseSynRaw ? phraseSynRaw.map(compileSynTerm).filter(Boolean) : null;
     const hasAcrSyn = !!(phraseSynPre || specs.some(s => s.isStrictAcr && s.synsPre));
@@ -1776,11 +2450,16 @@ window.__BOOT_APP__ = function () {
     const stemPhraseRx = specs.length >= 2 && specs.length <= 5
       ? new RegExp(' ' + specs.map(sp => rxEscape(sp.stem || sp.estem || sp.tok) + '[a-z0-9]*').join(' '))
       : null;
+
+    const candList = tokens.length ? collectCandidates(specs, matchedConcepts, phraseSynRaw) : null;
+    const iterLen = candList ? candList.length : ALL.length;
     const out = [];
 
-    for (let i = 0; i < ALL.length; i++) {
-      const it = ALL[i];
-      if (scope !== 'all' && it.kind !== scope) continue;
+    for (let k = 0; k < iterLen; k++) {
+      const it = candList ? ALL[candList[k]] : ALL[k];
+      if (scope === 'ref') {
+        if (it.kind !== 'min' && it.kind !== 'guid') continue;
+      } else if (scope !== 'all' && it.kind !== scope) continue;
       if (stage === 'open' && !it.open) continue;
       else if (stage === 'hot' && !(it.kind === 'sejm' && isHotSejm(it.raw))) continue;
       else if (stage && stage !== 'open' && stage !== 'hot' && it.stageKey !== stage) continue;
@@ -1803,6 +2482,7 @@ window.__BOOT_APP__ = function () {
       let plHitCnt = 0;
       let enHitCnt = 0;
       let onlySyn = true;
+      let stopDamped = false;
 
       for (let t = 0; t < specs.length; t++) {
         const sp = specs[t];
@@ -1815,13 +2495,31 @@ window.__BOOT_APP__ = function () {
           it.padTitleEn ? matchSpecIn(sp, it.padTitleEn, it.nTitleEn, '') : 0
         );
         if (mTitle) {
-          titleHitCnt++;
-          tokScoreSum += mTitle === 4 ? 28 : (mTitle === 3 ? 25 : (mTitle === 2 ? 22 : 14));
+          if (specs.length === 1 && isStopOnlyTitleHit(sp.tok, it.padTitle, it.padTitleEn)) {
+            stopDamped = true;
+            tokScoreSum += 2;
+          } else {
+            titleHitCnt++;
+            tokScoreSum += mTitle === 4 ? 28 : (mTitle === 3 ? 25 : (mTitle === 2 ? 22 : 14));
+          }
         } else {
           tokScoreSum += mAll === 4 ? 13 : (mAll === 3 ? 11 : (mAll === 2 ? 9 : 6));
         }
         if (matchSpecIn(sp, it.padPl, it.hayPl, it.nCodeCompact)) plHitCnt++;
         if (it.padEn && matchSpecIn(sp, it.padEn, it.hayEn, '')) enHitCnt++;
+      }
+
+      // Prefix-driven concept expansion (e.g. 'cba' -> CBAM, 'ppw' -> PPWR, 'f-g' -> F-gazy, 'rea' -> REACH)
+      let conceptHit = false;
+      if (!allMatch && matchedConceptIds.size && specs.length === 1 && it.conceptIds) {
+        for (const cid of matchedConceptIds) {
+          if (it.conceptIds.has(cid)) { conceptHit = true; break; }
+        }
+        if (conceptHit) {
+          allMatch = true;
+          tokScoreSum = 22;
+          plHitCnt = 1;
+        }
       }
 
       let phraseSynHit = false;
@@ -1846,6 +2544,8 @@ window.__BOOT_APP__ = function () {
         score += it.actTypeKey === 'pl_bill' ? 7 : 2;
       } else if (it.kind === 'wp') {
         score += 6;
+      } else if (it.kind === 'min' || it.kind === 'guid') {
+        score += 5;
       } else {
         score += 3;
       }
@@ -1854,25 +2554,56 @@ window.__BOOT_APP__ = function () {
       const rawCom = it.raw?.com ? norm(it.raw.com) : '';
       const rawAct = it.raw?.act ? norm(it.raw.act) : '';
       const rawN = it.raw?.n ? norm(it.raw.n) : '';
-      if (it.nCode === nq || rawCom === nq || rawAct === nq || (it.ownActShort && it.ownActShort === nq) || rawN === nq || (nqCompact.length >= 3 && it.nCodeCompact === nqCompact)) {
+      const isGuidOrgMatch = it.kind === 'guid' && it.nCode === nq;
+      const isExactCode = !isGuidOrgMatch && !!(it.nCode === nq || rawCom === nq || rawAct === nq || (it.ownActShort && it.ownActShort === nq) || rawN === nq || (nqCompact.length >= 3 && it.nCodeCompact === nqCompact));
+      if (isExactCode) {
         score += 250;
+      } else if (isGuidOrgMatch) {
+        score += 145;
       } else if (nqCompact.length >= 3 && (it.nCode.startsWith(nq) || it.nCodeCompact.startsWith(nqCompact))) {
         score += 155;
       }
 
-      // Alias match (canonical flagship prefix gets priority over amending proposals)
-      if (it.padAlias && (it.padAlias.includes(` ${nqSpaced} `) || (specs.length === 1 && it.padAlias.includes(` ${specs[0].tok}`)))) {
-        score += it.padAlias.startsWith(` ${nqSpaced} `) ? 195 : 170;
+      // Concept & primary foundational act boost (+130 top concept primary, +90 any matched concept primary)
+      let isPrimaryForQuery = false;
+      if (matchedConceptIds.size && it.primaryConcepts) {
+        if (topConcept && it.primaryConcepts.has(topConcept.id)) {
+          score += 130;
+          isPrimaryForQuery = true;
+        } else {
+          for (const cid of matchedConceptIds) {
+            if (it.primaryConcepts.has(cid)) { score += 90; isPrimaryForQuery = true; break; }
+          }
+        }
       }
 
-      // Contiguous phrase match directly in title (huge precision boost for multi-word queries like "paliw gazowych" / "paliwo gazowe")
-      if (nqSpaced.length >= 3) {
+      // Alias match (own flagship alias breaks ties inside multi-act packages like AMLA vs AMLR, PSD3 vs PSR, CRR3 vs CRD6)
+      if (it.ownPadAlias && it.ownPadAlias.startsWith(` ${nqSpaced} `)) {
+        score += 230;
+      } else if (it.padAlias && (it.padAlias.includes(` ${nqSpaced} `) || (specs.length === 1 && it.padAlias.includes(` ${specs[0].tok}`)) || (specs.length === 1 && specs[0].padCompactPref && it.padAlias.includes(specs[0].padCompactPref)))) {
+        score += (isPrimaryForQuery || it.padAlias.startsWith(` ${nqSpaced} `)) ? 195 : 155;
+      } else if (conceptHit) {
+        score += 120;
+      }
+
+      // Contiguous phrase match directly in title (suppressed if 2-4 char prefix only hit boilerplate stop-word)
+      if (nqSpaced.length >= 3 && !stopDamped) {
         if (it.padTitle.includes(` ${nqSpaced} `) || (it.padTitleEn && it.padTitleEn.includes(` ${nqSpaced} `))) {
           score += 95;
         } else if (it.padTitle.includes(` ${nqSpaced}`) || (it.padTitleEn && it.padTitleEn.includes(` ${nqSpaced}`))) {
           score += 72;
         } else if (stemPhraseRx && (stemPhraseRx.test(it.padTitle) || (it.padTitleEn && stemPhraseRx.test(it.padTitleEn)))) {
           score += 55;
+        }
+      }
+
+      // Penalize hits that appear ONLY inside an amending/repealing clause ("zmieniające rozporządzenie (UE) 2024/2847")
+      if (!isExactCode && !isPrimaryForQuery && titleHitCnt > 0 && nqSpaced.length >= 3) {
+        const hayT = it.padTitle.includes(` ${nqSpaced}`) ? it.padTitle : (it.padTitleEn && it.padTitleEn.includes(` ${nqSpaced}`) ? it.padTitleEn : '');
+        if (hayT) {
+          const amIdx = hayT.search(AMEND_CLAUSE_RX);
+          const hitIdx = hayT.indexOf(` ${nqSpaced}`);
+          if (amIdx >= 0 && hitIdx > amIdx) score -= 35;
         }
       }
 
@@ -1907,13 +2638,15 @@ window.__BOOT_APP__ = function () {
     } else {
       out.sort((a, b) => (b.it.date || '').localeCompare(a.it.date || ''));
     }
+    out.concept = topConcept;
     return out;
   }
 
   function runSearch(opts = {}) {
     const q = opts.q || '';
-    const rawTokens = String(q || '').trim().split(/\s+/).filter(Boolean);
-    const nq = norm(q);
+    const rawGlued = String(q || '').trim().replace(/\b(uc|ud|rd|rc|id|ic|uder|rder|upro|rpro|ipro)\s+(\d+[a-z]?)\b/gi, '$1$2');
+    const rawTokens = rawGlued ? rawGlued.split(/\s+/).filter(Boolean) : [];
+    const nq = norm(rawGlued);
     const tokens = nq ? nq.split(/\s+/).filter(Boolean) : [];
     const passOpts = {
       scope: opts.scope || 'all',
@@ -2174,7 +2907,7 @@ window.__BOOT_APP__ = function () {
     const tip = isVer
       ? (verTips[reason] || 'Potwierdzone urzędowym identyfikatorem CELEX / ELI / EUR-Lex NIM lub weryfikacją redakcyjną.')
       : 'Powiązano automatycznie na podstawie zbieżności tytułów, dat przyjęcia przez RM lub cytowania aktu UE w opisie — zweryfikuj w dokumencie źródłowym.';
-    const label = isVer ? '✓ Powiązanie zweryfikowane' : '⚡ Dopasowanie automatyczne';
+    const label = isVer ? '✓ Zweryfikowane' : '⚡ Automatyczne';
     return `<span class="prov-pill ${isVer ? 'verified' : 'heuristic'}" title="${esc(tip)}" aria-label="${esc(label)}: ${esc(tip)}">${label}</span>`;
   }
 
@@ -2373,53 +3106,89 @@ window.__BOOT_APP__ = function () {
         rows.forEach((el, i) => el.classList.toggle('sel', i === selIdx));
       }
 
+      function renderDiscoverDD() {
+        const recents = getRecentSearches();
+        dd.innerHTML = `<div class="dd-discover">
+          ${recents.length ? `<div class="dd-disc-sec">
+            <div class="dd-disc-head"><span>Ostatnio wyszukiwane</span><button type="button" class="dd-disc-clr" id="lp-clr-rec">Wyczyść</button></div>
+            <div class="live-dd-chips">${recents.map(s => `<button type="button" class="live-dd-chip" data-sugg="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+          </div>` : ''}
+          <div class="dd-disc-sec">
+            <div class="dd-disc-head"><span>Szybki wybór pakietów UE ↔ PL</span><span class="mono xs muted">Ctrl+K / /</span></div>
+            <div class="live-dd-chips">${QUICK_TOPICS.map(t => `<button type="button" class="live-dd-chip" data-sugg="${esc(t.q)}">${esc(t.label)}</button>`).join('')}</div>
+          </div>
+        </div>`;
+        $('#lp-clr-rec', dd)?.addEventListener('click', e => {
+          e.stopPropagation();
+          clearRecentSearches();
+          renderDiscoverDD();
+        });
+        $$('[data-sugg]', dd).forEach(b => b.addEventListener('click', e => {
+          e.stopPropagation();
+          inp.value = b.dataset.sugg;
+          updateDD();
+          inp.focus();
+        }));
+        dd.classList.remove('hide');
+      }
+
       function updateDD() {
         const val = inp.value.trim();
         clr.classList.toggle('hide', !val);
         selIdx = -1;
-        if (!val) { dd.classList.add('hide'); dd.innerHTML = ''; return; }
+        if (!val) {
+          if (document.activeElement === inp) renderDiscoverDD();
+          else { dd.classList.add('hide'); dd.innerHTML = ''; }
+          return;
+        }
         const hits = runSearch({ q: val, scope: 'all', sort: 'relevance' });
         const terms = hits.matchTerms || [];
         const top = hits.slice(0, 7);
         if (!top.length) {
-          const sugg = ['CBAM', 'PPWR', 'NIS2', 'CRA', 'paliw gazowych', 'baterie', 'UC100'];
+          const sugg = ['CBAM', 'PPWR', 'NIS2', 'CRA', 'F-gazy', 'Maszynowe', 'UC100'];
           dd.innerHTML = `<div class="live-dd-empty">
             <div class="small muted">Brak wyników dla „${esc(val)}”. Spróbuj krótszego hasła, numeru procedury UE, symbolu UC/UD albo jednego z przykładów:</div>
             <div class="live-dd-chips">${sugg.map(s => `<button type="button" class="live-dd-chip" data-sugg="${esc(s)}">${esc(s)}</button>`).join('')}</div>
           </div>`;
-          $$('[data-sugg]', dd).forEach(b => b.addEventListener('click', () => {
+          $$('[data-sugg]', dd).forEach(b => b.addEventListener('click', e => {
+            e.stopPropagation();
             inp.value = b.dataset.sugg;
             updateDD();
             inp.focus();
           }));
         } else {
+          const conceptHtml = hits.concept ? renderConceptBanner(hits.concept, true) : '';
           const noteHtml = hits.correctedQuery
             ? `<div class="live-dd-note">Najbliższe trafienia (korekta literówki: „${esc(hits.correctedQuery)}”)</div>`
             : '';
-          dd.innerHTML = noteHtml + top.map(({ it, matchedEn }) => {
+          dd.innerHTML = conceptHtml + noteHtml + top.map(({ it, matchedEn }) => {
             const titleHtml = highlightMatch(it.title, terms);
             const snipHtml = buildMatchSnippet(it, terms, 105);
             const codeHtml = highlightMatch(it.code, terms);
-            return `<a class="live-dd-item" href="${it.href}">
+            return `<a class="live-dd-item" href="${esc(it.href)}" ${it.ext ? 'target="_blank" rel="noopener"' : ''}>
               <div style="min-width:0;flex:1">
                 <div class="rrow-meta" style="margin-bottom:3px">
-                  <span class="rrow-src ${it.kind === 'eu' || it.kind === 'sec' ? 'eu' : 'pl'}">${it.kind === 'eu' ? 'UE' : (it.kind === 'sec' ? (isRtsAct(it.raw) ? 'Standard RTS (ESA)' : (isItsAct(it.raw) ? 'Standard ITS (ESA)' : (it.raw.k === 'del' ? 'Akt delegowany UE' : (isCouncilImplAct(it.raw) ? 'Akt wyk. Rady UE' : 'Akt wykonawczy UE')))) : (it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP'))}</span>
+                  <span class="rrow-src ${itemSourceCls(it)}">${esc(itemSourceLabel(it, true))}</span>
                   <span>·</span><span>${codeHtml}</span>
                   ${it.date ? `<span>·</span><span>${fmt(it.date)}</span>` : ''}
                 </div>
-                <div class="live-dd-title">${titleHtml}</div>
+                <div class="live-dd-title">${titleHtml}${it.ext ? ' ' + ICO_EXT : ''}</div>
                 ${snipHtml ? `<div class="live-dd-snip">${snipHtml}</div>` : (matchedEn && it.titleEn ? `<div class="rrow-en">EN: ${highlightMatch(it.titleEn, terms)}</div>` : '')}
               </div>
               <span class="status-txt xs" style="flex-shrink:0;padding-top:2px"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
             </a>`;
           }).join('') +
             `<a class="live-dd-foot" href="#/projekty?q=${encodeURIComponent(val)}"><span>Wszystkie wyniki (${fmtInt(hits.length)}) dla „${esc(val)}”</span><span>Enter →</span></a>`;
+          $$('a.live-dd-item, a.live-dd-foot', dd).forEach(a => a.addEventListener('click', () => pushRecentSearch(val)));
         }
         dd.classList.remove('hide');
       }
 
       inp.addEventListener('input', updateDD);
-      inp.addEventListener('focus', () => { if (inp.value.trim() && dd.classList.contains('hide')) updateDD(); });
+      inp.addEventListener('focus', () => {
+        if (inp.value.trim()) { if (dd.classList.contains('hide')) updateDD(); }
+        else renderDiscoverDD();
+      });
       inp.addEventListener('keydown', e => {
         const rows = $$('.live-dd-item', dd);
         if (e.key === 'ArrowDown' && rows.length && !dd.classList.contains('hide')) {
@@ -2431,22 +3200,31 @@ window.__BOOT_APP__ = function () {
           selIdx = selIdx <= 0 ? rows.length - 1 : selIdx - 1;
           syncSel();
         } else if (e.key === 'Enter') {
+          const curVal = inp.value.trim();
           if (selIdx >= 0 && rows[selIdx]) {
             e.preventDefault();
-            location.hash = rows[selIdx].getAttribute('href') || '#/';
-          } else if (inp.value.trim()) {
+            if (curVal) pushRecentSearch(curVal);
+            const href = rows[selIdx].getAttribute('href') || '#/';
+            if (rows[selIdx].target === '_blank') window.open(href, '_blank', 'noopener');
+            else location.hash = href;
+          } else if (curVal) {
             e.preventDefault();
-            location.hash = '#/projekty?q=' + encodeURIComponent(inp.value.trim());
+            pushRecentSearch(curVal);
+            location.hash = '#/projekty?q=' + encodeURIComponent(curVal);
           }
         } else if (e.key === 'Escape') {
           dd.classList.add('hide');
           selIdx = -1;
         }
       });
-      clr.addEventListener('click', () => { inp.value = ''; updateDD(); inp.focus(); });
-      document.addEventListener('click', e => {
-        if (!e.target.closest('.lp-search-wrap')) { dd.classList.add('hide'); selIdx = -1; }
-      });
+      clr.addEventListener('click', e => { e.stopPropagation(); inp.value = ''; inp.focus(); renderDiscoverDD(); });
+      if (!window.__lpDocClickWired) {
+        window.__lpDocClickWired = true;
+        document.addEventListener('click', e => {
+          const curDd = $('#lp-dd');
+          if (curDd && !e.target.closest('.lp-search-wrap')) curDd.classList.add('hide');
+        });
+      }
     }, 0);
 
     return `<div class="view">
@@ -2642,14 +3420,17 @@ window.__BOOT_APP__ = function () {
     }
 
     const secTotal = (D.secondaryActs || []).length + comitNormalized.length;
+    const refTotal = (D.ministerial || []).length + (D.guidance || []).length;
     const totalAll = ALL.length;
     const SORT_LABELS = { newest: 'od najnowszych', oldest: 'od najstarszych', deadline: 'najbliższy termin', relevance: 'trafność' };
+    if (searchState.q.trim()) pushRecentSearch(searchState.q.trim());
 
     setTimeout(() => {
       const inp = $('#q-input');
       const clearBtn = $('#q-clear');
       const listEl = $('#q-list');
       const barEl = $('#q-bar');
+      const conceptEl = $('#q-concept');
       const moreWrap = $('#q-more');
       const activeWrap = $('#q-active-chips');
       const selScope = $('#f-scope');
@@ -2688,6 +3469,12 @@ window.__BOOT_APP__ = function () {
         const res = runSearch(searchState);
         clearBtn.classList.toggle('hide', !searchState.q);
 
+        if (conceptEl) {
+          conceptEl.innerHTML = (searchState.q.trim() && res.concept && res.length)
+            ? renderConceptBanner(res.concept, false)
+            : '';
+        }
+
         const hasAnyFilter = !!(searchState.q || searchState.scope !== 'all' || searchState.stage || searchState.actType || searchState.year || searchState.org || searchState.dg || searchState.sort !== 'newest');
         if (activeWrap) {
           const chips = [];
@@ -2721,7 +3508,7 @@ window.__BOOT_APP__ = function () {
         const headEl = $('#q-head');
         if (!shown.length) {
           if (headEl) headEl.classList.add('hide');
-          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Możesz wyczyścić filtry albo wpisać polską lub angielską nazwę (np. <code>CBAM</code>, <code>NIS2</code>, <code>PPWR</code>, <code>CRA</code>, <code>Baterie</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
+          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Możesz wyczyścić filtry albo wpisać polską lub angielską nazwę (np. <code>CBAM</code>, <code>NIS2</code>, <code>PPWR</code>, <code>CRA</code>, <code>F-gazy</code>, <code>Maszynowe</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
           moreWrap.innerHTML = '';
           return;
         }
@@ -2731,7 +3518,8 @@ window.__BOOT_APP__ = function () {
           const titleHtml = terms.length ? highlightMatch(it.title, terms) : esc(it.title);
           const codeHtml = terms.length ? highlightMatch(it.code, terms) : esc(it.code);
           const snipHtml = terms.length && !showEnSub ? buildMatchSnippet(it, terms, 145) : '';
-          return `<a class="rrow" href="${it.href}" ${it.ext ? 'target="_blank" rel="noopener"' : ''}>
+          const watched = isWatched(it.uid);
+          return `<a class="rrow" href="${esc(it.href)}" ${it.ext ? 'target="_blank" rel="noopener"' : ''}>
           <div class="rtype-col">
             <span class="rtype-badge ${esc(it.typeCls || '')}">${esc(it.typeLabel || 'Sprawa')}</span>
             <span class="rtype-code">${codeHtml}</span>
@@ -2741,7 +3529,7 @@ window.__BOOT_APP__ = function () {
             ${showEnSub ? `<div class="rrow-en">EN: ${terms.length ? highlightMatch(it.titleEn, terms) : esc(it.titleEn)}</div>` : ''}
             ${snipHtml ? `<div class="rrow-snip">${snipHtml}</div>` : ''}
             <div class="rrow-meta">
-              <span class="rrow-src ${it.kind === 'eu' || it.kind === 'sec' ? 'eu' : 'pl'}">${it.kind === 'eu' ? 'Unia Europejska' : (it.kind === 'sec' ? (isRtsAct(it.raw) ? 'ESA / KE · Standard RTS' : (isItsAct(it.raw) ? 'ESA / KE · Standard ITS' : (isCouncilImplAct(it.raw) ? 'Rada UE · akt wykonawczy' : 'KE · akt wtórny'))) : (it.kind === 'wp' ? 'Rząd · Wykaz RM' : 'Sejm RP'))}</span>
+              <span class="rrow-src ${itemSourceCls(it)}">${esc(itemSourceLabel(it, false))}</span>
               ${it.sub ? `<span>·</span><span>${esc(it.sub)}</span>` : ''}
               ${it.date ? `<span>·</span><span>${fmt(it.date)}</span>` : ''}
               ${searchState.sort === 'deadline' && it.deadline ? `<span class="rrow-chip">Termin: ${fmt(it.deadline)}</span>` : ''}
@@ -2750,8 +3538,11 @@ window.__BOOT_APP__ = function () {
             </div>
           </div>
           <div class="rrow-right">
-            <span class="status-txt"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
-            <span class="muted">${it.ext ? ICO_EXT : '→'}</span>
+            <div class="rrow-right-top">
+              <span class="status-txt"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
+              <span class="muted">${it.ext ? ICO_EXT : '→'}</span>
+            </div>
+            <button type="button" class="rrow-watch-btn ${watched ? 'on' : ''}" data-w="${esc(it.uid)}" data-w-label="+ Obserwuj" onclick="event.preventDefault();event.stopPropagation();window.__toggleWatch('${esc(it.uid)}')">${watched ? 'Obserwujesz ✓' : '+ Obserwuj'}</button>
           </div>
         </a>`;
         }).join('');
@@ -2762,6 +3553,7 @@ window.__BOOT_APP__ = function () {
         $('#btn-more')?.addEventListener('click', () => { searchState.limit += 30; renderResults(); });
       }
 
+      let qTimer = null;
       inp.addEventListener('input', () => {
         const hadQ = !!searchState.q.trim();
         searchState.q = inp.value;
@@ -2773,9 +3565,12 @@ window.__BOOT_APP__ = function () {
           if (selSort) selSort.value = 'newest';
         }
         searchState.limit = 25;
-        renderResults();
+        if (qTimer) clearTimeout(qTimer);
+        if (!searchState.q.trim()) renderResults();
+        else qTimer = setTimeout(() => { renderResults(); pushRecentSearch(searchState.q.trim()); }, 60);
       });
       clearBtn.addEventListener('click', () => {
+        if (qTimer) clearTimeout(qTimer);
         inp.value = '';
         searchState.q = '';
         if (searchState.sort === 'relevance') { searchState.sort = 'newest'; if (selSort) selSort.value = 'newest'; }
@@ -2819,6 +3614,7 @@ window.__BOOT_APP__ = function () {
                 <option value="sec" ${searchState.scope === 'sec' ? 'selected' : ''}>Akty del. / wyk. UE (${secTotal.toLocaleString('pl-PL')})</option>
                 <option value="wp" ${searchState.scope === 'wp' ? 'selected' : ''}>Wykaz RM (${D.wplip.length.toLocaleString('pl-PL')})</option>
                 <option value="sejm" ${searchState.scope === 'sejm' ? 'selected' : ''}>Sejm RP (${D.sejm.length.toLocaleString('pl-PL')})</option>
+                <option value="ref" ${searchState.scope === 'ref' ? 'selected' : ''}>Rozp. min. i wytyczne (${refTotal.toLocaleString('pl-PL')})</option>
               </select>
             </label>
             <label class="fctrl">
@@ -2848,7 +3644,8 @@ window.__BOOT_APP__ = function () {
                 <option value="del" ${searchState.actType === 'del' ? 'selected' : ''}>Akty delegowane (art. 290)</option>
                 <option value="impl" ${searchState.actType === 'impl' ? 'selected' : ''}>Akty wykonawcze (art. 291)</option>
                 <option value="pl_bill" ${searchState.actType === 'pl_bill' ? 'selected' : ''}>Projekty ustaw i ustawy (PL)</option>
-                <option value="pl_reg" ${searchState.actType === 'pl_reg' ? 'selected' : ''}>Rozporządzenia Rady Ministrów</option>
+                <option value="pl_reg" ${searchState.actType === 'pl_reg' ? 'selected' : ''}>Rozporządzenia RM i resortowe</option>
+                <option value="guidance" ${searchState.actType === 'guidance' ? 'selected' : ''}>Wytyczne agencji UE</option>
                 <option value="eu_pl" ${searchState.actType === 'eu_pl' ? 'selected' : ''}>Powiązane UE ↔ Polska</option>
               </select>
             </label>
@@ -2876,6 +3673,7 @@ window.__BOOT_APP__ = function () {
         </div>
       </section>
 
+      <div id="q-concept"></div>
       <div class="results-bar" id="q-bar" style="border-bottom:0;padding-bottom:10px"></div>
       <div class="list-panel">
         <div class="results-head" id="q-head"><span>Typ dokumentu</span><span>Sprawa</span><span>Aktualny etap</span></div>
@@ -3713,7 +4511,7 @@ window.__BOOT_APP__ = function () {
           ext: true,
         }
       );
-      trackTitle = 'Ścieżka standardu technicznego RTS · proces Lamfalussy’ego Poziom 2 (4 etapy · art. 10–14 rozp. ESA i art. 290 TFUE)';
+      trackTitle = 'Standard RTS (ESA) · art. 10–14 rozp. ESA (4 etapy)';
       legalNote = 'Regulacyjny standard techniczny (RTS — art. 10–14 rozp. 1093/2010 EBA, 1094/2010 EIOPA, 1095/2010 ESMA): projekt przygotowuje i konsultuje publicznie właściwy europejski urząd nadzoru (ESA) — 4-tygodniowe konsultacje Have Your Say i grupy eksperckie KE nie mają tu zastosowania. Komisja ma 3 miesiące na zatwierdzenie lub zwrot do ESA (6 tyg.). Okres sprzeciwu PE i Rady wynosi 1+1 mies. (gdy KE zatwierdzi projekt bez zmian) albo 3+3 mies. (gdy KE wprowadzi zmiany).';
     } else if (isDel) {
       // EXACT ART. 290 TFUE PATHWAY (verified against RegDel & Consilium)
@@ -3780,7 +4578,7 @@ window.__BOOT_APP__ = function () {
           ext: true,
         }
       );
-      trackTitle = 'Ścieżka aktu delegowanego UE · art. 290 TFUE (5 etapów · bez głosowania w komitecie i bez poprawek PE/Rady)';
+      trackTitle = 'Akt delegowany UE · art. 290 TFUE (5 etapów)';
       legalNote = 'Akt delegowany (art. 290 TFUE): Komisja uzupełnia lub zmienia inne niż istotne elementy aktu podstawowego po konsultacji z ekspertami państw członkowskich. Parlament Europejski i Rada UE nie mogą wprowadzać poprawek — w okresie kontroli (zwykle 2+2 mies.) mogą wyłącznie wnieść sprzeciw (weto). W trybie pilnym akt publikowany jest niezwłocznie, lecz kontrola PE i Rady trwa nadal następczo (sprzeciw zobowiązuje KE do uchylenia aktu).';
     } else if (isCouncilImpl) {
       // EXACT ART. 291 UST. 2 TFUE PATHWAY — COUNCIL IMPLEMENTING ACT (CFSP / sanctions / special cases: NO Comitology, NO Reg. 182/2011, NO 4-week consultations!)
@@ -3812,7 +4610,7 @@ window.__BOOT_APP__ = function () {
           ext: true,
         }
       );
-      trackTitle = 'Ścieżka aktu wykonawczego Rady UE · art. 291 ust. 2 TFUE (3 etapy · bez komitologii i bez konsultacji 4-tyg.)';
+      trackTitle = 'Akt wykonawczy Rady UE · art. 291 ust. 2 TFUE (3 etapy)';
       legalNote = 'Akt wykonawczy Rady UE (art. 291 ust. 2 TFUE): w szczególnie uzasadnionych przypadkach oraz w obszarze wspólnej polityki zagranicznej i bezpieczeństwa (m.in. środki ograniczające/sankcje) uprawnienia wykonawcze wykonuje bezpośrednio Rada Unii Europejskiej — bez komitetu komitologicznego (rozporządzenie 182/2011 dotyczy wyłącznie Komisji) i bez 4-tygodniowych konsultacji publicznych.';
     } else if (isIts) {
       // LAMFALUSSY LEVEL 2 — IMPLEMENTING TECHNICAL STANDARDS (ITS: Art. 15 ESA Regs 1093/2010, 1094/2010, 1095/2010 + Art. 291 TFUE — NO Comitology & NO EP/Council veto!)
@@ -3844,7 +4642,7 @@ window.__BOOT_APP__ = function () {
           ext: true,
         }
       );
-      trackTitle = 'Ścieżka standardu technicznego ITS · proces Lamfalussy’ego Poziom 2 (3 etapy · art. 15 rozp. ESA, bez komitologii)';
+      trackTitle = 'Standard ITS (ESA) · art. 15 rozp. ESA (3 etapy)';
       legalNote = 'Wykonawczy standard techniczny (ITS — art. 15 rozp. 1093/2010 EBA, 1094/2010 EIOPA, 1095/2010 ESMA): projekt opracowuje i konsultuje publicznie właściwy urząd ESA, a Komisja Europejska przyjmuje go w ciągu 3 mies. (+1 mies.) bez głosowania w komitecie komitologicznym (rozp. 182/2011 nie stosuje się) oraz bez prawa sprzeciwu PE i Rady.';
     } else {
       // EXACT ART. 291 TFUE + REG. 182/2011 COMMISSION COMITOLOGY PATHWAY (differentiates Art. 4 Advisory, Art. 5 Examination, Art. 5a RPS, and No Opinion!)
@@ -3917,8 +4715,8 @@ window.__BOOT_APP__ = function () {
         ext: true,
       });
       trackTitle = pi.kind === 'rps'
-        ? `Ścieżka komitologiczna RPS · art. 5a dec. 1999/468/WE (${steps.length} etapów · z kontrolą PE i Rady)`
-        : `Ścieżka aktu wykonawczego KE · ${pi.label} (${steps.length} etapy)`;
+        ? `Komitologia RPS · art. 5a dec. 1999/468/WE (${steps.length} etapów)`
+        : `Akt wykonawczy KE · ${pi.short || pi.label} (${steps.length} etapy)`;
       legalNote = pi.kind === 'advisory'
         ? 'Procedura doradcza (art. 4 rozporządzenia 182/2011): opinia komitetu państw członkowskich nie jest dla Komisji wiążąca (KE ma obowiązek uwzględnić ją w jak największym stopniu, lecz sama decyduje o przyjęciu aktu).'
         : (pi.kind === 'rps'
@@ -6122,6 +6920,9 @@ window.__BOOT_APP__ = function () {
   window.__SIGNA_INTERNALS__ = {
     runSearch,
     plStem,
+    enStem,
+    LEGAL_CONCEPTS,
+    renderConceptBanner,
     suggestFuzzyTokens,
     findMatchRanges,
     vWplip,
@@ -6145,12 +6946,27 @@ window.__BOOT_APP__ = function () {
   saveWatch();
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') window.__closeDrawer();
-    if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      const inp = $('#q-input') || $('#lp-q');
+      if (inp) { inp.focus(); inp.select?.(); }
+      else {
+        location.hash = '#/projekty';
+        setTimeout(() => { const q = $('#q-input'); if (q) q.focus(); }, 60);
+      }
+      return;
+    }
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) {
       const inp = $('#q-input') || $('#lp-q');
       if (inp) { e.preventDefault(); inp.focus(); }
     }
   });
   window.addEventListener('hashchange', route);
-  if (!window.__SIGNA_HEADLESS__) route();
+  if (!window.__SIGNA_HEADLESS__) {
+    route();
+    const warmVocab = () => { try { getSearchVocab(); } catch {} };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warmVocab, { timeout: 1500 });
+    else setTimeout(warmVocab, 350);
+  }
 };
 if (window.__LAW_DATA__) window.__BOOT_APP__();

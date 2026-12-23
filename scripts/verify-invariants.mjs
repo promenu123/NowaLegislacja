@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, plStem, suggestFuzzyTokens, findMatchRanges, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, plStem, enStem, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -435,6 +435,54 @@ check('Search', 'plStem("maszynowe") strips -owe ("maszyn")', plStem('maszynowe'
   }
   const uc100Html = vWplip('UC100');
   check('Provenance', 'vWplip(UC100) with verified rclU renders verified pill', /Dokumentacja rządowa i OSR w RCL[\s\S]{0,220}prov-pill verified/.test(uc100Html), 'UC100 RCL provenance missing verified pill');
+}
+
+// Core Search v3 regressions: B2B concept graph, 3-char prefixes, min/guid indexing, enStem, RegDel consults, banners & nav order
+const V3_CONCEPT_TESTS = [
+  { q: 'cba', maxRank: 1, match: it => it.uid === 'eu:2021/0214/COD', concept: 'cbam' },
+  { q: 'ppw', maxRank: 1, match: it => it.uid === 'eu:2022/0396/COD', concept: 'ppwr' },
+  { q: 'f-g', maxRank: 2, match: it => it.uid === 'eu:2022/0099/COD', concept: 'fgazy' },
+  { q: 'mac', maxRank: 1, match: it => it.uid === 'eu:2021/0105/COD', concept: 'maszyny' },
+  { q: 'rea', maxRank: 2, match: it => it.uid === 'sec:32025R1988' || it.uid === 'eu:2023/0373/COD', concept: 'reach' },
+  { q: 'PFAS', maxRank: 2, match: it => it.uid === 'sec:32025R1988' || it.uid === 'sec:32024R2462', concept: 'reach' },
+  { q: 'PLD', maxRank: 1, match: it => it.uid === 'eu:2022/0302/COD', concept: 'pld' },
+  { q: 'CPR', maxRank: 1, match: it => it.uid === 'eu:2022/0094/COD', concept: 'cpr' },
+  { q: 'CRMA', maxRank: 1, match: it => it.uid === 'eu:2023/0079/COD', concept: 'crma' },
+  { q: 'ELV', maxRank: 1, match: it => it.uid === 'eu:2023/0284/COD', concept: 'elv' },
+  { q: 'prawo do naprawy', maxRank: 1, match: it => it.uid === 'eu:2023/0083/COD', concept: 'r2r' },
+  { q: 'green claims', maxRank: 2, match: it => it.uid === 'eu:2023/0085/COD' || it.uid === 'eu:2022/0092/COD', concept: 'green_claims' },
+  { q: 'e-IDAS', maxRank: 1, match: it => it.uid === 'eu:2021/0136/COD', concept: 'eidas' },
+  { q: 'cyfrowy paszport produktu', maxRank: 1, match: it => it.uid === 'eu:2022/0095/COD', concept: 'espr' },
+  { q: 'ślad węglowy', maxRank: 2, match: it => ['eu:2021/0214/COD', 'eu:2020/0353/COD', 'eu:2022/0095/COD'].includes(it.uid), concept: 'carbon_footprint' },
+  { q: 'system kaucyjny', maxRank: 2, match: it => ['wp:UC100', 'sejm:760', 'wp:UD45'].includes(it.uid), concept: 'kaucja' },
+  { q: 'nis', maxRank: 2, match: it => it.uid === 'eu:2020/0359/COD' || it.uid === 'sejm:1955', concept: 'nis2' },
+];
+for (const tc of V3_CONCEPT_TESTS) {
+  const res = runSearch({ q: tc.q, scope: 'all', sort: 'relevance' });
+  const top = res.slice(0, tc.maxRank).map(r => r.it);
+  check('SearchV3', `"${tc.q}" -> Top ${tc.maxRank} & concept=${tc.concept}`, top.some(tc.match) && res.concept?.id === tc.concept, `concept=${res.concept?.id}, top=[${top.map(x => x.uid).join(', ')}]`);
+}
+check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enStem('vulnerability') === 'vulnerabilit' && enStem('vulnerabilities') === 'vulnerabilit', `got ${enStem('vulnerability')} / ${enStem('vulnerabilities')}`);
+{
+  const ucRes = runSearch({ q: 'uc 100', scope: 'all', sort: 'relevance' });
+  check('SearchV3', '"uc 100" returns <= 5 precise hits with wp:UC100 #1', ucRes.length > 0 && ucRes.length <= 5 && ucRes[0].it.uid === 'wp:UC100', `len=${ucRes.length}, top=${ucRes[0]?.it?.uid}`);
+  const niRes = runSearch({ q: 'ni', scope: 'all', sort: 'relevance' });
+  check('SearchV3', '"ni" keeps NIS2/Druk 1955 in Top 3', niRes.slice(0, 3).some(r => r.it.uid === 'eu:2020/0359/COD') && niRes.slice(0, 3).some(r => r.it.uid === 'sejm:1955'), `top3=[${niRes.slice(0, 3).map(r => r.it.uid).join(', ')}]`);
+  const rdRes = runSearch({ q: 'RD236', scope: 'all', sort: 'relevance' });
+  check('SearchV3', '"RD236" returns both WPLiP and ministerial MC draft', rdRes.some(r => r.it.uid === 'wp:RD236') && rdRes.some(r => r.it.kind === 'min'), `uids=[${rdRes.map(r => r.it.uid).join(', ')}]`);
+  const enisaRes = runSearch({ q: 'ENISA', scope: 'all', sort: 'relevance' });
+  check('SearchV3', '"ENISA" ranks EU agency guidance at #1', enisaRes.length > 0 && enisaRes[0].it.kind === 'guid', `top=${enisaRes[0]?.it?.uid}`);
+  const refRes = runSearch({ scope: 'ref' });
+  check('SearchV3', 'scope="ref" indexes all D.ministerial + D.guidance items', refRes.length === ((dataset.ministerial || []).length + (dataset.guidance || []).length) && refRes.length >= 50, `got ${refRes.length}`);
+  const regConsult = ALL.filter(a => a.kind === 'sec' && a.stageKey === 'consult').length;
+  check('SearchV3', 'Open RegDel DA_PUBLIC_FEEDBACK consultations indexed under stage=consult', regConsult > 0, `regConsult=${regConsult}`);
+  const ppwrBanner = renderConceptBanner(runSearch({ q: 'PPWR', sort: 'relevance' }).concept, false);
+  check('SearchV3', 'renderConceptBanner("PPWR") renders EU act, Polish UC/Druk & Radar link', /concept-banner/.test(ppwrBanner) && /2022\/0396\/COD/.test(ppwrBanner) && /radar\/przemysl/.test(ppwrBanner), 'banner missing expected links');
+  const buildSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'build.mjs'), 'utf8');
+  const navStart = buildSrc.indexOf('data-r=""');
+  const navSearch = buildSrc.indexOf('data-r="projekty"');
+  const navPrzemysl = buildSrc.indexOf('data-r="radar/przemysl"');
+  check('UI', 'Top nav places Wyszukiwarka 2nd right after Start', navStart > 0 && navSearch > navStart && navPrzemysl > navSearch, `positions: start=${navStart}, search=${navSearch}, przemysl=${navPrzemysl}`);
 }
 
 /* ==========================================================================
