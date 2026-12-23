@@ -394,16 +394,24 @@ for (const tc of SEARCH_TESTS) {
 }
 
 // Fuzzy anti-hallucination, Polish stemmer (-ość & -owe), full-word highlighting, vSearch reset & vWplip provenance
-for (const qNoFuzzy of ['NZIA', 'GPSR', 'vulnerability', 'vulnerabilities']) {
+for (const qNoFuzzy of ['NZIA', 'GPSR', 'vulnerability', 'vulnerabilities', 'podatności', 'podatność', 'QWXZ']) {
   const res = runSearch({ q: qNoFuzzy, scope: 'all', sort: 'auto' });
   check('Search', `No hallucinated fuzzy rewrite for "${qNoFuzzy}"`, !res.correctedQuery, `correctedQuery="${res.correctedQuery}"`);
 }
+check('Search', '"NZIA" hits Net-Zero Industry Act (2023/0081/COD)', runSearch({ q: 'NZIA', scope: 'all', sort: 'auto' }).slice(0, 2).some(r => r.it.uid === 'eu:2023/0081/COD'), 'NZIA missing from Top 2');
+check('Search', '"GPSR" hits General Product Safety Reg (2021/0170/COD)', runSearch({ q: 'GPSR', scope: 'all', sort: 'auto' }).slice(0, 2).some(r => r.it.uid === 'eu:2021/0170/COD'), 'GPSR missing from Top 2');
 check('Search', 'plStem("podatnosci") preserves -osc stem ("podatnosc")', plStem('podatnosci') === 'podatnosc' && plStem('podatnosc') === 'podatnosc', `got "${plStem('podatnosci')}" / "${plStem('podatnosc')}"`);
 check('Search', 'plStem("maszynowe") strips -owe ("maszyn")', plStem('maszynowe') === 'maszyn' && plStem('maszynowych') === 'maszyn', `got "${plStem('maszynowe')}" / "${plStem('maszynowych')}"`);
 {
   const podRes = runSearch({ q: 'podatności', scope: 'all', sort: 'auto' });
   const topTitle = podRes[0]?.it?.title || '';
-  check('Search', '"podatności" does NOT falsely match płatności/podatników', !/płatnoś|podatnik/i.test(topTitle), `top="${topTitle.slice(0, 80)}"`);
+  const hitsCyber = podRes.slice(0, 3).some(r => ['eu:2022/0272/COD', 'eu:2020/0359/COD', 'sejm:1955', 'wp:UC32'].includes(r.it.uid) || /cyber/i.test(r.it.title || ''));
+  check('Search', '"podatności" hits CRA/NIS2/cyber acts (NOT płatności/podatników)', podRes.length > 0 && !podRes.correctedQuery && hitsCyber && !/płatnoś|płatnicz|podatnik/i.test(topTitle), `len=${podRes.length}, corr="${podRes.correctedQuery}", top="${topTitle.slice(0, 80)}"`);
+}
+{
+  const vulnRes = runSearch({ q: 'vulnerability', scope: 'all', sort: 'auto' });
+  const hitsCyber = vulnRes.slice(0, 3).some(r => ['eu:2022/0272/COD', 'eu:2020/0359/COD'].includes(r.it.uid));
+  check('Search', '"vulnerability" hits CRA/NIS2 without fuzzy hallucination', vulnRes.length > 0 && !vulnRes.correctedQuery && hitsCyber, `len=${vulnRes.length}, corr="${vulnRes.correctedQuery}"`);
 }
 {
   const ranges = findMatchRanges('opakowań i odpadów', ['opa']);

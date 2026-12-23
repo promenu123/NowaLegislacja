@@ -229,6 +229,8 @@ window.__BOOT_APP__ = function () {
     '2022/0341/COD': 'Instant Payments IPR płatności natychmiastowe przelewy natychmiastowe euro 2024/886',
     '2021/0342/COD': 'CRR3 CRR III Basel III Bazylea III wymogi kapitałowe banki 2024/1623',
     '2021/0341/COD': 'CRD6 CRD VI Basel III Bazylea VI nadzór bankowy oddziały banków 2024/1619',
+    '2023/0081/COD': 'NZIA Net-Zero Industry Act przemysł neutralny emisyjnie technologie zeroemisyjne 2024/1735',
+    '2021/0170/COD': 'GPSR General Product Safety Regulation ogólne bezpieczeństwo produktów 2023/988',
     '2026/0363/COD': 'Ukraine Facility 2027 wsparcie dla Ukrainy',
     '2025/0238/COD': 'ERDF Interreg Cohesion Fund EFRR Fundusz Spójności MFF 2028-2034',
     '2025/0847/COD': 'Military Mobility mobilność wojskowa transport sprzętu wojskowego',
@@ -250,6 +252,12 @@ window.__BOOT_APP__ = function () {
     opakowanie: ['opakowan', 'packaging', 'ppwr', 'uc100', '2022/0396'],
     packaging: ['opakowan', 'packaging', 'ppwr', '2022/0396'],
     cra: ['cra', '2024/2847', '32024r2847', '2022/0272', 'cyber resilience', 'odpornosci cybernetycznej'],
+    podatnosc: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'odpornosci cybernetycznej', 'cyberbezpieczenstw'],
+    podatnosci: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'odpornosci cybernetycznej', 'cyberbezpieczenstw'],
+    vulnerability: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'cyber resilience', 'cybersecurity'],
+    vulnerabilities: ['2024/2847', '32024r2847', '2022/2555', '2022/0272', 'cyber resilience', 'cybersecurity'],
+    nzia: ['nzia', '2024/1735', '32024r1735', '2023/0081', 'net-zero industry', 'neutralny emisyjnie'],
+    gpsr: ['gpsr', '2023/988', '32023r0988', '2021/0170', 'ogolnego bezpieczenstwa produktow', 'general product safety'],
     dora: ['dora', '2022/2554', '32022r2554', '2020/0266', 'operacyjnej odpornosci cyfrowej', 'digital operational resilience'],
     'ai act': ['ai act', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'uc71'],
     ai: ['ai act', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'gpai', 'uc71'],
@@ -1746,6 +1754,7 @@ window.__BOOT_APP__ = function () {
         const [cand, cnt] = bucket[i];
         if (Math.abs(cand.length - tok.length) > maxD) continue;
         const dist = damerauDist(tok, cand, maxD);
+        if (dist === 2 && cand.slice(0, 2) !== tok.slice(0, 2)) continue;
         if (dist <= maxD && (dist < bestDist || (dist === bestDist && cnt > bestFreq))) {
           best = cand; bestDist = dist; bestFreq = cnt;
         }
@@ -2190,7 +2199,7 @@ window.__BOOT_APP__ = function () {
     return `<section class="ed-sec">
       <div class="ed-sec-head">
         <div class="ed-sec-title"><h2>${esc(title)}</h2></div>
-        <div class="seg-group no-print" role="group" aria-label="Układ ścieżki">
+        <div class="seg-group path-mode-seg no-print" role="group" aria-label="Układ ścieżki">
           <button type="button" class="seg-btn path-mode-btn ${mode === 'horizontal' ? 'on' : ''}" data-mode="horizontal" onclick="window.__setPathMode(this,'horizontal')">Poziomo</button>
           <button type="button" class="seg-btn path-mode-btn ${mode === 'vertical' ? 'on' : ''}" data-mode="vertical" onclick="window.__setPathMode(this,'vertical')">Pionowo</button>
         </div>
