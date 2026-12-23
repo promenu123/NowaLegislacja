@@ -1512,7 +1512,9 @@ window.__BOOT_APP__ = function () {
     const cntComit = comitNormalized.length;
     const secSum = cntDel + cntImpl + cntComit || 1;
 
-    const openTop = D.openConsultations.slice(0, 3);
+    const fmtInt = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+    const openActive = (D.openConsultations || []).filter(o => o.end && o.end >= TODAY);
+    const openTop = openActive.slice(0, 3);
     const topSignals = (D.signals || []).slice(0, 3);
     const totalAll = ALL.length;
 
@@ -1542,7 +1544,7 @@ window.__BOOT_APP__ = function () {
             </div>
             <span class="status-txt xs" style="flex-shrink:0"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
           </a>`).join('') +
-            `<a class="live-dd-foot" href="#/projekty?q=${encodeURIComponent(val)}"><span>Wszystkie wyniki (${hits.length.toLocaleString('pl-PL')}) dla „${esc(val)}”</span><span>→</span></a>`;
+            `<a class="live-dd-foot" href="#/projekty?q=${encodeURIComponent(val)}"><span>Wszystkie wyniki (${fmtInt(hits.length)}) dla „${esc(val)}”</span><span>→</span></a>`;
         }
         dd.classList.remove('hide');
       }
@@ -1565,7 +1567,7 @@ window.__BOOT_APP__ = function () {
       <section class="lp-hero">
         <div class="wrap">
           <div class="lp-hero-inner">
-            <h1 class="lp-title">Prawo UE i Polski.<br>Od projektu do ustawy.</h1>
+            <h1 class="lp-title"><span class="lp-title-line">Prawo UE i Polski.</span><span class="lp-title-line">Od projektu do ustawy.</span></h1>
             <p class="subtitle">Wyszukaj dowolny akt albo otwórz radar dla swojego sektora.</p>
 
             <div class="lp-search-wrap">
@@ -1602,23 +1604,23 @@ window.__BOOT_APP__ = function () {
         <div class="wrap">
           <div class="row-between">
             <h2 class="sec-title" style="margin:0">Dziś najważniejsze</h2>
-            <a class="small ext-link" href="#/projekty">Wszystkie ${totalAll.toLocaleString('pl-PL')} spraw →</a>
+            <a class="small quiet-link" href="#/projekty">Wszystkie ${fmtInt(totalAll)} spraw →</a>
           </div>
           <div class="two-col">
             <div>
               <div class="feed-col-head">
                 <h3>Kluczowe sygnały</h3>
-                <a class="xs ext-link" href="#/radar/przemysl">Radary →</a>
+                <a class="xs quiet-link" href="#/radar/przemysl">Radary →</a>
               </div>
               ${topSignals.map(sig => {
                 const targetHref = sig.sector === 'cyber' ? '#/radar/cyber' : '#/radar/przemysl';
-                const tagCls = sig.severity === 'critical' ? 'urgent' : (sig.severity === 'warn' ? 'warn' : 'ok');
+                const tagCls = sig.severity === 'critical' ? 'urgent' : '';
                 return `<a class="feed-row" href="${targetHref}" title="${esc(sig.title)}">
                   <div style="min-width:0">
                     <div class="feed-row-t">${esc(sig.title)}</div>
                     <div class="feed-row-m">${esc(sig.tag)} · ${fmt(sig.date)} · ${sig.sector === 'cyber' ? 'Radar: Cyber' : 'Radar: Przemysł'}</div>
                   </div>
-                  <span class="feed-tag ${tagCls}">${sig.severity === 'critical' ? 'Pilne' : 'Termin'}</span>
+                  <span class="feed-tag ${tagCls}">${sig.severity === 'critical' ? 'Pilne' : 'Info'}</span>
                 </a>`;
               }).join('')}
             </div>
@@ -1626,17 +1628,17 @@ window.__BOOT_APP__ = function () {
             <div>
               <div class="feed-col-head">
                 <h3>Zamykają się konsultacje KE</h3>
-                <a class="xs ext-link" href="#/konsultacje">Wszystkie ${D.openConsultations.length} →</a>
+                <a class="xs quiet-link" href="#/konsultacje">Wszystkie ${openActive.length} →</a>
               </div>
               ${openTop.map(o => {
                 const left = diffDays(TODAY, o.end);
-                const dlCls = left < 0 ? 'urgent' : (left <= 30 ? 'warn' : 'ok');
+                const lbl = left === 0 ? 'dziś' : (left === 1 ? '1 dzień' : `${left} dni`);
                 return `<a class="feed-row" href="${esc(o.u)}" target="_blank" rel="noopener" title="${esc(o.t)}">
                   <div style="min-width:0">
                     <div class="feed-row-t">${esc(o.t)} ${ICO_EXT}</div>
                     <div class="feed-row-m">${esc(o.dg || 'KE')} · do ${fmt(o.end)}</div>
                   </div>
-                  <span class="feed-tag ${dlCls}">${left === 1 ? '1 dzień' : left + ' dni'}</span>
+                  <span class="feed-tag">${lbl}</span>
                 </a>`;
               }).join('')}
             </div>
@@ -1648,17 +1650,17 @@ window.__BOOT_APP__ = function () {
         <div class="wrap">
           <div class="lp-pillars">
             <div class="lp-pillar">
-              <div class="lp-pillar-num brand">${avgOverdueDays || '402'}<span>dni</span></div>
+              <div class="lp-pillar-num">${fmtInt(avgOverdueDays || 402)}<span>dni</span></div>
               <div class="lp-pillar-lbl">Średnie opóźnienie wdrożeń <b>${overdueNT.length} dyrektyw UE</b> w Polsce (${D.infringements.length} skarg w TSUE).</div>
               <a class="lp-pillar-link" href="#/opoznienia">Zobacz zaległe dyrektywy →</a>
             </div>
             <div class="lp-pillar">
-              <div class="lp-pillar-num eu">${(cntDel + cntImpl + cntComit).toLocaleString('pl-PL')}</div>
+              <div class="lp-pillar-num">${fmtInt(cntDel + cntImpl + cntComit)}</div>
               <div class="lp-pillar-lbl">Aktów delegowanych, wykonawczych i projektów w Komitologii KE (Poziom 2).</div>
               <a class="lp-pillar-link" href="#/projekty?scope=sec">Przeglądaj akty Poziomu 2 →</a>
             </div>
             <div class="lp-pillar">
-              <div class="lp-pillar-num">${D.openConsultations.length}</div>
+              <div class="lp-pillar-num">${fmtInt(openActive.length)}</div>
               <div class="lp-pillar-lbl">Otwartych konsultacji publicznych KE, w których firmy mogą jeszcze zgłosić uwagi.</div>
               <a class="lp-pillar-link" href="#/konsultacje">Otwórz konsultacje KE →</a>
             </div>
@@ -4671,16 +4673,14 @@ window.__BOOT_APP__ = function () {
 
       <div class="radar-head">
         <div class="radar-top">
-          <div>
-            <h1>${esc(cfg.title)}</h1>
-            <p class="radar-sub">${esc(cfg.subtitle)}</p>
-          </div>
+          <h1>${esc(cfg.title)}</h1>
           <div class="radar-actions">
             <button type="button" class="btn sm" onclick="window.__dlRadarICS()">${ICO_CAL} Terminy .ics</button>
             <button type="button" class="btn sm" id="radar-watch-pack" onclick="const n=window.__watchRadarPack();this.textContent=n?('Dodano +'+n+' ✓'):'Pakiet już w obserwowanych ✓'">+ Obserwuj pakiet</button>
             <a class="btn dark sm" href="#/brief/${esc(slug)}">Brief PDF</a>
           </div>
         </div>
+        <p class="radar-sub">${esc(cfg.subtitle)}</p>
 
         <div class="radar-stats-bar" aria-label="Podsumowanie sektora">
           <span class="rstat" id="rstat-eu"><b>${initEuTotal}</b> w Brukseli (${initEuBreakdown})</span>

@@ -195,14 +195,15 @@ nav.main-nav a.on { color: var(--brand); font-weight: 700; background: var(--bra
 .eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
 
 h1.lp-title {
-  font-size: clamp(34px, 5vw, 54px);
+  font-size: clamp(34px, 5vw, 52px);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -.025em;
   margin: 14px 0 14px;
-  max-width: 17ch;
+  max-width: none;
   color: var(--ink);
 }
+.lp-title-line { display: block; white-space: nowrap; }
 h1.hero-title {
   font-size: clamp(28px, 3.8vw, 42px);
   font-weight: 800;
@@ -297,15 +298,15 @@ h2.sub-title {
 }
 
 .lp-hero-inner {
-  max-width: 760px;
+  max-width: 780px;
   margin: 0 auto;
   text-align: center;
 }
 .lp-hero-inner h1.lp-title {
   margin: 0 auto 12px;
-  max-width: 17ch;
-  font-size: clamp(36px, 4.4vw, 52px);
-  line-height: 1.08;
+  max-width: none;
+  font-size: clamp(36px, 4.2vw, 50px);
+  line-height: 1.1;
   letter-spacing: -.028em;
 }
 .lp-hero-inner .subtitle {
@@ -519,12 +520,19 @@ h2.sub-title {
   border-radius: 999px;
   white-space: nowrap;
   flex-shrink: 0;
-  background: var(--subtle);
-  color: var(--ink-2);
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #E2E8F0;
 }
-.feed-tag.urgent { background: var(--red-soft); color: var(--signal-critical); }
-.feed-tag.warn { background: var(--amber-soft); color: var(--signal-warning); }
-.feed-tag.ok { background: var(--brand-tint-bg); color: var(--brand-tint-text); }
+.feed-tag.urgent { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+.feed-tag.warn { background: #F8FAFC; color: #475569; border-color: #CBD5E1; }
+.feed-tag.ok { background: #F1F5F9; color: #334155; border-color: #E2E8F0; }
+.quiet-link {
+  color: var(--muted);
+  font-weight: 600;
+  transition: color .14s var(--ease);
+}
+.quiet-link:hover { color: var(--brand-primary); text-decoration: none; }
 
 /* Asymmetric Fact Band (Zero boxy card grid — clean typographic rows) */
 .stat-split {
@@ -1661,29 +1669,40 @@ footer.site-footer a:hover { color: var(--brand-accent); text-decoration: underl
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 36px;
   padding: 8px 0 6px;
+  align-items: stretch;
 }
 .lp-pillar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-right: 16px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
+  padding-right: 24px;
   border-right: 1px solid var(--line);
 }
 .lp-pillar:last-child { border-right: 0; padding-right: 0; }
 .lp-pillar-num {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
   font-size: 40px;
   font-weight: 800;
-  line-height: 1.02;
+  line-height: 1;
   letter-spacing: -.03em;
-  color: var(--ink);
+  color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
-.lp-pillar-num span { font-size: 18px; font-weight: 700; color: var(--muted); margin-left: 5px; }
-.lp-pillar-num.brand { color: var(--brand); }
-.lp-pillar-num.eu { color: var(--eu); }
-.lp-pillar-lbl { font-size: 14px; color: var(--ink-2); line-height: 1.45; max-width: 30ch; }
-.lp-pillar-link { font-size: 13.5px; font-weight: 700; color: var(--brand); margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
-.lp-pillar-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lp-pillar-num span {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+.lp-pillar-num.brand,
+.lp-pillar-num.eu { color: var(--text-primary); }
+.lp-pillar-lbl { font-size: 14px; color: var(--text-muted); line-height: 1.5; max-width: 32ch; }
+.lp-pillar-lbl b { color: var(--text-primary); font-weight: 700; }
+.lp-pillar-link { font-size: 13.5px; font-weight: 700; color: var(--brand-primary); display: inline-flex; align-items: center; gap: 4px; align-self: end; }
+.lp-pillar-link:hover { color: var(--brand-accent); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Progressive Disclosure Native <details> */
 .quiet-disclosure {
@@ -1790,23 +1809,24 @@ footer.site-footer a:hover { color: var(--brand-accent); text-decoration: underl
 }
 .radar-top {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 .radar-head h1 {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 30px;
   font-weight: 800;
   letter-spacing: -.025em;
   line-height: 1.15;
 }
 .radar-sub {
-  margin: 0;
+  margin: 8px 0 0;
   font-size: 15px;
   color: var(--muted);
-  max-width: 58ch;
-  line-height: 1.48;
+  max-width: none;
+  white-space: nowrap;
+  line-height: 1.45;
 }
 .radar-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
 
