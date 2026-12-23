@@ -4522,13 +4522,13 @@ window.__BOOT_APP__ = function () {
         </div>
 
         <div class="radar-stats-bar" aria-label="Podsumowanie sektora">
-          <span class="rstat"><b>${euTech.length}</b> aktów UE${multiRevCnt ? ` (${multiRevCnt} z rewizjami)` : ''}</span>
+          <span class="rstat"><b>${euTech.length}</b> ${plPlural(euTech.length, 'akt UE', 'akty UE', 'aktów UE').replace(/^\d+\s+/, '')}${multiRevCnt ? ` (${multiRevCnt} z rewizjami)` : ''}</span>
           <span class="rstat-sep"></span>
-          <span class="rstat"><b>${plBills.length + ministerial.length}</b> spraw PL</span>
+          <span class="rstat"><b>${plBills.length + ministerial.length}</b> ${plPlural(plBills.length + ministerial.length, 'sprawa PL', 'sprawy PL', 'spraw PL').replace(/^\d+\s+/, '')}</span>
           <span class="rstat-sep"></span>
-          <span class="rstat"><b>${changelog.length}</b> ruchów (90 dni)</span>
+          <span class="rstat"><b>${changelog.length}</b> ${plPlural(changelog.length, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)</span>
           <span class="rstat-sep"></span>
-          <span class="rstat"><b>${deadlines.length}</b> terminów 2027</span>
+          <span class="rstat"><b>${deadlines.length}</b> ${plPlural(deadlines.length, 'termin', 'terminy', 'terminów').replace(/^\d+\s+/, '')} 2027</span>
         </div>
       </div>
 
