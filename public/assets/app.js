@@ -1,4 +1,5 @@
-/* LegisPulse (v8)
+/* Signa (v9)
+ * Radar regulacji technicznych · UE ↔ PL
  * Bilingual PL+EN search, interactive link-embedded A-to-Z stepper, smart Polish Senate ping-pong states,
  * adopted EU delegated/implementing acts, 27-state EU voting visualizations, and 0ms Sejm hydration.
  */
@@ -8,11 +9,27 @@ window.__BOOT_APP__ = function () {
   window.__APP_BOOTED__ = true;
 
   const D = window.__LAW_DATA__;
-  const CFG = window.__SITE_CONFIG__ || { brand: 'LegisPulse' };
+  const CFG = window.__SITE_CONFIG__ || { brand: 'Signa', tagline: 'Radar regulacji technicznych · UE ↔ PL' };
   const TODAY = D.today || (D.generated || '').slice(0, 10);
   const $ = (s, ctx = document) => ctx.querySelector(s);
   const $$ = (s, ctx = document) => [...ctx.querySelectorAll(s)];
   let routeSeq = 0;
+
+  const SIGNA_LOGO_SVG = `<svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <polygon points="18.00,3.15 18.53,4.67 20.14,4.70 18.86,5.68 19.32,7.22 18.00,6.30 16.68,7.22 17.14,5.68 15.86,4.70 17.47,4.67" fill="#1E3A8A"/>
+    <circle cx="24.30" cy="7.09" r="5.94" fill="#0284C7" fill-opacity="0.20"/>
+    <polygon points="24.30,3.49 25.15,5.92 27.72,5.98 25.67,7.53 26.42,10.00 24.30,8.53 22.18,10.00 22.93,7.53 20.88,5.98 23.45,5.92" fill="#0284C7"/>
+    <polygon points="28.91,9.45 29.44,10.97 31.05,11.00 29.77,11.98 30.23,13.52 28.91,12.60 27.59,13.52 28.06,11.98 26.77,11.00 28.38,10.97" fill="#1E3A8A"/>
+    <polygon points="30.60,15.75 31.13,17.27 32.74,17.30 31.46,18.28 31.92,19.82 30.60,18.90 29.28,19.82 29.74,18.28 28.46,17.30 30.07,17.27" fill="#1E3A8A"/>
+    <polygon points="28.91,22.05 29.44,23.57 31.05,23.60 29.77,24.58 30.23,26.12 28.91,25.20 27.59,26.12 28.06,24.58 26.77,23.60 28.38,23.57" fill="#1E3A8A"/>
+    <polygon points="24.30,26.66 24.83,28.18 26.44,28.22 25.16,29.19 25.62,30.73 24.30,29.81 22.98,30.73 23.44,29.19 22.16,28.22 23.77,28.18" fill="#1E3A8A"/>
+    <polygon points="18.00,28.35 18.53,29.87 20.14,29.90 18.86,30.88 19.32,32.42 18.00,31.50 16.68,32.42 17.14,30.88 15.86,29.90 17.47,29.87" fill="#1E3A8A"/>
+    <polygon points="11.70,26.66 12.23,28.18 13.84,28.22 12.56,29.19 13.02,30.73 11.70,29.81 10.38,30.73 10.84,29.19 9.56,28.22 11.17,28.18" fill="#1E3A8A"/>
+    <polygon points="7.09,22.05 7.62,23.57 9.23,23.60 7.94,24.58 8.41,26.12 7.09,25.20 5.77,26.12 6.23,24.58 4.95,23.60 6.56,23.57" fill="#1E3A8A"/>
+    <polygon points="5.40,15.75 5.93,17.27 7.54,17.30 6.26,18.28 6.72,19.82 5.40,18.90 4.08,19.82 4.54,18.28 3.26,17.30 4.87,17.27" fill="#1E3A8A"/>
+    <polygon points="7.09,9.45 7.62,10.97 9.23,11.00 7.94,11.98 8.41,13.52 7.09,12.60 5.77,13.52 6.23,11.98 4.95,11.00 6.56,10.97" fill="#1E3A8A"/>
+    <polygon points="11.70,4.84 12.23,6.36 13.84,6.39 12.56,7.37 13.02,8.91 11.70,7.99 10.38,8.91 10.84,7.37 9.56,6.39 11.17,6.36" fill="#1E3A8A"/>
+  </svg>`;
 
   /* ---------- Utilities ---------- */
   function esc(s) {
@@ -30,6 +47,36 @@ window.__BOOT_APP__ = function () {
     const m10 = abs % 10, m100 = abs % 100;
     if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} ${few}`;
     return `${n} ${many}`;
+  }
+  function cleanWorkTitle(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    s = s.replace(/^[A-Z]\s*[-–—]\s*Launch\s+of\s+the\s+Written\s+Procedure\s+on\s+(?:a\s+|the\s+)?(?:draft\s+)?/i, '');
+    s = s.replace(/^[A-Z]\s*[-–—]\s*Launch\s+o(?=Commission\b)/i, '');
+    s = s.replace(/^Launch\s+of\s+the\s+Written\s+Procedure\s+on\s+(?:a\s+|the\s+)?(?:draft\s+)?/i, '');
+    s = s.replace(/\s*\((?:EU|EC|UE|WE)\)\s*(?:No\s*)?(?:…|\.{2,3}|X{2,4})\/(?:…|\.{2,3}|X{2,4})\s+of\s+(?:XXX|\[[^\]]+\])/gi, '');
+    s = s.replace(/\s*\((?:EU|EC|UE|WE)\)\s*(?:No\s*)?(?:…|\.{2,3}|X{2,4})\/(?:…|\.{2,3}|X{2,4})/gi, '');
+    s = s.replace(/(?:\s+|(?<=REGULATION|DECISION))of\s+XXX\b/gi, '');
+    s = s.replace(/\s+z\s+dnia\s+XXX\b/gi, '');
+    s = s.replace(/^(?:Draft\s+)?COMMISSION\s+IMPLEMENTING\s+REGULATION\b/, 'Commission Implementing Regulation');
+    s = s.replace(/^(?:Draft\s+)?COMMISSION\s+IMPLEMENTING\s+DECISION\b/, 'Commission Implementing Decision');
+    s = s.replace(/^(?:Draft\s+)?COMMISSION\s+DELEGATED\s+REGULATION\b/, 'Commission Delegated Regulation');
+    s = s.replace(/^(?:Draft\s+)?COMMISSION\s+DELEGATED\s+DECISION\b/, 'Commission Delegated Decision');
+    s = s.replace(/^(?:Draft\s+)?COMMISSION\s+REGULATION\b/, 'Commission Regulation');
+    s = s.replace(/^(?:Draft\s+)?COMMISSION\s+DECISION\b/, 'Commission Decision');
+    return s.replace(/\s{2,}/g, ' ').trim();
+  }
+  function isIndividualNoise(text, code) {
+    const s = String(text || '');
+    const c = String(code || '');
+    if (/(?:1907\/2006|\breach\b|\bC34200\b)/i.test(s + ' ' + c)) {
+      if (/(?:partially\s+)?granting\s+an?\s+authorisation|refusing\s+an?\s+authorisation|authorising\s+a\s+provisional\s+measure|amending\s+Implementing\s+Decision\s+C\(\d{4}\).*extension\s+of\s+the\s+review\s+period|zezwoleni[ae]\s+na\s+stosowanie.*(?:1907\/2006|spółce|przedsiębiorstwu)/i.test(s)) {
+        return true;
+      }
+    }
+    if (/^(?:2026\/0223\/NLE|2026\/0179\/NLE)$/i.test(c)) return true;
+    if (/\/NLE$/i.test(c) && /(?:Wspólnego Komitetu EOG|EEA Joint Committee|Porozumienia EOG|EEA Agreement)/i.test(s)) return true;
+    return false;
   }
   const EU_COUNTRY_PL = {
     PL: 'Polska', DE: 'Niemcy', FR: 'Francja', IT: 'Włochy', ES: 'Hiszpania', NL: 'Holandia',
@@ -498,18 +545,20 @@ window.__BOOT_APP__ = function () {
     const isAdv = /^Art\.\s*4\b/i.test(pStr);
     const isRps = /5a|RPS/i.test(pStr);
     if (!s) return 'W komitecie (komitologia)';
-    if (/favourable/i.test(s)) return 'Pozytywna opinia komitetu';
+    if (/favourable|positive opinion/i.test(s)) return 'Pozytywna opinia komitetu';
     if (/unfavourable|negative/i.test(s)) return isAdv ? 'Negatywna opinia (niewiążąca · art. 4)' : (isRps ? 'Negatywna opinia (wniosek KE do Rady i PE · art. 5a)' : 'Negatywna opinia (możliwy Komitet Odwoławczy)');
     if (/no opinion/i.test(s)) return isRps ? 'Brak opinii (wniosek KE do Rady i PE · art. 5a ust. 4)' : 'Brak opinii (KE może przyjąć · wyj. art. 5 ust. 4)';
-    if (/adoption/i.test(s)) return 'Przyjęty przez KE';
+    if (/no opposition/i.test(s)) return 'Brak sprzeciwu PE i Rady';
+    if (/adoption|adopted/i.test(s)) return 'Przyjęty przez KE';
     if (/postponed/i.test(s)) return 'Odłożone na kolejne posiedzenie';
-    if (/submitted|sent to committee/i.test(s)) return 'Projekt przekazany komitetowi';
+    if (/submitted|sent to committee/i.test(s)) return 'Skierowano do komitetu';
+    if (/withdrawn/i.test(s)) return 'Wycofany';
     return s;
   }
   function secActStatus(s) {
     if (s.isComit) {
-      const done = /adoption/i.test(s.op || '') || /adopted/i.test(s.stTxt || '');
-      const fav = /favourable/i.test(s.op || '');
+      const done = /adoption|adopted/i.test(s.op || '') || /adopted/i.test(s.stTxt || '');
+      const fav = /favourable|positive opinion|no opposition/i.test(s.op || '');
       const noOp = /no opinion/i.test(s.op || '');
       const neg = /unfavourable|negative/i.test(s.op || '');
       const pi = comitProcInfo(s);
@@ -549,6 +598,7 @@ window.__BOOT_APP__ = function () {
   }
   const comitNormalized = (D.comitology || []).map((c, idx) => {
     const cid = c.id || ('comit-' + idx);
+    const cleanT = cleanWorkTitle(c.t || c.doc);
     const obj = {
       id: cid,
       baseDoc: c.baseDoc || (c.doc || '').replace(/\/\d+$/, ''),
@@ -556,8 +606,8 @@ window.__BOOT_APP__ = function () {
       k: 'impl',
       isComit: true,
       d: c.d || '',
-      t: c.t || c.doc,
-      te: c.t || c.doc,
+      t: cleanT,
+      te: cleanT,
       base: c.ba || '',
       bTitle: c.ba || '',
       proc: c.proc || '',
@@ -1028,7 +1078,7 @@ window.__BOOT_APP__ = function () {
       : (((sn?.senBack && !sn?.senDone && !sn?.toPrez && !sn?.prez) || sn?.inSen || (sn?.sen && !sn?.senBack && !sn?.senDone)) ? 'pl_senat'
       : (sn?.prez ? 'published'
       : ((sn?.toPrez || sn?.senDone) ? 'pl_prez' : 'pl_sejm')))))));
-    const dt = x.prom || sn?.vetoResD || sn?.veto || sn?.tk || x.cd || x.d || '';
+    const dt = x.prom || sn?.vetoResD || sn?.veto || sn?.tk || sn?.ld || sn?.toPrez || sn?.sen || x.cd || x.d || '';
     const isUchwala = (x.typ || '').toLowerCase().includes('uchwał');
     const typeLabel = x.du
       ? (isMP ? 'Uchwała (M.P.)' : 'Ustawa (Dz.U.)')
@@ -1072,6 +1122,30 @@ window.__BOOT_APP__ = function () {
   let alertSubs = [];
   try { const r = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); if (Array.isArray(r)) watchlist = r; } catch {}
   try { const a = JSON.parse(localStorage.getItem(ALERT_STORE_KEY) || '[]'); if (Array.isArray(a)) alertSubs = a; } catch {}
+  function resolveWatchItem(uid) {
+    if (!uid) return null;
+    const hit = ALL.find(a => a.uid === uid);
+    if (hit) return hit;
+    if (uid.startsWith('min:')) {
+      const mid = uid.slice(4);
+      const m = (D.ministerial || []).find(x => String(x.id) === mid);
+      if (m) {
+        return {
+          uid,
+          kind: 'min',
+          href: m.u,
+          ext: true,
+          code: m.code,
+          title: cleanWorkTitle(m.t || ''),
+          date: m.d || '',
+          stTxt: `${m.org} · ${m.st}`,
+          org: m.org,
+          raw: m,
+        };
+      }
+    }
+    return null;
+  }
   function saveWatch() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(watchlist)); } catch {}
     const c = $('#watch-count'); if (c) c.textContent = watchlist.length;
@@ -1090,7 +1164,7 @@ window.__BOOT_APP__ = function () {
   function addWatchMany(uids) {
     let added = 0;
     for (const uid of uids || []) {
-      if (uid && !watchlist.includes(uid) && ALL.some(a => a.uid === uid)) {
+      if (uid && !watchlist.includes(uid) && resolveWatchItem(uid)) {
         watchlist.unshift(uid);
         added++;
       }
@@ -1196,18 +1270,18 @@ window.__BOOT_APP__ = function () {
   function icsEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
   function downloadICS(events, filename) {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LegisPulse//PL', 'CALSCALE:GREGORIAN'];
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Signa//PL', 'CALSCALE:GREGORIAN'];
     events.forEach((ev, i) => {
       const dt = (ev.d || '').replace(/-/g, '');
       if (!/^\d{8}$/.test(dt)) return;
       const next = new Date(new Date(ev.d).getTime() + 86400000).toISOString().slice(0, 10).replace(/-/g, '');
-      lines.push('BEGIN:VEVENT', `UID:lp-${dt}-${i}@legispulse`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${next}`, `SUMMARY:${icsEsc(ev.t)}`, ...(ev.u ? [`URL:${ev.u}`] : []), 'END:VEVENT');
+      lines.push('BEGIN:VEVENT', `UID:sg-${dt}-${i}@signa`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${next}`, `SUMMARY:${icsEsc(ev.t)}`, ...(ev.u ? [`URL:${ev.u}`] : []), 'END:VEVENT');
     });
     lines.push('END:VCALENDAR');
     const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = filename || 'legispulse-terminy.ics';
+    a.download = filename || 'signa-terminy.ics';
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   }
@@ -1403,7 +1477,7 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
-  /* ---------- VIEW 1: SERENE, DRAMATIC START PAGE (#/ — Lovable / Revolut aesthetic in Nordic Sage) ---------- */
+  /* ---------- VIEW 1: SERENE, DRAMATIC START PAGE (#/ — Signa Cobalt & Cyan) ---------- */
   function vLanding() {
     const overdueNT = D.overdue.filter(o => {
       if (TECH_DIR.test(o.t)) return false;
@@ -1538,10 +1612,10 @@ window.__BOOT_APP__ = function () {
               </div>
               ${topSignals.map(sig => {
                 const targetHref = sig.sector === 'cyber' ? '#/radar/cyber' : '#/radar/przemysl';
-                const tagCls = sig.severity === 'critical' ? 'urgent' : 'ok';
-                return `<a class="feed-row" href="${targetHref}">
+                const tagCls = sig.severity === 'critical' ? 'urgent' : (sig.severity === 'warn' ? 'warn' : 'ok');
+                return `<a class="feed-row" href="${targetHref}" title="${esc(sig.title)}">
                   <div style="min-width:0">
-                    <div class="feed-row-t">${esc(trunc(sig.title, 88))}</div>
+                    <div class="feed-row-t">${esc(sig.title)}</div>
                     <div class="feed-row-m">${esc(sig.tag)} · ${fmt(sig.date)} · ${sig.sector === 'cyber' ? 'Radar: Cyber' : 'Radar: Przemysł'}</div>
                   </div>
                   <span class="feed-tag ${tagCls}">${sig.severity === 'critical' ? 'Pilne' : 'Termin'}</span>
@@ -1556,12 +1630,13 @@ window.__BOOT_APP__ = function () {
               </div>
               ${openTop.map(o => {
                 const left = diffDays(TODAY, o.end);
-                return `<a class="feed-row" href="${esc(o.u)}" target="_blank" rel="noopener">
+                const dlCls = left < 0 ? 'urgent' : (left <= 30 ? 'warn' : 'ok');
+                return `<a class="feed-row" href="${esc(o.u)}" target="_blank" rel="noopener" title="${esc(o.t)}">
                   <div style="min-width:0">
-                    <div class="feed-row-t">${esc(trunc(o.t, 88))} ${ICO_EXT}</div>
+                    <div class="feed-row-t">${esc(o.t)} ${ICO_EXT}</div>
                     <div class="feed-row-m">${esc(o.dg || 'KE')} · do ${fmt(o.end)}</div>
                   </div>
-                  <span class="feed-tag ${left <= 14 ? 'urgent' : 'ok'}">${left === 1 ? '1 dzień' : left + ' dni'}</span>
+                  <span class="feed-tag ${dlCls}">${left === 1 ? '1 dzień' : left + ' dni'}</span>
                 </a>`;
               }).join('')}
             </div>
@@ -4189,14 +4264,14 @@ window.__BOOT_APP__ = function () {
       subtitle: 'Przepisy UE i Polski dla produktów i przemysłu: CBAM, PPWR/ROP, ESPR, EUDR, REACH i Baterie.',
       tags: [
         { id: 'all', label: 'Wszystkie' },
-        { id: 'PPWR / ROP', label: 'PPWR / ROP', rx: /\bppwr\b|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|\buc100\b|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/i },
+        { id: 'PPWR / ROP', label: 'PPWR / ROP', rx: /\bppwr\b|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|2026\/0399|52026PC1162|circular economy|gospodarce o obiegu zamkniętym|\buc100\b|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/i },
         { id: 'CBAM', label: 'CBAM', rx: /\bcbam\b|2023\/956|32023R0956|2025\/2083|dostosowywania cen na granicach/i },
         { id: 'ESPR', label: 'ESPR', rx: /\bespr\b|2024\/1781|32024R1781|ecodesign for sustainable|ekoprojekt/i },
         { id: 'EUDR', label: 'EUDR', rx: /\beudr\b|2023\/1115|32023R1115|deforestation|wylesian/i },
         { id: 'REACH / CLP', label: 'REACH / CLP', rx: /\breach\b|1907\/2006|1272\/2008|\bclp\b|chemikali|substancj.*chemiczn/i },
         { id: 'Baterie', label: 'Baterie', rx: /2023\/1542|32023R1542|batteries and waste batteries|baterii i zużytych baterii/i },
       ],
-      presetUids: ['eu:2022/0396/COD', 'wp:UC100', 'eu:2025/0395/COD', 'eu:2021/0214/COD', 'eu:2022/0095/COD', 'eu:2021/0366/COD'],
+      presetUids: ['eu:2022/0396/COD', 'eu:2026/0399/COD', 'wp:UC100', 'eu:2025/0395/COD', 'eu:2021/0214/COD', 'eu:2022/0095/COD', 'eu:2021/0366/COD'],
       deadlines2027: [
         { d: '2027-01-06', tag: 'PPWR / ROP', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: Zwolnienie z ROP w odniesieniu do oczyszczania i opakowań', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/17993_pl' },
         { d: '2027-01-14', tag: 'PPWR / ROP', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: Wytyczne dot. ograniczeń formatów opakowań (Zał. V PPWR)', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/20156_pl' },
@@ -4232,20 +4307,31 @@ window.__BOOT_APP__ = function () {
   function getRadarData(slug) {
     const cfg = RADAR_DEFS[slug] || RADAR_DEFS.przemysl;
     const tagDefs = cfg.tags.filter(t => t.id !== 'all');
-    const matchTag = (text) => {
-      for (const td of tagDefs) if (td.rx.test(text)) return td.id;
-      return '';
+    const matchTags = (text) => {
+      const matched = [];
+      for (const td of tagDefs) if (td.rx.test(text)) matched.push(td.id);
+      return matched;
     };
 
     const items = [];
     for (const it of ALL) {
-      // Unconditionally exclude EHDS (Reg. 2025/327, Committee C131500) whose official title cites amending Reg. 2024/2847 (CRA)
       const blob = it.kind === 'sec'
         ? `${it.code} ${it.raw.cm || ''} ${it.title} ${it.titleEn || ''} ${it.raw.base || ''} ${it.raw.bTitle || ''}`
-        : `${it.code} ${it.title} ${it.titleEn || ''} ${it.raw.g || ''} ${it.raw.es || ''}`;
+        : `${it.code} ${it.raw.com || ''} ${it.title} ${it.titleEn || ''} ${it.raw.g || ''} ${it.raw.es || ''} ${(it.raw.eu || []).join(' ')}`;
+      // Exclude horizontal Public Procurement Act (2026/0265/COD) — false positive via incidental cross-amendments
+      if (/\b2026\/0265\/COD\b|Public Procurement Act|on public contracts and concessions/i.test(blob)) continue;
+      // Unconditionally exclude EHDS (Reg. 2025/327, Committee C131500) from Cyber radar
       if (cfg.slug === 'cyber' && /2025\/327|32025R0327|2022\/0140\/COD|\bC131500\b|HealthData@EU|MyHealth@EU|European Health Data Space|europejskiej przestrzeni danych dotyczących zdrowia/i.test(blob)) continue;
-      const tag = matchTag(blob);
-      if (tag) items.push({ ...it, rTag: tag });
+      const rTags = matchTags(blob);
+      if (rTags.length) {
+        items.push({
+          ...it,
+          title: cleanWorkTitle(it.title),
+          rTag: rTags[0],
+          rTags,
+          isNoise: isIndividualNoise(blob, it.code),
+        });
+      }
     }
 
     const euTech = items.filter(i => i.kind === 'sec' || i.kind === 'eu');
@@ -4253,11 +4339,18 @@ window.__BOOT_APP__ = function () {
     const ministerial = (D.ministerial || []).filter(m => m.sector === cfg.sector);
     const guidance = (D.guidance || []).filter(g => g.sector === cfg.sector);
     const signals = (D.signals || []).filter(s => s.sector === cfg.sector);
-    const changelog = (D.changelog || []).filter(c => c.sector === cfg.sector);
+    const changelog = (D.changelog || [])
+      .filter(c => c.sector === cfg.sector && !/\b2026\/0265\/COD\b/i.test(`${c.code} ${c.t}`))
+      .map(c => {
+        const cleanT = cleanWorkTitle(c.t);
+        const derivedTags = Array.isArray(c.tags) && c.tags.length ? c.tags : (c.tag ? [c.tag] : []);
+        const noise = !!(c.noise || isIndividualNoise(`${c.code} ${cleanT} ${c.changeLabel || ''}`, c.code));
+        return { ...c, t: cleanT, tags: derivedTags, tag: derivedTags[0] || c.tag, noise };
+      });
 
     // Merge open HYS consultations matching this sector with curated verified 2027 deadlines
     const openCons = (D.openConsultations || [])
-      .map(o => ({ ...o, rTag: matchTag(`${o.t} ${o.dg || ''}`) }))
+      .map(o => { const ts = matchTags(`${o.t} ${o.dg || ''}`); return { ...o, rTag: ts[0] || '', rTags: ts }; })
       .filter(o => o.rTag);
     const seenDl = new Set();
     const deadlines = [
@@ -4273,13 +4366,13 @@ window.__BOOT_APP__ = function () {
     const inpId = `${formId}-email`;
     return `<div class="alert-card">
       <h3>Alerty e-mail (pilotaż)</h3>
-      <p class="xs muted" style="margin:0 0 12px;line-height:1.5">Powiadomienia o nowych wersjach i terminach dla: <b>${esc(scopeLabel)}</b>.</p>
+      <p class="xs muted" style="margin:0 0 10px;line-height:1.45">Powiadomienia o nowych wersjach i terminach dla: <b>${esc(scopeLabel)}</b>.</p>
       <form id="${esc(formId)}" onsubmit="event.preventDefault();window.__submitAlert(this,'${esc(scopeLabel)}')">
         <label class="field-label" for="${esc(inpId)}">Służbowy adres e-mail</label>
         <input id="${esc(inpId)}" class="field-input" type="email" required placeholder="imie@firma.pl" autocomplete="email">
         <label class="alert-check">
           <input type="checkbox" required>
-          <span>Wyrażam zgodę na kontakt e-mail w sprawie pilotażu alertów (zgoda dobrowolna, art. 398 PKE / RODO).</span>
+          <span>Wyrażam zgodę na kontakt e-mail z Signa w sprawie pilotażu alertów regulacyjnych (zgoda dobrowolna, art. 398 PKE / RODO).</span>
         </label>
         <button type="submit" class="btn dark sm" style="width:100%">Zapisz na alerty</button>
         <p class="alert-msg xs mt-2 hide" style="margin-bottom:0;line-height:1.45"></p>
@@ -4295,21 +4388,54 @@ window.__BOOT_APP__ = function () {
     let activeTag = 'all';
     let activeTab = 'changes';
     let activeDays = 90;
+    let showNoise = false;
     const limits = { changes: 12, eu: 12, pl: 12, min: 10 };
 
     window.__radarICS = deadlines.map(x => ({ d: x.d, t: `[${x.tag}] ${x.t}`, u: x.u }));
     window.__radarPreset = cfg.presetUids;
 
-    function filterTag(list, getTag, getText) {
+    const cleanChangesCount = changelog.filter(c => !c.noise).length;
+    const cleanEuCount = euTech.filter(x => !x.isNoise).length;
+
+    function filterTag(list, getTags, getText) {
       if (activeTag === 'all') return list;
       const td = cfg.tags.find(t => t.id === activeTag);
-      return list.filter(x => (getTag(x) === activeTag) || (td?.rx && td.rx.test(getText(x))));
+      return list.filter(x => {
+        const ts = getTags(x);
+        if (Array.isArray(ts) ? ts.includes(activeTag) : ts === activeTag) return true;
+        return !!(td?.rx && td.rx.test(getText(x)));
+      });
+    }
+
+    function renderTagsHtml(tags, cls = '') {
+      const arr = [...new Set((Array.isArray(tags) ? tags : [tags]).filter(Boolean))];
+      return arr.map(t => `<span class="ltag ${cls}">${esc(t)}</span>`).join('');
     }
 
     function renderPillsHtml() {
       return `<div class="pill-row" id="radar-pills">
         ${cfg.tags.map(t => `<button type="button" class="rpill ${isCyber ? 'cyber' : ''} ${activeTag === t.id ? 'on' : ''}" data-tag="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
       </div>`;
+    }
+
+    function syncCounters() {
+      const visChanges = showNoise ? changelog.length : cleanChangesCount;
+      const visEuActs = showNoise ? euTech.length : cleanEuCount;
+      const visEuTotal = visEuActs + guidance.length;
+      const tabCh = $('#radar-tabs [data-tab="changes"]');
+      const tabEu = $('#radar-tabs [data-tab="eu"]');
+      const statEu = $('#rstat-eu');
+      const statCh = $('#rstat-ch');
+      if (tabCh) tabCh.textContent = `Ostatnie zmiany (${visChanges})`;
+      if (tabEu) tabEu.textContent = `Bruksela (${visEuTotal})`;
+      if (statEu) {
+        const actWord = plPlural(visEuActs, 'akt', 'akty', 'aktów');
+        const guidPart = guidance.length ? ` + ${plPlural(guidance.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : '';
+        statEu.innerHTML = `<b>${visEuTotal}</b> w Brukseli (${actWord}${guidPart})`;
+      }
+      if (statCh) {
+        statCh.innerHTML = `<b>${visChanges}</b> ${plPlural(visChanges, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)`;
+      }
     }
 
     function bindToolbar() {
@@ -4323,6 +4449,13 @@ window.__BOOT_APP__ = function () {
         limits.changes = 12;
         renderTabBody();
       }));
+      const nt = $('#radar-noise-toggle');
+      if (nt) nt.addEventListener('change', () => {
+        showNoise = nt.checked;
+        limits.changes = 12; limits.eu = 12;
+        syncCounters();
+        renderTabBody();
+      });
       $$('#radar-body [data-more]').forEach(b => b.addEventListener('click', () => {
         const key = b.dataset.more;
         limits[key] = (limits[key] || 12) + 20;
@@ -4339,8 +4472,10 @@ window.__BOOT_APP__ = function () {
       };
 
       if (activeTab === 'changes') {
-        const list = filterTag(changelog, c => c.tag, c => `${c.tag} ${c.code} ${c.t} ${c.changeLabel}`)
+        const scoped = filterTag(changelog, c => c.tags || [c.tag], c => `${(c.tags || []).join(' ')} ${c.code} ${c.t} ${c.changeLabel}`)
           .filter(c => daysAgo(c.d) <= activeDays);
+        const hiddenNoiseCount = scoped.filter(c => c.noise).length;
+        const list = showNoise ? scoped : scoped.filter(c => !c.noise);
         const shown = list.slice(0, limits.changes);
         host.innerHTML = `<div class="radar-toolbar">
           ${renderPillsHtml()}
@@ -4348,15 +4483,22 @@ window.__BOOT_APP__ = function () {
             ${[7, 30, 90].map(n => `<button type="button" class="seg-btn ${isCyber ? 'cyber' : ''} ${activeDays === n ? 'on' : ''}" data-days="${n}">${n} dni</button>`).join('')}
           </div>
         </div>
+        ${hiddenNoiseCount > 0 ? `<div class="radar-subbar">
+          <label class="noise-toggle">
+            <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''}>
+            <span>Pokaż decyzje indywidualne REACH i EOG (${hiddenNoiseCount})</span>
+          </label>
+          <span class="mono xs muted">${list.length} ${plPlural(list.length, 'zmiana', 'zmiany', 'zmian').replace(/^\d+\s+/, '')}</span>
+        </div>` : ''}
         ${shown.length ? `<div class="list-panel">
           ${shown.map(c => {
             const tagCls = c.changeType === 'revision' ? 'rev' : (c.changeType === 'published' ? 'pub' : (isCyber ? 'eu' : ''));
-            const watchBtn = !c.ext && c.uid ? `<button type="button" class="btn sm ${isWatched(c.uid) ? 'dark' : ''}" data-w="${esc(c.uid)}" onclick="window.__toggleWatch('${esc(c.uid)}')">${isWatched(c.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>` : '';
+            const watchBtn = c.uid ? `<button type="button" class="btn sm ${isWatched(c.uid) ? 'dark' : ''}" data-w="${esc(c.uid)}" onclick="window.__toggleWatch('${esc(c.uid)}')">${isWatched(c.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>` : '';
             return `<div class="lrow">
               <div class="lrow-main">
-                <a class="lrow-title" href="${esc(c.href)}" ${c.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(trunc(c.t, 125))}${c.ext ? ' ' + ICO_EXT : ''}</a>
+                <a class="lrow-title" href="${esc(c.href)}" title="${esc(c.t)}" ${c.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(c.t)}${c.ext ? ' ' + ICO_EXT : ''}</a>
                 <div class="lrow-meta">
-                  <span class="ltag ${tagCls}">${esc(c.tag)}</span>
+                  ${renderTagsHtml(c.tags || [c.tag], tagCls)}
                   <span class="mono">${fmt(c.d)}</span>
                   <span>·</span><span class="mono">${esc(c.code)}</span>
                   <span>·</span><span>${esc(c.changeLabel)}</span>
@@ -4366,13 +4508,13 @@ window.__BOOT_APP__ = function () {
             </div>`;
           }).join('')}
           ${list.length > shown.length ? `<button type="button" class="list-foot-btn" data-more="changes">Pokaż więcej (${shown.length} z ${list.length})</button>` : ''}
-        </div>` : `<div class="box subtle small muted">Brak zarejestrowanych zmian w ostatnich ${activeDays} dniach dla wybranego filtra. Zmień zakres na 90 dni lub otwórz zakładkę „Bruksela” albo „Polska”.</div>`}`;
+        </div>` : `<div class="box subtle small muted">Brak zarejestrowanych zmian w ostatnich ${activeDays} dniach dla wybranego filtra.${hiddenNoiseCount ? ' Możesz włączyć powyżej decyzje indywidualne REACH i EOG lub zmienić zakres czasu.' : ' Zmień zakres na 90 dni lub otwórz zakładkę „Bruksela” albo „Polska”.'}</div>`}`;
         bindToolbar();
         return;
       }
 
       if (activeTab === 'deadlines') {
-        const list = filterTag(deadlines, x => x.tag, x => `${x.tag} ${x.t}`);
+        const list = filterTag(deadlines, x => [x.tag], x => `${x.tag} ${x.t}`);
         host.innerHTML = `<div class="radar-toolbar">
           ${renderPillsHtml()}
           <button type="button" class="btn sm" onclick="window.__dlRadarICS()">${ICO_CAL} Eksportuj (.ics)</button>
@@ -4380,16 +4522,18 @@ window.__BOOT_APP__ = function () {
         <div class="list-panel">${list.map(dl => {
           const left = diffDays(TODAY, dl.d);
           const badge = left >= 0 ? (left <= 45 ? `za ${left} dni` : `za ${Math.round(left / 30)} mies.`) : 'minął';
+          const dlCls = left < 0 ? 'urgent' : (left <= 30 ? 'warn' : 'ok');
+          const tagCls = left < 0 ? 'red' : (left <= 30 ? 'rev' : (isCyber ? 'eu' : ''));
           return `<div class="lrow">
             <div class="lrow-main">
-              <a class="lrow-title" href="${esc(dl.u)}" target="_blank" rel="noopener">${esc(dl.t)} ${ICO_EXT}</a>
+              <a class="lrow-title" href="${esc(dl.u)}" title="${esc(dl.t)}" target="_blank" rel="noopener">${esc(dl.t)} ${ICO_EXT}</a>
               <div class="lrow-meta">
-                <span class="ltag ${left >= 0 && left <= 45 ? 'red' : (isCyber ? 'eu' : '')}">${esc(dl.tag)}</span>
+                <span class="ltag ${tagCls}">${esc(dl.tag)}</span>
                 <span class="mono" style="color:var(--ink);font-weight:700">${fmt(dl.d)}</span>
                 <span>·</span><span>${esc(dl.kind)}</span>
               </div>
             </div>
-            <div class="lrow-act"><span class="feed-tag ${left >= 0 && left <= 45 ? 'urgent' : 'ok'}">${esc(badge)}</span></div>
+            <div class="lrow-act"><span class="feed-tag ${dlCls}">${esc(badge)}</span></div>
           </div>`;
         }).join('')}</div>`;
         bindToolbar();
@@ -4397,18 +4541,27 @@ window.__BOOT_APP__ = function () {
       }
 
       if (activeTab === 'eu') {
-        const acts = filterTag(euTech, x => x.rTag, x => `${x.rTag} ${x.code} ${x.title} ${x.raw.base || ''}`);
-        const guid = filterTag(guidance, g => g.tag, g => `${g.tag} ${g.org} ${g.t}`);
+        const allActs = filterTag(euTech, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title} ${x.raw.base || ''}`);
+        const hiddenNoiseCount = allActs.filter(x => x.isNoise).length;
+        const acts = showNoise ? allActs : allActs.filter(x => !x.isNoise);
+        const guid = filterTag(guidance, g => [g.tag], g => `${g.tag} ${g.org} ${g.t}`);
         const shownActs = acts.slice(0, limits.eu);
         host.innerHTML = `<div class="radar-toolbar">
           ${renderPillsHtml()}
-          <span class="mono xs muted">${acts.length + guid.length} pozycji</span>
+          <span class="mono xs muted">${acts.length} aktów${guid.length ? ` + ${guid.length} wytycznych` : ''}</span>
         </div>
+        ${hiddenNoiseCount > 0 ? `<div class="radar-subbar">
+          <label class="noise-toggle">
+            <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''}>
+            <span>Pokaż decyzje indywidualne REACH i EOG (${hiddenNoiseCount})</span>
+          </label>
+          <span class="mono xs muted">Razem: ${acts.length + guid.length} pozycji</span>
+        </div>` : ''}
         ${guid.length ? `<div class="mb-3">
           <div class="feed-col-head" style="margin-bottom:10px"><h3>Wytyczne techniczne UE (ENISA · AI Office · KE)</h3><span class="mono xs muted">${guid.length}</span></div>
           <div class="list-panel">${guid.map(g => `<div class="lrow">
             <div class="lrow-main">
-              <a class="lrow-title" href="${esc(g.u)}" target="_blank" rel="noopener">${esc(g.t)} ${ICO_EXT}</a>
+              <a class="lrow-title" href="${esc(g.u)}" title="${esc(g.t)}" target="_blank" rel="noopener">${esc(g.t)} ${ICO_EXT}</a>
               <div class="lrow-meta"><span class="ltag eu">${esc(g.org)}</span><span>${esc(g.tag)}</span>${g.d ? `<span>·</span><span class="mono">${fmt(g.d)}</span>` : ''}</div>
             </div>
             <div class="lrow-act"><a class="btn sm" href="${esc(g.u)}" target="_blank" rel="noopener">Otwórz ${ICO_EXT}</a></div>
@@ -4421,9 +4574,9 @@ window.__BOOT_APP__ = function () {
             const annN = it.raw?.annexes?.length || 0;
             return `<div class="lrow">
               <div class="lrow-main">
-                <a class="lrow-title" href="${it.href}">${esc(trunc(it.title, 125))}</a>
+                <a class="lrow-title" href="${it.href}" title="${esc(it.title)}">${esc(it.title)}</a>
                 <div class="lrow-meta">
-                  <span class="ltag ${isCyber ? 'eu' : ''}">${esc(it.rTag)}</span>
+                  ${renderTagsHtml(it.rTags || [it.rTag], isCyber ? 'eu' : '')}
                   <span class="mono">${esc(it.code)}</span>
                   ${it.date ? `<span>·</span><span class="mono">${fmt(it.date)}</span>` : ''}
                   <span>·</span><span>${esc(it.stTxt)}</span>
@@ -4441,8 +4594,8 @@ window.__BOOT_APP__ = function () {
       }
 
       if (activeTab === 'pl') {
-        const bills = filterTag(plBills, x => x.rTag, x => `${x.rTag} ${x.code} ${x.title}`);
-        const mins = activeTag === 'all' ? ministerial : filterTag(ministerial, m => m.org, m => `${m.org} ${m.code} ${m.t}`);
+        const bills = filterTag(plBills, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title}`);
+        const mins = activeTag === 'all' ? ministerial : filterTag(ministerial, m => [m.org], m => `${m.org} ${m.code} ${m.t}`);
         const shownBills = bills.slice(0, limits.pl);
         const shownMins = mins.slice(0, limits.min);
         host.innerHTML = `<div class="radar-toolbar">
@@ -4454,9 +4607,9 @@ window.__BOOT_APP__ = function () {
           ${shownBills.length ? `<div class="list-panel">
             ${shownBills.map(it => `<div class="lrow">
               <div class="lrow-main">
-                <a class="lrow-title" href="${it.href}">${esc(trunc(it.title, 125))}</a>
+                <a class="lrow-title" href="${it.href}" title="${esc(it.title)}">${esc(it.title)}</a>
                 <div class="lrow-meta">
-                  <span class="ltag">${esc(it.rTag)}</span>
+                  ${renderTagsHtml(it.rTags || [it.rTag])}
                   <span class="mono">${it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP'} · ${esc(it.code)}</span>
                   ${it.date ? `<span>·</span><span class="mono">${fmt(it.date)}</span>` : ''}
                   <span>·</span><span>${esc(it.stTxt)}</span>
@@ -4470,18 +4623,24 @@ window.__BOOT_APP__ = function () {
         <div>
           <div class="feed-col-head" style="margin-bottom:10px"><h3>Rozporządzenia i projekty (${isCyber ? 'Minister Cyfryzacji' : 'Minister Klimatu i Środowiska'})</h3><span class="mono xs muted">${mins.length}</span></div>
           <div class="list-panel">
-            ${shownMins.map(m => `<div class="lrow">
-              <div class="lrow-main">
-                <a class="lrow-title" href="${esc(m.u)}" target="_blank" rel="noopener">${esc(trunc(m.t, 125))} ${ICO_EXT}</a>
-                <div class="lrow-meta">
-                  <span class="ltag ${m.kind === 'ordinance' ? 'pub' : 'rev'}">${esc(m.org)}</span>
-                  <span class="mono">${esc(m.code)}</span>
-                  ${m.d ? `<span>·</span><span class="mono">${fmt(m.d)}</span>` : ''}
-                  <span>·</span><span>${esc(m.st)}</span>
+            ${shownMins.map(m => {
+              const mUid = 'min:' + m.id;
+              const mTitle = cleanWorkTitle(m.t);
+              return `<div class="lrow">
+                <div class="lrow-main">
+                  <a class="lrow-title" href="${esc(m.u)}" title="${esc(mTitle)}" target="_blank" rel="noopener">${esc(mTitle)} ${ICO_EXT}</a>
+                  <div class="lrow-meta">
+                    <span class="ltag ${m.kind === 'ordinance' ? 'pub' : 'rev'}">${esc(m.org)}</span>
+                    <span class="mono">${esc(m.code)}</span>
+                    ${m.d ? `<span>·</span><span class="mono">${fmt(m.d)}</span>` : ''}
+                    <span>·</span><span>${esc(m.st)}</span>
+                  </div>
                 </div>
-              </div>
-              <div class="lrow-act"><a class="btn sm" href="${esc(m.u)}" target="_blank" rel="noopener">Źródło ${ICO_EXT}</a></div>
-            </div>`).join('')}
+                <div class="lrow-act">
+                  <button type="button" class="btn sm ${isWatched(mUid) ? 'dark' : ''}" data-w="${esc(mUid)}" onclick="window.__toggleWatch('${esc(mUid)}')">${isWatched(mUid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
+                </div>
+              </div>`;
+            }).join('')}
             ${mins.length > shownMins.length ? `<button type="button" class="list-foot-btn" data-more="min">Pokaż więcej (${shownMins.length} z ${mins.length})</button>` : ''}
           </div>
         </div>`;
@@ -4498,10 +4657,11 @@ window.__BOOT_APP__ = function () {
       renderTabBody();
     }, 0);
 
-    const multiRevCnt = euTech.filter(i => (i.raw?.revs?.length || 0) > 1).length;
     const topDeadlines = deadlines.slice(0, 3);
     const otherHref = isCyber ? '#/radar/przemysl' : '#/radar/cyber';
     const otherLabel = isCyber ? 'Przełącz na Przemysł →' : 'Przełącz na Cyber →';
+    const initEuTotal = cleanEuCount + guidance.length;
+    const initEuBreakdown = `${plPlural(cleanEuCount, 'akt', 'akty', 'aktów')}${guidance.length ? ` + ${plPlural(guidance.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : ''}`;
 
     return `<div class="view"><div class="wrap">
       ${renderBreadcrumbs(
@@ -4516,17 +4676,18 @@ window.__BOOT_APP__ = function () {
             <p class="radar-sub">${esc(cfg.subtitle)}</p>
           </div>
           <div class="radar-actions">
+            <button type="button" class="btn sm" onclick="window.__dlRadarICS()">${ICO_CAL} Terminy .ics</button>
             <button type="button" class="btn sm" id="radar-watch-pack" onclick="const n=window.__watchRadarPack();this.textContent=n?('Dodano +'+n+' ✓'):'Pakiet już w obserwowanych ✓'">+ Obserwuj pakiet</button>
             <a class="btn dark sm" href="#/brief/${esc(slug)}">Brief PDF</a>
           </div>
         </div>
 
         <div class="radar-stats-bar" aria-label="Podsumowanie sektora">
-          <span class="rstat"><b>${euTech.length}</b> ${plPlural(euTech.length, 'akt UE', 'akty UE', 'aktów UE').replace(/^\d+\s+/, '')}${multiRevCnt ? ` (${multiRevCnt} z rewizjami)` : ''}</span>
+          <span class="rstat" id="rstat-eu"><b>${initEuTotal}</b> w Brukseli (${initEuBreakdown})</span>
           <span class="rstat-sep"></span>
           <span class="rstat"><b>${plBills.length + ministerial.length}</b> ${plPlural(plBills.length + ministerial.length, 'sprawa PL', 'sprawy PL', 'spraw PL').replace(/^\d+\s+/, '')}</span>
           <span class="rstat-sep"></span>
-          <span class="rstat"><b>${changelog.length}</b> ${plPlural(changelog.length, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)</span>
+          <span class="rstat" id="rstat-ch"><b>${cleanChangesCount}</b> ${plPlural(cleanChangesCount, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)</span>
           <span class="rstat-sep"></span>
           <span class="rstat"><b>${deadlines.length}</b> ${plPlural(deadlines.length, 'termin', 'terminy', 'terminów').replace(/^\d+\s+/, '')} 2027</span>
         </div>
@@ -4535,9 +4696,9 @@ window.__BOOT_APP__ = function () {
       ${signals.length ? renderSignalCards(signals, { expanded: false }) : ''}
 
       <div class="dtabs" id="radar-tabs" style="margin-top:6px">
-        <button type="button" class="dtab on" data-tab="changes">Ostatnie zmiany (${changelog.length})</button>
+        <button type="button" class="dtab on" data-tab="changes">Ostatnie zmiany (${cleanChangesCount})</button>
         <button type="button" class="dtab" data-tab="deadlines">Terminy 2027 (${deadlines.length})</button>
-        <button type="button" class="dtab" data-tab="eu">Bruksela (${euTech.length + guidance.length})</button>
+        <button type="button" class="dtab" data-tab="eu">Bruksela (${initEuTotal})</button>
         <button type="button" class="dtab" data-tab="pl">Polska (${plBills.length + ministerial.length})</button>
       </div>
 
@@ -4545,19 +4706,20 @@ window.__BOOT_APP__ = function () {
         <div id="radar-body"></div>
         <aside class="radar-rail">
           <div class="radar-side-card">
+            ${renderAlertFormHTML(cfg.shortTitle, 'radar-alert-form')}
+            <hr class="side-divider">
             <h3>Najbliższe terminy</h3>
             <div class="side-dl-list">
               ${topDeadlines.map(dl => {
                 const left = diffDays(TODAY, dl.d);
-                return `<a class="side-dl-item" href="${esc(dl.u)}" target="_blank" rel="noopener">
-                  <div class="side-dl-date ${left >= 0 && left <= 45 ? 'urgent' : ''}">${fmt(dl.d)} · ${esc(dl.tag)}</div>
-                  <div>${esc(trunc(dl.t, 76))} ${ICO_EXT}</div>
+                const dlCls = left < 0 ? 'urgent' : (left <= 30 ? 'warn' : '');
+                return `<a class="side-dl-item" href="${esc(dl.u)}" title="${esc(dl.t)}" target="_blank" rel="noopener">
+                  <div class="side-dl-date ${dlCls}">${fmt(dl.d)} · ${esc(dl.tag)}</div>
+                  <div class="side-dl-text">${esc(dl.t)} ${ICO_EXT}</div>
                 </a>`;
               }).join('')}
             </div>
             <button type="button" class="btn sm" style="width:100%" onclick="window.__dlRadarICS()">${ICO_CAL} Pobierz terminy (.ics)</button>
-            <hr class="side-divider">
-            ${renderAlertFormHTML(cfg.shortTitle, 'radar-alert-form')}
           </div>
         </aside>
       </div>
@@ -4583,12 +4745,13 @@ window.__BOOT_APP__ = function () {
       backLabel = `Radar: ${rd.cfg.shortTitle}`;
       signals = rd.signals;
       deadlines = rd.deadlines.slice(0, 8);
-      rows = rd.changelog.slice(0, 14).map(c => ({
-        tag: c.tag, code: c.code, d: c.d, t: c.t, st: c.changeLabel,
+      rows = rd.changelog.filter(c => !c.noise).slice(0, 14).map(c => ({
+        tag: (c.tags && c.tags.length ? c.tags : [c.tag]).join(' · '),
+        code: c.code, d: c.d, t: c.t, st: c.changeLabel,
         url: c.ext ? c.href : `${location.origin}${location.pathname}${c.href}`,
       }));
     } else {
-      const watched = watchlist.map(uid => ALL.find(a => a.uid === uid)).filter(Boolean);
+      const watched = watchlist.map(uid => resolveWatchItem(uid)).filter(Boolean);
       const sigSet = new Set();
       for (const it of watched) {
         for (const s of (D.signals || []).filter(sig => (sig.targets || []).includes(it.uid))) {
@@ -4596,9 +4759,9 @@ window.__BOOT_APP__ = function () {
         }
       }
       rows = watched.map(it => ({
-        tag: it.kind === 'eu' ? 'UE' : (it.kind === 'sec' ? 'UE Poziom 2' : (it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP')),
+        tag: it.kind === 'eu' ? 'UE' : (it.kind === 'sec' ? 'UE Poziom 2' : (it.kind === 'wp' ? 'Wykaz RM' : (it.kind === 'min' ? `Rozp. ${it.org || 'PL'}` : 'Sejm RP'))),
         code: it.code, d: it.date, t: it.title, st: it.stTxt,
-        url: `${location.origin}${location.pathname}${it.href}`,
+        url: it.ext ? it.href : `${location.origin}${location.pathname}${it.href}`,
       }));
     }
 
@@ -4616,8 +4779,14 @@ window.__BOOT_APP__ = function () {
       <article class="brief-sheet">
         <div class="brief-head">
           <div>
-            <div class="mono xs" style="color:var(--brand);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(CFG.brand)} · Przegląd legislacyjny UE ↔ PL</div>
-            <h1 style="margin:4px 0 2px;font-size:22px;font-weight:800">${esc(title)}</h1>
+            <div class="brief-brand-row">
+              ${SIGNA_LOGO_SVG}
+              <div>
+                <div style="font-size:15px;font-weight:800;letter-spacing:-0.025em;color:var(--ink);line-height:1.1">${esc(CFG.brand || 'Signa')}</div>
+                <div class="mono xs" style="color:var(--brand);font-weight:700;letter-spacing:.02em">${esc(CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL')}</div>
+              </div>
+            </div>
+            <h1 style="margin:2px 0 2px;font-size:21px;font-weight:800">${esc(title)}</h1>
             <div class="xs muted">${esc(sub)}</div>
           </div>
           <div style="text-align:right">
@@ -4628,7 +4797,7 @@ window.__BOOT_APP__ = function () {
 
         ${signals.length ? `<div class="brief-sec">
           <h2>1. Sygnały krytyczne i weryfikacja redakcyjna</h2>
-          ${signals.map(s => `<div style="margin-bottom:10px;padding:10px 12px;border-left:3px solid ${s.severity === 'critical' ? 'var(--red)' : 'var(--brand)'};background:#FAFBFB">
+          ${signals.map(s => `<div class="brief-sig-item ${esc(s.severity || 'info')}">
             <div style="font-weight:800;font-size:13.5px">[${esc(s.tag)}] ${esc(s.title)} <span class="mono xs muted">(${fmt(s.date)})</span></div>
             <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.45">${esc(s.summary)}</div>
             ${s.action ? `<div style="font-size:12px;margin-top:4px"><b>Rekomendowany krok:</b> ${esc(s.action)}</div>` : ''}
@@ -4644,13 +4813,13 @@ window.__BOOT_APP__ = function () {
 
         <div class="brief-sec">
           <h2>${isRadar ? '3. Ostatnie zweryfikowane ruchy w rejestrach UE i PL' : 'Obserwowane sprawy na Twojej liście'}</h2>
-          ${rows.length ? `<table class="brief-tbl"><thead><tr><th style="width:86px">Data</th><th style="width:95px">Obszar</th><th style="width:110px">Sygnatura</th><th>Sprawa i aktualna zmiana</th></tr></thead><tbody>
-            ${rows.map(r => `<tr><td class="mono">${fmt(r.d)}</td><td><b>${esc(r.tag)}</b></td><td class="mono xs">${esc(r.code)}</td><td><a href="${esc(r.url)}" target="_blank" rel="noopener" style="font-weight:700">${esc(trunc(r.t, 130))}</a><div class="xs muted">${esc(r.st)}</div></td></tr>`).join('')}
+          ${rows.length ? `<table class="brief-tbl"><thead><tr><th style="width:86px">Data</th><th style="width:105px">Obszar</th><th style="width:110px">Sygnatura</th><th>Sprawa i aktualna zmiana</th></tr></thead><tbody>
+            ${rows.map(r => `<tr><td class="mono">${fmt(r.d)}</td><td><b>${esc(r.tag)}</b></td><td class="mono xs">${esc(r.code)}</td><td><a href="${esc(r.url)}" target="_blank" rel="noopener" style="font-weight:700">${esc(r.t)}</a><div class="xs muted">${esc(r.st)}</div></td></tr>`).join('')}
           </tbody></table>` : `<p class="small muted">Twoja watchlista jest obecnie pusta. Dodaj sprawy przyciskiem „+ Obserwuj” lub wygeneruj gotowy <a class="ext-link" href="#/brief/przemysl">Brief: Przemysł</a> albo <a class="ext-link" href="#/brief/cyber">Brief: Cyber</a>.</p>`}
         </div>
 
         <div style="margin-top:20px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <span>Źródła: EUR-Lex / CELLAR, Rejestr Komitologii KE, RegDel, Have Your Say, ENISA, EU AI Office, KPRM (WPLiP), RCL, Sejm RP, ELI (Dz.U./M.P.).</span>
+          <span>Signa · Źródła: EUR-Lex / CELLAR, Rejestr Komitologii KE, RegDel, Have Your Say, ENISA, EU AI Office, KPRM (WPLiP), RCL, Sejm RP, ELI (Dz.U./M.P.).</span>
           <span>Dokument informacyjny — nie stanowi porady prawnej.</span>
         </div>
       </article>
@@ -4660,14 +4829,14 @@ window.__BOOT_APP__ = function () {
   /* ---------- Watchlist Drawer ---------- */
   function renderDrawer() {
     const body = $('#drawer-body'); if (!body) return;
-    const items = watchlist.map(uid => ALL.find(a => a.uid === uid)).filter(Boolean);
+    const items = watchlist.map(uid => resolveWatchItem(uid)).filter(Boolean);
     body.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:14px">
       <a class="btn dark sm" style="flex:1;justify-content:center" href="#/brief/watch" onclick="window.__closeDrawer()">Generuj Brief PDF</a>
       ${items.length ? `<button type="button" class="btn sm" onclick="window.__clearWatch()">Wyczyść</button>` : ''}
     </div>
     ${items.length ? `<div class="list-panel">${items.map(it => `<div class="lrow" style="padding:11px 14px">
       <div class="lrow-main">
-        <a href="${it.href}" onclick="window.__closeDrawer()" class="lrow-title" style="font-size:13.5px">${esc(trunc(it.title, 76))}</a>
+        <a href="${esc(it.href)}" title="${esc(it.title)}" ${it.ext ? 'target="_blank" rel="noopener"' : 'onclick="window.__closeDrawer()"'} class="lrow-title" style="font-size:13.5px">${esc(it.title)}${it.ext ? ' ' + ICO_EXT : ''}</a>
         <div class="lrow-meta mono xs">${esc(it.code)} · ${esc(it.stTxt)}</div>
       </div>
       <button type="button" class="btn sm" onclick="window.__toggleWatch('${esc(it.uid)}')">Usuń</button>
@@ -4689,11 +4858,11 @@ window.__BOOT_APP__ = function () {
   window.__submitAlert = (form, scopeLabel) => handleAlertSubmit(form, scopeLabel);
   window.__openDrawer = () => { renderDrawer(); $('#overlay').classList.add('open'); $('#drawer').classList.add('open'); };
   window.__closeDrawer = () => { $('#overlay').classList.remove('open'); $('#drawer').classList.remove('open'); };
-  window.__dlDocICS = () => downloadICS(window.__docICS || [], 'legispulse-terminy.ics');
-  window.__dlRadarICS = () => downloadICS(window.__radarICS || [], 'legispulse-radar-2027.ics');
-  window.__dlOpenICS = () => downloadICS(D.openConsultations.map(o => ({ d: o.end, t: 'Koniec konsultacji KE: ' + o.t, u: o.u })), 'konsultacje-ke.ics');
-  window.__dlCalOne = i => { const e = (window.__calList || D.calendar)[i]; if (e) downloadICS([e], `termin-${e.d}.ics`); };
-  window.__dlCalAll = () => downloadICS(window.__calList || D.calendar, 'legispulse-kalendarz.ics');
+  window.__dlDocICS = () => downloadICS(window.__docICS || [], 'signa-terminy.ics');
+  window.__dlRadarICS = () => downloadICS(window.__radarICS || [], 'signa-radar-2027.ics');
+  window.__dlOpenICS = () => downloadICS(D.openConsultations.map(o => ({ d: o.end, t: 'Koniec konsultacji KE: ' + o.t, u: o.u })), 'signa-konsultacje-ke.ics');
+  window.__dlCalOne = i => { const e = (window.__calList || D.calendar)[i]; if (e) downloadICS([e], `signa-termin-${e.d}.ics`); };
+  window.__dlCalAll = () => downloadICS(window.__calList || D.calendar, 'signa-kalendarz.ics');
 
   function route() {
     routeSeq++;

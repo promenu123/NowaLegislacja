@@ -19,16 +19,18 @@
   {
     "id": "sig-cea-com-2026-1162",
     "sector": "industry",
-    "tag": "PPWR / GOZ",
+    "tag": "PPWR / ROP",
     "severity": "info",
     "date": "2026-12-15",
-    "checked": "2026-12-22",
-    "targets": ["eu:2022/0396/COD", "wp:UC100"],
+    "checked": "2026-12-23",
+    "targets": ["eu:2026/0399/COD", "eu:2022/0396/COD", "wp:UC100"],
     "title": "Komisja Europejska przedstawiła wniosek Circular Economy Act — COM(2026) 1162 final",
-    "summary": "15 grudnia 2026 r. KE opublikowała wniosek rozporządzenia o gospodarce o obiegu zamkniętym zawierający nowe unijne przepisy o rozszerzonej odpowiedzialności producenta (art. 9–25). Nowy polski projekt ustawy o ROP po wstrzymaniu UC100 będzie musiał zostać z nim zgrany.",
-    "action": "Śledź otwarcie procedury w PE i Radzie UE oraz nowe konsultacje aktów wtórnych PPWR (terminy: 06.01, 14.01 i 19.02.2027).",
+    "summary": "15 grudnia 2026 r. KE opublikowała wniosek rozporządzenia o gospodarce o obiegu zamkniętym (procedura 2026/0399/COD) zawierający nowe unijne przepisy o rozszerzonej odpowiedzialności producenta (art. 9–25). Nowy polski projekt ustawy o ROP po wstrzymaniu UC100 będzie musiał zostać z nim zgrany.",
+    "action": "Śledź kartę procedury 2026/0399(COD) w PE i Radzie UE oraz nowe konsultacje aktów wtórnych PPWR (terminy: 06.01, 14.01 i 19.02.2027).",
     "sources": [
-      { "label": "EUR-Lex — Rozporządzenie PPWR (UE) 2025/40", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R0040" },
+      { "label": "EU Law Tracker — procedura 2026/0399(COD)", "url": "https://law-tracker.europa.eu/procedure/2026_399?lang=pl" },
+      { "label": "OEIL (Parlament UE) — 2026/0399(COD)", "url": "https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2026/0399(COD)" },
+      { "label": "EUR-Lex — Wniosek COM(2026) 1162", "url": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:52026PC1162" },
       { "label": "EcoLogic — kontekst COM(2026) 1162", "url": "https://www.ecologic.net.pl/wiedza-uc100-wycofany-ppwr.html" }
     ]
   },

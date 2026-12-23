@@ -70,8 +70,8 @@ ${wrapped}
 }
 
 function renderShell({ standalone }) {
-  const title = `${config.brand} · prawo UE i Polski od A do Z`;
-  const desc = 'Sprawdź, na jakim etapie jest projekt z Brukseli lub ustawa w Polsce. Dane z baz UE (CELLAR, Have Your Say, Komitologia) i polskich rejestrów (Wykaz prac RM, Sejm, ELI).';
+  const title = `${config.brand} · ${config.tagline || 'Radar regulacji technicznych · UE ↔ PL'}`;
+  const desc = 'Signa — radar regulacji technicznych UE ↔ PL. Monitoruj projekty wykonawcze z Brukseli, akty delegowane, konsultacje KE oraz wdrożenia w Polsce.';
   const headStyles = standalone
     ? `<style>${buildInlinedFontsCss()}\n${css}</style>`
     : `<link rel="stylesheet" href="assets/fonts/fonts.css">\n  <link rel="stylesheet" href="assets/styles.css?v=${cssVer}">`;
@@ -79,12 +79,23 @@ function renderShell({ standalone }) {
     ? buildStandaloneScripts()
     : `<script src="assets/data.js?v=${dataVer}"></script>\n  <script src="assets/app.js?v=${jsVer}"></script>`;
 
-  const logoSvg = `<svg class="brand-svg" width="38" height="22" viewBox="0 0 54 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M2.5 4.5H51.5L48.2 9.4H5.8L2.5 4.5Z" fill="#152224"/>
-          <path d="M2.5 25.5L5.8 20.6H16.4L27 10.6L37.6 20.6H48.2L51.5 25.5H35.2L27 17.5L18.8 25.5H2.5Z" fill="#1E5B5E"/>
+  const logoSvg = `<svg class="brand-svg" width="32" height="32" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <polygon points="18.00,3.15 18.53,4.67 20.14,4.70 18.86,5.68 19.32,7.22 18.00,6.30 16.68,7.22 17.14,5.68 15.86,4.70 17.47,4.67" fill="#1E3A8A"/>
+          <circle cx="24.30" cy="7.09" r="5.94" fill="#0284C7" fill-opacity="0.20"/>
+          <polygon points="24.30,3.49 25.15,5.92 27.72,5.98 25.67,7.53 26.42,10.00 24.30,8.53 22.18,10.00 22.93,7.53 20.88,5.98 23.45,5.92" fill="#0284C7"/>
+          <polygon points="28.91,9.45 29.44,10.97 31.05,11.00 29.77,11.98 30.23,13.52 28.91,12.60 27.59,13.52 28.06,11.98 26.77,11.00 28.38,10.97" fill="#1E3A8A"/>
+          <polygon points="30.60,15.75 31.13,17.27 32.74,17.30 31.46,18.28 31.92,19.82 30.60,18.90 29.28,19.82 29.74,18.28 28.46,17.30 30.07,17.27" fill="#1E3A8A"/>
+          <polygon points="28.91,22.05 29.44,23.57 31.05,23.60 29.77,24.58 30.23,26.12 28.91,25.20 27.59,26.12 28.06,24.58 26.77,23.60 28.38,23.57" fill="#1E3A8A"/>
+          <polygon points="24.30,26.66 24.83,28.18 26.44,28.22 25.16,29.19 25.62,30.73 24.30,29.81 22.98,30.73 23.44,29.19 22.16,28.22 23.77,28.18" fill="#1E3A8A"/>
+          <polygon points="18.00,28.35 18.53,29.87 20.14,29.90 18.86,30.88 19.32,32.42 18.00,31.50 16.68,32.42 17.14,30.88 15.86,29.90 17.47,29.87" fill="#1E3A8A"/>
+          <polygon points="11.70,26.66 12.23,28.18 13.84,28.22 12.56,29.19 13.02,30.73 11.70,29.81 10.38,30.73 10.84,29.19 9.56,28.22 11.17,28.18" fill="#1E3A8A"/>
+          <polygon points="7.09,22.05 7.62,23.57 9.23,23.60 7.94,24.58 8.41,26.12 7.09,25.20 5.77,26.12 6.23,24.58 4.95,23.60 6.56,23.57" fill="#1E3A8A"/>
+          <polygon points="5.40,15.75 5.93,17.27 7.54,17.30 6.26,18.28 6.72,19.82 5.40,18.90 4.08,19.82 4.54,18.28 3.26,17.30 4.87,17.27" fill="#1E3A8A"/>
+          <polygon points="7.09,9.45 7.62,10.97 9.23,11.00 7.94,11.98 8.41,13.52 7.09,12.60 5.77,13.52 6.23,11.98 4.95,11.00 6.56,10.97" fill="#1E3A8A"/>
+          <polygon points="11.70,4.84 12.23,6.36 13.84,6.39 12.56,7.37 13.02,8.91 11.70,7.99 10.38,8.91 10.84,7.37 9.56,6.39 11.17,6.36" fill="#1E3A8A"/>
         </svg>`;
-  const faviconRaw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="#152224"/><g transform="translate(3 8) scale(0.5556)"><path d="M2.5 4.5H51.5L48.2 9.4H5.8L2.5 4.5Z" fill="#F3F6F6"/><path d="M2.5 25.5L5.8 20.6H16.4L27 10.6L37.6 20.6H48.2L51.5 25.5H35.2L27 17.5L18.8 25.5H2.5Z" fill="#62C7C9"/></g></svg>`;
-  const faviconHref = `data:image/svg+xml,${encodeURIComponent(faviconRaw)}`;
+  const faviconRaw = `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="36" height="36" rx="8" fill="#1E3A8A"/><polygon points="18.00,4.80 18.47,6.15 19.90,6.18 18.76,7.05 19.18,8.42 18.00,7.60 16.82,8.42 17.24,7.05 16.10,6.18 17.53,6.15" fill="#FFFFFF"/><circle cx="23.60" cy="8.30" r="5.28" fill="#38BDF8" fill-opacity="0.20"/><polygon points="23.60,5.10 24.35,7.26 26.64,7.31 24.82,8.70 25.48,10.89 23.60,9.58 21.72,10.89 22.38,8.70 20.56,7.31 22.85,7.26" fill="#38BDF8"/><polygon points="27.70,10.40 28.17,11.75 29.60,11.78 28.46,12.65 28.88,14.02 27.70,13.20 26.52,14.02 26.94,12.65 25.80,11.78 27.23,11.75" fill="#FFFFFF"/><polygon points="29.20,16.00 29.67,17.35 31.10,17.38 29.96,18.25 30.38,19.62 29.20,18.80 28.02,19.62 28.44,18.25 27.30,17.38 28.73,17.35" fill="#FFFFFF"/><polygon points="27.70,21.60 28.17,22.95 29.60,22.98 28.46,23.85 28.88,25.22 27.70,24.40 26.52,25.22 26.94,23.85 25.80,22.98 27.23,22.95" fill="#FFFFFF"/><polygon points="23.60,25.70 24.07,27.05 25.50,27.08 24.36,27.95 24.78,29.32 23.60,28.50 22.42,29.32 22.84,27.95 21.70,27.08 23.13,27.05" fill="#FFFFFF"/><polygon points="18.00,27.20 18.47,28.55 19.90,28.58 18.76,29.45 19.18,30.82 18.00,30.00 16.82,30.82 17.24,29.45 16.10,28.58 17.53,28.55" fill="#FFFFFF"/><polygon points="12.40,25.70 12.87,27.05 14.30,27.08 13.16,27.95 13.58,29.32 12.40,28.50 11.22,29.32 11.64,27.95 10.50,27.08 11.93,27.05" fill="#FFFFFF"/><polygon points="8.30,21.60 8.77,22.95 10.20,22.98 9.06,23.85 9.48,25.22 8.30,24.40 7.12,25.22 7.54,23.85 6.40,22.98 7.83,22.95" fill="#FFFFFF"/><polygon points="6.80,16.00 7.27,17.35 8.70,17.38 7.56,18.25 7.98,19.62 6.80,18.80 5.62,19.62 6.04,18.25 4.90,17.38 6.33,17.35" fill="#FFFFFF"/><polygon points="8.30,10.40 8.77,11.75 10.20,11.78 9.06,12.65 9.48,14.02 8.30,13.20 7.12,14.02 7.54,12.65 6.40,11.78 7.83,11.75" fill="#FFFFFF"/><polygon points="12.40,6.30 12.87,7.65 14.30,7.68 13.16,8.55 13.58,9.92 12.40,9.10 11.22,9.92 11.64,8.55 10.50,7.68 11.93,7.65" fill="#FFFFFF"/></svg>`;
+  const faviconHref = standalone ? `data:image/svg+xml,${encodeURIComponent(faviconRaw)}` : `favicon.svg?v=${shortHash(faviconRaw)}`;
 
   return `<!DOCTYPE html>
 <html lang="pl">
@@ -93,6 +104,8 @@ function renderShell({ standalone }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
   <meta name="description" content="${desc}">
+  <meta property="og:title" content="${title}">
+  <meta property="og:description" content="${desc}">
   <link rel="icon" type="image/svg+xml" href="${faviconHref}">
   ${headStyles}
 </head>
@@ -101,7 +114,7 @@ function renderShell({ standalone }) {
     <div class="wrap header-row">
       <a class="brand" href="#/">
         ${logoSvg}
-        <span class="brand-word"><span>Legis</span><span class="brand-pulse">Pulse</span></span>
+        <span class="brand-word">${config.brand}</span>
       </a>
       <nav class="main-nav" aria-label="Nawigacja główna">
         <a href="#/" data-r="">Start</a>
@@ -117,13 +130,14 @@ function renderShell({ standalone }) {
     </div>
   </header>
 
-  <main id="app"><div class="wrap" style="padding:64px 0;color:#607477">Ładowanie bazy spraw z UE i Polski…</div></main>
+  <main id="app"><div class="wrap" style="padding:64px 0;color:#64748B">Ładowanie bazy spraw z UE i Polski…</div></main>
 
   <footer class="site-footer">
     <div class="wrap footer-grid">
       <div class="footer-brand">
         <div class="footer-brand-name">${config.brand}</div>
-        <p class="footer-note">Monitoring legislacyjny UE i Polski oparty na oficjalnych rejestrach publicznych. Serwis ma charakter informacyjny i nie stanowi porady prawnej.</p>
+        <div class="footer-tagline">${config.tagline || 'Radar regulacji technicznych · UE ↔ PL'}</div>
+        <p class="footer-note">Monitoring regulacji technicznych UE i Polski oparty na oficjalnych rejestrach publicznych. Serwis ma charakter informacyjny i nie stanowi porady prawnej.</p>
       </div>
       <div class="footer-col">
         <div class="footer-col-h">Radary sektorowe</div>
@@ -166,6 +180,24 @@ function renderShell({ standalone }) {
 </html>`;
 }
 
+const FAVICON_SVG = `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="36" height="36" rx="8" fill="#1E3A8A"/>
+  <polygon points="18.00,4.80 18.47,6.15 19.90,6.18 18.76,7.05 19.18,8.42 18.00,7.60 16.82,8.42 17.24,7.05 16.10,6.18 17.53,6.15" fill="#FFFFFF"/>
+  <circle cx="23.60" cy="8.30" r="5.28" fill="#38BDF8" fill-opacity="0.20"/>
+  <polygon points="23.60,5.10 24.35,7.26 26.64,7.31 24.82,8.70 25.48,10.89 23.60,9.58 21.72,10.89 22.38,8.70 20.56,7.31 22.85,7.26" fill="#38BDF8"/>
+  <polygon points="27.70,10.40 28.17,11.75 29.60,11.78 28.46,12.65 28.88,14.02 27.70,13.20 26.52,14.02 26.94,12.65 25.80,11.78 27.23,11.75" fill="#FFFFFF"/>
+  <polygon points="29.20,16.00 29.67,17.35 31.10,17.38 29.96,18.25 30.38,19.62 29.20,18.80 28.02,19.62 28.44,18.25 27.30,17.38 28.73,17.35" fill="#FFFFFF"/>
+  <polygon points="27.70,21.60 28.17,22.95 29.60,22.98 28.46,23.85 28.88,25.22 27.70,24.40 26.52,25.22 26.94,23.85 25.80,22.98 27.23,22.95" fill="#FFFFFF"/>
+  <polygon points="23.60,25.70 24.07,27.05 25.50,27.08 24.36,27.95 24.78,29.32 23.60,28.50 22.42,29.32 22.84,27.95 21.70,27.08 23.13,27.05" fill="#FFFFFF"/>
+  <polygon points="18.00,27.20 18.47,28.55 19.90,28.58 18.76,29.45 19.18,30.82 18.00,30.00 16.82,30.82 17.24,29.45 16.10,28.58 17.53,28.55" fill="#FFFFFF"/>
+  <polygon points="12.40,25.70 12.87,27.05 14.30,27.08 13.16,27.95 13.58,29.32 12.40,28.50 11.22,29.32 11.64,27.95 10.50,27.08 11.93,27.05" fill="#FFFFFF"/>
+  <polygon points="8.30,21.60 8.77,22.95 10.20,22.98 9.06,23.85 9.48,25.22 8.30,24.40 7.12,25.22 7.54,23.85 6.40,22.98 7.83,22.95" fill="#FFFFFF"/>
+  <polygon points="6.80,16.00 7.27,17.35 8.70,17.38 7.56,18.25 7.98,19.62 6.80,18.80 5.62,19.62 6.04,18.25 4.90,17.38 6.33,17.35" fill="#FFFFFF"/>
+  <polygon points="8.30,10.40 8.77,11.75 10.20,11.78 9.06,12.65 9.48,14.02 8.30,13.20 7.12,14.02 7.54,12.65 6.40,11.78 7.83,11.75" fill="#FFFFFF"/>
+  <polygon points="12.40,6.30 12.87,7.65 14.30,7.68 13.16,8.55 13.58,9.92 12.40,9.10 11.22,9.92 11.64,8.55 10.50,7.68 11.93,7.65" fill="#FFFFFF"/>
+</svg>
+`;
+fs.writeFileSync(path.join(PUB, 'favicon.svg'), FAVICON_SVG, 'utf8');
 fs.writeFileSync(path.join(ASSETS, 'styles.css'), css, 'utf8');
 fs.writeFileSync(path.join(ASSETS, 'app.js'), js, 'utf8');
 fs.writeFileSync(path.join(ASSETS, 'data.js'), `window.__SITE_CONFIG__=${safeJson(config)};window.__LAW_DATA__=${safeJson(dataset)};`, 'utf8');

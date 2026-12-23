@@ -336,8 +336,8 @@ async function collectComitology(procByActNum) {
       if (!ln || (!ln.includes(';2026-') && !ln.includes(';2025-'))) continue;
       const r = parseSemicolonCSV(header + '\n' + ln)[0];
       if (!r || !r.Document) continue;
-      const fullTitle = clean(r['Document title']);
-      const title = fullTitle.slice(0, 260);
+      const fullTitle = cleanWorkTitle(clean(r['Document title']));
+      const title = fullTitle;
       if (!title || SKIP_MAIN_ONLY.test(title)) continue;
       let dt = clean(r['Status Date'] || '');
       if (!dt || dt > TODAY) {
@@ -622,11 +622,61 @@ function humanEuEvPl(code) {
   return 'Aktualizacja procedury w instytucjach UE';
 }
 
+function cleanWorkTitle(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/^[A-Z]\s*[-–—]\s*Launch\s+of\s+the\s+Written\s+Procedure\s+on\s+(?:a\s+|the\s+)?(?:draft\s+)?/i, '');
+  s = s.replace(/^[A-Z]\s*[-–—]\s*Launch\s+o(?=Commission\b)/i, '');
+  s = s.replace(/^Launch\s+of\s+the\s+Written\s+Procedure\s+on\s+(?:a\s+|the\s+)?(?:draft\s+)?/i, '');
+  s = s.replace(/\s*\((?:EU|EC|UE|WE)\)\s*(?:No\s*)?(?:…|\.{2,3}|X{2,4})\/(?:…|\.{2,3}|X{2,4})\s+of\s+(?:XXX|\[[^\]]+\])/gi, '');
+  s = s.replace(/\s*\((?:EU|EC|UE|WE)\)\s*(?:No\s*)?(?:…|\.{2,3}|X{2,4})\/(?:…|\.{2,3}|X{2,4})/gi, '');
+  s = s.replace(/(?:\s+|(?<=REGULATION|DECISION))of\s+XXX\b/gi, '');
+  s = s.replace(/\s+z\s+dnia\s+XXX\b/gi, '');
+  s = s.replace(/^(?:Draft\s+)?COMMISSION\s+IMPLEMENTING\s+REGULATION\b/, 'Commission Implementing Regulation');
+  s = s.replace(/^(?:Draft\s+)?COMMISSION\s+IMPLEMENTING\s+DECISION\b/, 'Commission Implementing Decision');
+  s = s.replace(/^(?:Draft\s+)?COMMISSION\s+DELEGATED\s+REGULATION\b/, 'Commission Delegated Regulation');
+  s = s.replace(/^(?:Draft\s+)?COMMISSION\s+DELEGATED\s+DECISION\b/, 'Commission Delegated Decision');
+  s = s.replace(/^(?:Draft\s+)?COMMISSION\s+REGULATION\b/, 'Commission Regulation');
+  s = s.replace(/^(?:Draft\s+)?COMMISSION\s+DECISION\b/, 'Commission Decision');
+  return s.replace(/\s{2,}/g, ' ').trim();
+}
+
+function comitOpPlNode(op) {
+  const s = String(op || '').trim();
+  if (!s) return 'W komitecie (komitologia)';
+  if (/favourable|positive opinion/i.test(s)) return 'Pozytywna opinia';
+  if (/unfavourable|negative/i.test(s)) return 'Negatywna opinia';
+  if (/no opinion/i.test(s)) return 'Brak opinii';
+  if (/no opposition/i.test(s)) return 'Brak sprzeciwu PE i Rady';
+  if (/adoption|adopted/i.test(s)) return 'Przyjęty przez KE';
+  if (/postponed/i.test(s)) return 'Odłożone';
+  if (/submitted|sent to committee/i.test(s)) return 'Skierowano do komitetu';
+  if (/withdrawn/i.test(s)) return 'Wycofany';
+  return s;
+}
+
+function isIndividualNoise(text, code) {
+  const s = String(text || '');
+  const c = String(code || '');
+  // 1) Individual REACH Art. 60 company authorisations / review extensions / Art. 129 national provisional measures
+  if (/(?:1907\/2006|\breach\b|\bC34200\b)/i.test(s + ' ' + c)) {
+    if (/(?:partially\s+)?granting\s+an?\s+authorisation|refusing\s+an?\s+authorisation|authorising\s+a\s+provisional\s+measure|amending\s+Implementing\s+Decision\s+C\(\d{4}\).*extension\s+of\s+the\s+review\s+period|zezwoleni[ae]\s+na\s+stosowanie.*(?:1907\/2006|spółce|przedsiębiorstwu)/i.test(s)) {
+      return true;
+    }
+  }
+  // 2) Council EEA Agreement Joint Committee incorporation decisions (e.g. CBAM EEA 2026/0223/NLE, 2026/0179/NLE)
+  if (/^(?:2026\/0223\/NLE|2026\/0179\/NLE)$/i.test(c)) return true;
+  if (/\/NLE$/i.test(c) && /(?:Wspólnego Komitetu EOG|EEA Joint Committee|Porozumienia EOG|EEA Agreement)/i.test(s)) return true;
+  return false;
+}
+
 function classifySectorTags(text) {
   const s = String(text || '');
+  // Exclude horizontal Public Procurement Act (2026/0265/COD) whose title lists many incidental cross-amendments
+  if (/\b2026\/0265\/COD\b|Public Procurement Act|on public contracts and concessions/i.test(s)) return [];
   const isEhds = /2025\/327|32025R0327|2022\/0140\/COD|\bC131500\b|HealthData@EU|MyHealth@EU|European Health Data Space|europejskiej przestrzeni danych dotyczących zdrowia/i.test(s);
   const tags = [];
-  if (/\bppwr\b|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|\buc100\b|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/i.test(s)) tags.push({ sector: 'industry', tag: 'PPWR / ROP' });
+  if (/\bppwr\b|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|2026\/0399|52026PC1162|circular economy|gospodarce o obiegu zamkniętym|\buc100\b|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/i.test(s)) tags.push({ sector: 'industry', tag: 'PPWR / ROP' });
   if (/\bespr\b|2024\/1781|32024R1781|ecodesign for sustainable|ekoprojekt/i.test(s)) tags.push({ sector: 'industry', tag: 'ESPR' });
   if (/\bcbam\b|2023\/956|32023R0956|2025\/2083|dostosowywania cen na granicach/i.test(s)) tags.push({ sector: 'industry', tag: 'CBAM' });
   if (/\beudr\b|2023\/1115|32023R1115|deforestation|wylesian/i.test(s)) tags.push({ sector: 'industry', tag: 'EUDR' });
@@ -637,6 +687,16 @@ function classifySectorTags(text) {
   if (/2024\/1689|32024R1689|artificial intelligence|sztucznej inteligencji|\buc71\b|gpai/i.test(s)) tags.push({ sector: 'cyber', tag: 'AI Act' });
   if (/\bdora\b|2022\/2554|32022R2554|operacyjnej odporności cyfrowej/i.test(s)) tags.push({ sector: 'cyber', tag: 'DORA' });
   return tags;
+}
+
+function groupTagsBySector(tags) {
+  const map = new Map();
+  for (const t of tags || []) {
+    if (!map.has(t.sector)) map.set(t.sector, []);
+    const arr = map.get(t.sector);
+    if (!arr.includes(t.tag)) arr.push(t.tag);
+  }
+  return [...map.entries()]; // [[sector, [tag1, tag2, ...]], ...]
 }
 
 function buildSnapshotAndChangelog(dataset) {
@@ -664,114 +724,221 @@ function buildSnapshotAndChangelog(dataset) {
   const cutoff90 = new Date(new Date(TODAY + 'T00:00:00Z').getTime() - 95 * 86400000).toISOString().slice(0, 10);
 
   for (const x of dataset.eu || []) {
-    const tags = classifySectorTags(`${x.id} ${x.act || ''} ${x.t || ''} ${x.te || ''}`);
+    const blob = `${x.id} ${x.com || ''} ${x.act || ''} ${x.t || ''} ${x.te || ''}`;
+    const tags = classifySectorTags(blob);
+    const bySec = groupTagsBySector(tags);
     const lastEv = (x.ev || []).slice().sort((a, b) => (b[0] || '').localeCompare(a[0] || ''))[0];
     const dt = (lastEv?.[0] || x.ld || x.d || '').slice(0, 10);
-    const meta = {
-      sector: tags[0]?.sector || 'other',
-      tag: tags[0]?.tag || 'UE',
+    const noise = isIndividualNoise(blob, x.id);
+    const primarySec = bySec[0]?.[0] || 'other';
+    const primaryTags = bySec[0]?.[1] || ['UE'];
+    const baseMeta = {
+      sector: primarySec,
+      tag: primaryTags[0],
+      tags: primaryTags,
       code: x.id,
-      t: (x.t || x.te || '').slice(0, 180),
+      t: cleanWorkTitle(x.t || x.te || ''),
       d: dt,
       st: x.act ? 'Opublikowany' : (x.st || 'pending'),
       n: (x.ev || []).length,
       href: `#/eu/${encodeURIComponent(x.id)}`,
+      ...(noise ? { noise: true } : {}),
     };
-    register('eu:' + x.id, meta);
-    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
-      recentMoves.push({ ...meta, uid: 'eu:' + x.id, changeType: x.act ? 'published' : 'event', changeLabel: lastEv ? humanEuEvPl(lastEv[1]) : 'Aktualizacja procedury UE' });
+    register('eu:' + x.id, baseMeta);
+    if (bySec.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      for (const [sec, sTags] of bySec) {
+        recentMoves.push({
+          ...baseMeta,
+          sector: sec,
+          tag: sTags[0],
+          tags: sTags,
+          uid: 'eu:' + x.id,
+          changeType: x.act ? 'published' : 'event',
+          changeLabel: lastEv ? humanEuEvPl(lastEv[1]) : 'Aktualizacja procedury UE',
+        });
+      }
     }
   }
 
   for (const c of dataset.comitology || []) {
-    const tags = classifySectorTags(`${c.doc} ${c.cm} ${c.t || ''} ${c.ba || ''}`);
+    c.t = cleanWorkTitle(c.t || '');
+    const blob = `${c.doc} ${c.cm} ${c.t || ''} ${c.ba || ''}`;
+    const tags = classifySectorTags(blob);
+    const bySec = groupTagsBySector(tags);
     const revCount = (c.revs || []).length;
-    const meta = {
-      sector: tags[0]?.sector || 'other',
-      tag: tags[0]?.tag || 'Komitologia',
+    const opPl = comitOpPlNode(c.op || c.stTxt || '');
+    const noise = isIndividualNoise(blob, c.doc);
+    const primarySec = bySec[0]?.[0] || 'other';
+    const primaryTags = bySec[0]?.[1] || ['Komitologia'];
+    const baseMeta = {
+      sector: primarySec,
+      tag: primaryTags[0],
+      tags: primaryTags,
       code: c.doc,
-      t: (c.t || '').slice(0, 180),
+      t: c.t,
       d: (c.d || '').slice(0, 10),
-      st: c.op || c.stTxt || '',
+      st: opPl,
       n: revCount,
       rev: c.doc,
       href: `#/akt/${encodeURIComponent(c.id)}`,
+      ...(noise ? { noise: true } : {}),
     };
-    register('sec:' + c.id, meta);
-    if (tags.length && meta.d && meta.d >= cutoff90 && meta.d <= TODAY) {
+    register('sec:' + c.id, baseMeta);
+    if (bySec.length && baseMeta.d && baseMeta.d >= cutoff90 && baseMeta.d <= TODAY) {
       const revPl = revCount === 1 ? 'wersja' : (revCount >= 2 && revCount <= 4 ? 'wersje' : 'wersji');
-      recentMoves.push({
-        ...meta,
-        uid: 'sec:' + c.id,
-        changeType: revCount > 1 ? 'revision' : 'event',
-        changeLabel: revCount > 1 ? `Rewizja ${c.doc} (${revCount} ${revPl} w historii) · ${c.op || 'Komitologia'}` : `Komitologia: ${c.op || c.stTxt || 'projekt wykonawczy'}`,
-      });
+      const lbl = revCount > 1
+        ? `Rewizja ${c.doc} (${revCount} ${revPl} w historii) · ${opPl}`
+        : `Komitologia: ${opPl}`;
+      for (const [sec, sTags] of bySec) {
+        recentMoves.push({
+          ...baseMeta,
+          sector: sec,
+          tag: sTags[0],
+          tags: sTags,
+          uid: 'sec:' + c.id,
+          changeType: revCount > 1 ? 'revision' : 'event',
+          changeLabel: lbl,
+        });
+      }
     }
   }
 
   for (const s of dataset.secondaryActs || []) {
-    const tags = classifySectorTags(`${s.id} ${s.c || ''} ${s.t || ''} ${s.te || ''} ${s.bTitle || ''}`);
+    const blob = `${s.id} ${s.c || ''} ${s.t || ''} ${s.te || ''} ${s.bTitle || ''}`;
+    const tags = classifySectorTags(blob);
+    const bySec = groupTagsBySector(tags);
     const dt = (s.d || '').slice(0, 10);
-    const meta = {
-      sector: tags[0]?.sector || 'other',
-      tag: tags[0]?.tag || (s.k === 'del' ? 'Akt delegowany' : 'Akt wykonawczy'),
+    const noise = isIndividualNoise(blob, s.c || s.id);
+    const primarySec = bySec[0]?.[0] || 'other';
+    const primaryTags = bySec[0]?.[1] || [s.k === 'del' ? 'Akt delegowany' : 'Akt wykonawczy'];
+    const baseMeta = {
+      sector: primarySec,
+      tag: primaryTags[0],
+      tags: primaryTags,
       code: s.c || s.id,
-      t: (s.t || s.te || '').slice(0, 180),
+      t: cleanWorkTitle(s.t || s.te || ''),
       d: dt,
       st: s.st || '',
       n: (s.ev || []).length,
       href: `#/akt/${encodeURIComponent(s.id)}`,
+      ...(noise ? { noise: true } : {}),
     };
-    register('sec:' + s.id, meta);
-    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
-      recentMoves.push({ ...meta, uid: 'sec:' + s.id, changeType: s.st === 'PUBLISHED' ? 'published' : 'event', changeLabel: s.k === 'del' ? 'Akt delegowany UE' : 'Akt wykonawczy UE' });
+    register('sec:' + s.id, baseMeta);
+    if (bySec.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      for (const [sec, sTags] of bySec) {
+        recentMoves.push({
+          ...baseMeta,
+          sector: sec,
+          tag: sTags[0],
+          tags: sTags,
+          uid: 'sec:' + s.id,
+          changeType: s.st === 'PUBLISHED' ? 'published' : 'event',
+          changeLabel: s.k === 'del' ? 'Akt delegowany UE' : 'Akt wykonawczy UE',
+        });
+      }
     }
   }
 
   for (const w of dataset.wplip || []) {
-    const tags = classifySectorTags(`${w.n} ${w.t || ''} ${w.g || ''} ${w.es || ''}`);
+    const blob = `${w.n} ${w.t || ''} ${w.g || ''} ${w.es || ''}`;
+    const tags = classifySectorTags(blob);
+    const bySec = groupTagsBySector(tags);
     const dt = (w.d || '').slice(0, 10);
-    const meta = {
-      sector: tags[0]?.sector || 'other',
-      tag: tags[0]?.tag || 'Wykaz RM',
+    const primarySec = bySec[0]?.[0] || 'other';
+    const primaryTags = bySec[0]?.[1] || ['Wykaz RM'];
+    const baseMeta = {
+      sector: primarySec,
+      tag: primaryTags[0],
+      tags: primaryTags,
       code: w.n,
-      t: (w.t || '').slice(0, 180),
+      t: cleanWorkTitle(w.t || ''),
       d: dt,
       st: w.st || 'W pracach RM',
       n: w.sj ? 2 : 1,
       href: `#/wp/${encodeURIComponent(w.n)}`,
     };
-    register('wp:' + w.n, meta);
-    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
-      recentMoves.push({ ...meta, uid: 'wp:' + w.n, changeType: 'stage', changeLabel: `Wykaz RM (${w.org}): ${w.st || w.pl || 'w pracach'}` });
+    register('wp:' + w.n, baseMeta);
+    if (bySec.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      for (const [sec, sTags] of bySec) {
+        recentMoves.push({
+          ...baseMeta,
+          sector: sec,
+          tag: sTags[0],
+          tags: sTags,
+          uid: 'wp:' + w.n,
+          changeType: 'stage',
+          changeLabel: `Wykaz RM (${w.org}): ${w.st || w.pl || 'w pracach'}`,
+        });
+      }
     }
   }
 
   for (const s of dataset.sejm || []) {
-    const tags = classifySectorTags(`${s.n} ${s.t || ''} ${s.eli || ''}`);
-    const dt = (s.prom || s.cd || s.d || '').slice(0, 10);
-    const meta = {
-      sector: tags[0]?.sector || 'other',
-      tag: tags[0]?.tag || 'Sejm RP',
+    const blob = `${s.n} ${s.t || ''} ${s.eli || ''} ${(s.eu || []).join(' ')}`;
+    const tags = classifySectorTags(blob);
+    const bySec = groupTagsBySector(tags);
+    const sn = s.sn || {};
+    const dt = (s.prom || sn.vetoResD || sn.veto || sn.tk || sn.ld || sn.toPrez || sn.sen || s.cd || s.d || '').slice(0, 10);
+    let chLbl = `Sejm RP (druk ${s.n})`;
+    let chType = 'stage';
+    if (s.eli) {
+      chLbl = `Ogłoszono: ${s.du || s.eli}`;
+      chType = 'published';
+    } else if (sn.veto) {
+      chLbl = sn.vetoRes === 'overridden' ? `Sejm odrzucił weto Prezydenta (druk ${s.n})`
+        : (sn.vetoRes === 'rejected' ? `Weto Prezydenta utrzymane (druk ${s.n})` : `Weto Prezydenta (druk ${s.n})`);
+    } else if (sn.tk) {
+      chLbl = `Skierowano do Trybunału Konstytucyjnego (druk ${s.n})`;
+    } else if (sn.prez) {
+      chLbl = `Podpisana przez Prezydenta · czeka na Dz.U. (druk ${s.n})`;
+    } else if (sn.toPrez) {
+      chLbl = sn.senPos
+        ? `Senat (${sn.senPos}) · przekazano Prezydentowi do podpisu`
+        : `Przekazano Prezydentowi do podpisu (druk ${s.n})`;
+    } else if (sn.senBack && !sn.senDone) {
+      chLbl = `Senat wniósł poprawki · wraca do Sejmu (druk ${s.n})`;
+    } else if (sn.inSen || (sn.sen && !sn.senDone)) {
+      chLbl = `Przekazano do Senatu (druk ${s.n})`;
+    } else if (sn.ls) {
+      chLbl = `${sn.ls} (druk ${s.n})`;
+    }
+    const primarySec = bySec[0]?.[0] || 'other';
+    const primaryTags = bySec[0]?.[1] || ['Sejm RP'];
+    const baseMeta = {
+      sector: primarySec,
+      tag: primaryTags[0],
+      tags: primaryTags,
       code: `Druk ${s.n}`,
-      t: (s.t || '').slice(0, 180),
+      t: cleanWorkTitle(s.t || ''),
       d: dt,
-      st: s.eli ? `Ogłoszono (${s.eli})` : (s.sn?.st || 'W Sejmie'),
-      n: s.eli ? 3 : 1,
+      st: s.eli ? `Ogłoszono (${s.eli})` : (sn.ls || 'W Sejmie'),
+      n: s.eli ? 3 : (sn.toPrez || sn.sen ? 2 : 1),
       href: `#/sejm/${encodeURIComponent(s.n)}`,
     };
-    register('sejm:' + s.n, meta);
-    if (tags.length && dt && dt >= cutoff90 && dt <= TODAY) {
-      recentMoves.push({ ...meta, uid: 'sejm:' + s.n, changeType: s.eli ? 'published' : 'stage', changeLabel: s.eli ? `Ogłoszono: ${s.du || s.eli}` : `Sejm RP (druk ${s.n})` });
+    register('sejm:' + s.n, baseMeta);
+    if (bySec.length && dt && dt >= cutoff90 && dt <= TODAY) {
+      for (const [sec, sTags] of bySec) {
+        recentMoves.push({
+          ...baseMeta,
+          sector: sec,
+          tag: sTags[0],
+          tags: sTags,
+          uid: 'sejm:' + s.n,
+          changeType: chType,
+          changeLabel: chLbl,
+        });
+      }
     }
   }
 
   for (const m of dataset.ministerial || []) {
+    const mTag = m.org === 'MKiŚ' ? 'Rozp. MKiŚ' : 'Rozp. MC';
     const meta = {
       sector: m.sector,
-      tag: m.org === 'MKiŚ' ? 'Rozp. MKiŚ' : 'Rozp. MC',
+      tag: mTag,
+      tags: [mTag],
       code: m.code,
-      t: m.t.slice(0, 180),
+      t: cleanWorkTitle(m.t || ''),
       d: m.d || '',
       st: m.st,
       n: 1,
@@ -792,16 +959,20 @@ function buildSnapshotAndChangelog(dataset) {
   }
 
   const seenCh = new Set();
-  const changelog = [...liveDiffs, ...recentMoves]
-    .filter(c => { const k = `${c.uid}|${c.d}|${c.changeType}`; return !seenCh.has(k) && seenCh.add(k); })
-    .sort((a, b) => (b.d || '').localeCompare(a.d || ''))
-    .slice(0, 120);
+  const deduped = [...liveDiffs, ...recentMoves]
+    .filter(c => { const k = `${c.sector}|${c.uid}|${c.d}|${c.changeType}`; return !seenCh.has(k) && seenCh.add(k); })
+    .sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+
+  // Guarantee clean substantive regulatory moves are never crowded out by individual REACH/EEA noise
+  const cleanMoves = deduped.filter(c => !c.noise).slice(0, 160);
+  const noiseMoves = deduped.filter(c => c.noise).slice(0, 100);
+  const changelog = [...cleanMoves, ...noiseMoves].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
   fs.writeFileSync(snapPath, JSON.stringify(nextSnap), 'utf8');
   dataset.signals = signals;
   dataset.changelog = changelog;
   dataset.snapshotDiffCount = liveDiffs.length;
-  console.error(`  Snapshot saved (${Object.keys(nextSnap.items).length} tracked keys) | liveDiffs=${liveDiffs.length} | sectorChangelog=${changelog.length} | signals=${signals.length}`);
+  console.error(`  Snapshot saved (${Object.keys(nextSnap.items).length} tracked keys) | liveDiffs=${liveDiffs.length} | sectorChangelog=${changelog.length} (clean=${cleanMoves.length}, noise=${noiseMoves.length}) | signals=${signals.length}`);
 }
 
 const BROWSER_HTML_HEADERS = {

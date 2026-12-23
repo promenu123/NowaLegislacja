@@ -1,10 +1,10 @@
-# LegisPulse — Stały Standard UX i Projektowania Interfejsu (Desktop Web)
+# Signa — Stały Standard UX i Projektowania Interfejsu (Desktop Web)
 
-Dokument stanowi trwałą specyfikację UX dla całej platformy **LegisPulse** — obowiązuje przy obecnych i wszystkich przyszłych modyfikacjach. Opracowano go na podstawie badań i wytycznych: Nielsen Norman Group (*Web UX Study Guide*), Elementor (*17 Web Design Principles*), Hostinger (*Web Design Best Practices*), Shopify (*UX Design Basics & Best Practices*) oraz nowoczesnych technik fluid grid (Lovable), z wyraźnym ukierunkowaniem na **desktop web** (`1280px–1600px`, bez projektowania pod mobile-first kosztem czytelności na dużym ekranie).
+Dokument stanowi trwałą specyfikację UX dla całej platformy **Signa** (*Radar regulacji technicznych · UE ↔ PL*) — obowiązuje przy obecnych i wszystkich przyszłych modyfikacjach. Opracowano go na podstawie badań i wytycznych: Nielsen Norman Group (*Web UX Study Guide*), Elementor (*17 Web Design Principles*), Hostinger (*Web Design Best Practices*), Shopify (*UX Design Basics & Best Practices*) oraz nowoczesnych technik fluid grid (Lovable), z wyraźnym ukierunkowaniem na **desktop web** (`1280px–1600px`, bez projektowania pod mobile-first kosztem czytelności na dużym ekranie).
 
 ---
 
-## 10 nienaruszalnych zasad UX LegisPulse
+## 10 nienaruszalnych zasad UX Signa
 
 ### 1. Od ogółu do szczegółu (Progressive Disclosure & Odwrócona Piramida)
 - Każdy widok otwiera się **jednym jasnym celem i skondensowanym podsumowaniem**, a szczegóły odsłania dopiero po kliknięciu (zakładki, rozwijane sekcje `<details>`, wejście w kartę sprawy, przycisk *Pokaż więcej*).
@@ -16,10 +16,10 @@ Dokument stanowi trwałą specyfikację UX dla całej platformy **LegisPulse** �
 - **Jedno główne CTA na widok:** dokładnie jeden przycisk z pełnym wypełnieniem (`.btn.dark`) w nagłówku lub sekcji. Akcje drugorzędne używają stylu obrysowego (`.btn`) lub linku tekstowego.
 - **Porcjowanie (Chunking):** długie listy pokazują domyślnie maksymalnie 12–25 pozycji z przyciskiem doładowania kolejnych.
 
-### 3. Dyscyplina kolorystyczna 60 / 30 / 10 (Paleta Nordic Sage)
-- **60% spokojne tło:** chłodna złamana biel (`--bg: #F3F6F6`) budująca oddech i kontrast dla kart.
-- **30% czyste powierzchnie:** biel (`--surface: #FFFFFF`) z cienkimi liniami podziału (`1px solid var(--line)`). **Zakaz zagnieżdżania kart w kartach** (max 1 poziom kontenera).
-- **10% akcent i semantyka:** głęboka szałwia (`--brand: #1E5B5E`) dla głównych CTA i aktywnego stanu; błękit (`--eu: #2B547E`) dla kontekstu UE / Cyber; czerwień (`--red`) i bursztyn (`--amber`) wyłącznie dla realnych terminów krytycznych, wet i opóźnień (jako subtelny znacznik, nie krzykliwe banery).
+### 3. Dyscyplina kolorystyczna 60 / 30 / 10 (Paleta Kobalt & Cyjan)
+- **60% spokojne tło:** jasny łupek (`--surface-page: #F8FAFC`) budujący oddech i kontrast dla kart.
+- **30% czyste powierzchnie:** biel (`--surface-card: #FFFFFF`) z cienkimi liniami podziału (`1px solid var(--border-subtle)`). **Zakaz zagnieżdżania kart w kartach** (max 1 poziom kontenera).
+- **10% akcent i semantyka:** **Kobalt (`--brand-primary: #1E3A8A`)** dla CTA, aktywnych filtrów, nagłówków i akcentów PDF; **Cyjan (`--brand-accent: #0284C7`)** dla aktywnego sygnału, linków i hover; **czerwień (`--signal-critical: #DC2626`)** wyłącznie dla sygnałów krytycznych i przekroczonych terminów; **bursztyn (`--signal-warning: #D97706`)** dla terminów < 30 dni; **zieleń (`--signal-ok: #059669`)** dla aktów obowiązujących/przyjętych.
 
 ### 4. Typografia, skala i długość wiersza
 - Dwie spójne rodziny fontów hostowane lokalnie: **Nunito** (tekst i nagłówki) + **IBM Plex Mono** (daty, sygnatury, liczby tabelaryczne).
