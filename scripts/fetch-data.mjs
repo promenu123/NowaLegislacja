@@ -1203,12 +1203,74 @@ async function linkMpAppointments(sejm) {
   return linked;
 }
 
+/* ---------- Curated Golden Set Overrides & Verified Links Cache Loaders ---------- */
+function loadCuratedOverrides() {
+  const p = path.join(DATA_DIR, 'curated-overrides.json');
+  if (!fs.existsSync(p)) return { blockedRclIds: {}, eu: {}, wplip: {}, sejm: {} };
+  try {
+    const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return {
+      blockedRclIds: raw.blockedRclIds || {},
+      eu: raw.eu || {},
+      wplip: raw.wplip || {},
+      sejm: raw.sejm || {},
+    };
+  } catch (e) {
+    console.error('  WARN: failed to parse data/curated-overrides.json:', e.message);
+    return { blockedRclIds: {}, eu: {}, wplip: {}, sejm: {} };
+  }
+}
+
+function loadVerifiedLinksCache() {
+  const p = path.join(DATA_DIR, 'verified-links-cache.json');
+  if (!fs.existsSync(p)) return { entries: {} };
+  try {
+    const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return { entries: raw.entries || {} };
+  } catch {
+    return { entries: {} };
+  }
+}
+
+function extractRclId(url) {
+  const m = String(url || '').match(/legislacja\.rcl\.gov\.pl\/projekt\/(\d+)/i);
+  return m ? m[1] : '';
+}
+
+function buildBlockedRclSet(overrides, rclCache, vCache) {
+  const blocked = new Set(Object.keys(overrides?.blockedRclIds || {}));
+  for (const id of Object.keys(rclCache?.blockedRclIds || {})) blocked.add(String(id));
+  for (const [url, entry] of Object.entries(vCache?.entries || {})) {
+    const rid = extractRclId(url);
+    if (!rid) continue;
+    if (entry && (entry.dead || entry.soft404 || (entry.rclCreated && entry.rclCreated < '2023-06-01'))) {
+      blocked.add(rid);
+    }
+  }
+  return blocked;
+}
+
 /* ---------- P1-3: Resolve direct legislacja.rcl.gov.pl/projekt/{id} URLs for WPLiP & Sejm (>=1.1s throttle + cache) ---------- */
 async function resolveDirectRclLinks(wplip, sejm) {
   const cachePath = path.join(DATA_DIR, 'rcl-id-cache.json');
-  const cache = fs.existsSync(cachePath) ? JSON.parse(fs.readFileSync(cachePath, 'utf8')) : { byCode: {}, byRm: {}, updatedAt: '' };
+  const cache = fs.existsSync(cachePath) ? JSON.parse(fs.readFileSync(cachePath, 'utf8')) : { byCode: {}, byRm: {}, blockedRclIds: {}, updatedAt: '' };
   cache.byCode = cache.byCode || {};
   cache.byRm = cache.byRm || {};
+  cache.blockedRclIds = cache.blockedRclIds || {};
+
+  const overrides = loadCuratedOverrides();
+  const vCache = loadVerifiedLinksCache();
+  const blockedIds = buildBlockedRclSet(overrides, cache, vCache);
+  let cacheDirty = false;
+
+  // Purge any blocked/cross-cadence RCL IDs from cache.byCode immediately
+  for (const [code, url] of Object.entries(cache.byCode)) {
+    const rid = extractRclId(url);
+    if (rid && blockedIds.has(rid)) {
+      delete cache.byCode[code];
+      cacheDirty = true;
+    }
+  }
 
   const parseDmy = s => {
     const m = String(s || '').match(/(\d{2})-(\d{2})-(\d{4})/);
@@ -1239,10 +1301,13 @@ async function resolveDirectRclLinks(wplip, sejm) {
             const body = m[2] || '';
             const pm = body.match(/href="(\/projekt\/(\d+))"/i);
             if (!pm) continue;
+            const rclId = pm[2];
             const tds = [...body.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td\s*>/gi)].map(x => clean(x[1]));
             const codeRaw = (tds[2] || '').trim();
             const created = parseDmy(tds[3] || '');
             if (created && created < oldestDate) oldestDate = created;
+            // Reject cross-cadence pre-2023-06-01 RCL projects & explicitly blocked IDs
+            if ((created && created < '2023-06-01') || blockedIds.has(rclId)) continue;
             const codeM = codeRaw.match(/^([A-Z]{1,5}\d{1,5}[A-Za-z]?)$/);
             if (codeM) {
               const code = codeM[1];
@@ -1263,62 +1328,90 @@ async function resolveDirectRclLinks(wplip, sejm) {
       }
     }
     cache.updatedAt = new Date().toISOString();
-    fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
+    cacheDirty = true;
   }
 
-  // Assign direct rclU to WPLiP entries
-  let wpResolved = 0;
   const wpByNum = new Map();
+  let wpResolved = 0;
   for (const w of wplip) {
     wpByNum.set(w.n, w);
-    if (cache.byCode[w.n]) {
+    const cand = cache.byCode[w.n] || w.rclU || '';
+    const rid = extractRclId(cand);
+    if (rid && blockedIds.has(rid)) {
+      w.rclU = '';
+      delete w.rclVerified;
+    } else if (cache.byCode[w.n]) {
       w.rclU = cache.byCode[w.n];
       wpResolved++;
     }
   }
 
-  // Upgrade Sejm getIdFromLegislacja URLs -> direct /projekt/{id} (inherit from linked WPLiP first, then cache/resolve)
+  // PRIORITY 1: Resolve authoritative api.sejm.gov.pl getIdFromLegislacja?number=RM-* redirects FIRST!
+  // Then propagate verified Sejm RM->/projekt/{id} back to linked WPLiP (preventing cross-cadence code collisions).
   let sjUpgraded = 0;
   let sjResolvedLive = 0;
   for (const s of sejm) {
     if (!s.sn) continue;
     const linkedW = s.wp ? wpByNum.get(s.wp) : null;
-    if (linkedW?.rclU && (!s.sn.rclU || !s.sn.rclU.includes('/projekt/'))) {
-      s.sn.rclU = linkedW.rclU;
+    const curRid = extractRclId(s.sn.rclU);
+    if (curRid && blockedIds.has(curRid)) {
+      s.sn.rclU = '';
+      delete s.sn.rclVerified;
+    }
+
+    const rmM = (s.sn.rclU || '').match(/getIdFromLegislacja\?number=([^&]+)/i);
+    const rmNum = rmM ? decodeURIComponent(rmM[1]) : (s.sn.rcl || '');
+    if (rmNum && cache.byRm[rmNum] && !blockedIds.has(extractRclId(cache.byRm[rmNum]))) {
+      s.sn.rclU = cache.byRm[rmNum];
+      s.sn.rclSrc = 'sejm_api';
+      s.sn.rclVerified = true;
       sjUpgraded++;
+      if (linkedW && (!linkedW.rclU || blockedIds.has(extractRclId(linkedW.rclU)) || linkedW.rclU !== s.sn.rclU)) {
+        linkedW.rclU = s.sn.rclU;
+        linkedW.rclVerified = true;
+      }
       continue;
     }
-    if (s.sn.rclU && /getIdFromLegislacja/i.test(s.sn.rclU)) {
-      const rmM = s.sn.rclU.match(/number=([^&]+)/i);
-      const rmNum = rmM ? decodeURIComponent(rmM[1]) : (s.sn.rcl || '');
-      if (rmNum && cache.byRm[rmNum]) {
-        s.sn.rclU = cache.byRm[rmNum];
-        sjUpgraded++;
-      } else if (rmNum && sjResolvedLive < 90) {
-        // Resolve remaining unlinked Sejm RM-* URLs politely (>=1.05s throttle)
-        await sleep(1050);
-        try {
-          const r = await fetch(s.sn.rclU, { headers: BROWSER_HTML_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(10000) });
-          const loc = (r.headers.get('location') || '').replace(/^http:\/\//i, 'https://');
-          if (loc && /\/projekt\/\d+/.test(loc)) {
-            cache.byRm[rmNum] = loc;
-            s.sn.rclU = loc;
-            sjUpgraded++;
-            sjResolvedLive++;
-          } else {
-            cache.byRm[rmNum] = ''; // negative cache to avoid retrying non-resolving RM numbers
+
+    if (s.sn.rclU && /getIdFromLegislacja/i.test(s.sn.rclU) && rmNum && !(rmNum in cache.byRm) && sjResolvedLive < 90) {
+      await sleep(1100);
+      try {
+        const r = await fetch(s.sn.rclU, { headers: BROWSER_HTML_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(10000) });
+        const loc = (r.headers.get('location') || '').replace(/^http:\/\//i, 'https://');
+        const locRid = extractRclId(loc);
+        if (loc && locRid && !blockedIds.has(locRid)) {
+          cache.byRm[rmNum] = loc;
+          s.sn.rclU = loc;
+          s.sn.rclSrc = 'sejm_api';
+          s.sn.rclVerified = true;
+          sjUpgraded++;
+          sjResolvedLive++;
+          cacheDirty = true;
+          if (linkedW) {
+            linkedW.rclU = loc;
+            linkedW.rclVerified = true;
           }
-        } catch {}
-      }
+          continue;
+        } else {
+          cache.byRm[rmNum] = '';
+          cacheDirty = true;
+        }
+      } catch {}
+    }
+
+    // Fallback: inherit direct /projekt/{id} from linked WPLiP only if not blocked
+    if (linkedW?.rclU && !blockedIds.has(extractRclId(linkedW.rclU)) && (!s.sn.rclU || !s.sn.rclU.includes('/projekt/'))) {
+      s.sn.rclU = linkedW.rclU;
+      if (linkedW.rclVerified) s.sn.rclVerified = true;
+      sjUpgraded++;
     }
   }
-  if (sjResolvedLive > 0) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
+  if (cacheDirty) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
   console.error(`  Direct RCL /projekt/{id} resolved: WPLiP=${wpResolved}/${wplip.length}, Sejm upgraded=${sjUpgraded} (live RM redirects: ${sjResolvedLive})`);
 }
 
 /* ---------- P0-1 & P0-2: Enforce Authoritative EU<->Sejm Transposition Links (zero incidental citations, zero MP/ leaks) ---------- */
 async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
-  const sjByNum = new Map(sejm.map(s => [s.n, s]));
   const wpByNum = new Map(wplip.map(w => [w.n, w]));
   const procByAct = new Map();
   const procByActNum = new Map();
@@ -1330,7 +1423,7 @@ async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
   }
 
   // 1. Fetch authoritative Polish NIM titles & ELIs from CELLAR for adopted EU acts
-  const nimPolByProc = new Map(); // proc -> Set<normalizedTitle|DU/YYYY/POS>
+  const nimPolByProc = new Map();
   const adoptedActs = [...euMap.values()].filter(r => r.act).map(r => r.act);
   for (let i = 0; i < adoptedActs.length; i += 60) {
     const vals = adoptedActs.slice(i, i + 60).map(c => `"${c}"^^xsd:string`).join(' ');
@@ -1373,7 +1466,7 @@ async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
     }
   }
 
-  // 3. Clean Sejm -> EU links strictly to bills + authoritative transposition signals!
+  // 3. Clean Sejm -> EU links strictly to bills + authoritative transposition signals + track NIM/ELI provenance!
   let kept = 0, dropped = 0;
   for (const s of sejm) {
     if (!isSejmBillRecord(s)) {
@@ -1384,17 +1477,17 @@ async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
     const linkedW = s.wp ? wpByNum.get(s.wp) : null;
     const isUcBill = /^UC/i.test(s.wp || '');
     const candidatePids = new Set(s.eu || []);
-    // Also add EU links from verified linked UC* WPLiP entry
     if (linkedW && isUcBill) {
       for (const pid of linkedW.eu || []) candidatePids.add(pid);
     }
     const cleanEu = [];
+    const nimVerified = new Set(s._nimEu || []);
     for (const pid of candidatePids) {
       if (!euMap.has(pid)) continue;
       const fromUc = !!(linkedW && isUcBill && (linkedW.eu || []).includes(pid));
       const fromSejmUeFlag = !!s.ue;
       const fromNim = matchesNim(pid, s);
-      // Authoritative signal gate: EUR-Lex NIM OR verified WPLiP UC*->sj OR Sejm UE=ENFORCEMENT!
+      if (fromNim) nimVerified.add(pid);
       if (fromUc || fromSejmUeFlag || fromNim) {
         cleanEu.push(pid);
         const er = euMap.get(pid);
@@ -1405,13 +1498,340 @@ async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
       }
     }
     s.eu = cleanEu;
+    s.nimEu = [...nimVerified];
   }
   console.error(`  Authoritative EU<->Sejm joins enforced: kept=${kept}, dropped_incidental_or_nonbill=${dropped}`);
+}
+
+/* ---------- Golden Set Curated Overrides & Cross-Registry Data Provenance ---------- */
+function applyCuratedOverridesAndProvenance(dataset) {
+  const overrides = loadCuratedOverrides();
+  const rclCachePath = path.join(DATA_DIR, 'rcl-id-cache.json');
+  const rclCache = fs.existsSync(rclCachePath) ? JSON.parse(fs.readFileSync(rclCachePath, 'utf8')) : { byCode: {}, byRm: {}, blockedRclIds: {} };
+  const vCache = loadVerifiedLinksCache();
+  const blockedIds = buildBlockedRclSet(overrides, rclCache, vCache);
+
+  const euMap = new Map((dataset.eu || []).map(r => [r.id, r]));
+  const wpMap = new Map((dataset.wplip || []).map(r => [r.n, r]));
+  const sjMap = new Map((dataset.sejm || []).map(r => [r.n, r]));
+
+  const curatedEu = new Set(Object.keys(overrides.eu || {}));
+  const curatedWp = new Set(Object.keys(overrides.wplip || {}));
+  const curatedSj = new Set(Object.keys(overrides.sejm || {}));
+
+  // Helper: check if an RCL URL is verified or explicitly failed in verified-links-cache.json
+  const checkRclCache = (url, recKey) => {
+    if (!url) return { valid: false, verified: false, failed: false };
+    const rid = extractRclId(url);
+    if (rid && blockedIds.has(rid)) return { valid: false, verified: false, failed: true };
+    const entry = vCache.entries?.[url];
+    if (!entry) return { valid: true, verified: false, failed: false };
+    if (entry.dead || entry.soft404) return { valid: false, verified: false, failed: true };
+    if (entry.rclCreated && entry.rclCreated < '2023-06-01') return { valid: false, verified: false, failed: true };
+    const sem = entry.semanticMatches?.[recKey];
+    if (sem) {
+      if (sem.matched === false) return { valid: false, verified: false, failed: true };
+      if (sem.matched === true) return { valid: true, verified: true, failed: false };
+    }
+    return { valid: true, verified: !!entry.verifiedTitleMatch, failed: false };
+  };
+
+  // 1. Strip globally blocked or semantically failed RCL links everywhere ("Zero low-confidence links")
+  let strippedRcl = 0;
+  for (const w of dataset.wplip || []) {
+    const recBlocked = new Set((overrides.wplip?.[w.n]?.blockedRclIds || []).map(String));
+    const rid = extractRclId(w.rclU);
+    const chk = checkRclCache(w.rclU, `wp:${w.n}`);
+    if ((rid && recBlocked.has(rid)) || chk.failed) {
+      if (w.rclU) strippedRcl++;
+      w.rclU = '';
+      delete w.rclVerified;
+    } else if (chk.verified) {
+      w.rclVerified = true;
+    }
+  }
+  for (const s of dataset.sejm || []) {
+    if (!s.sn) continue;
+    const recBlocked = new Set((overrides.sejm?.[s.n]?.blockedRclIds || []).map(String));
+    const rid = extractRclId(s.sn.rclU);
+    const chk = checkRclCache(s.sn.rclU, `sejm:${s.n}`);
+    if ((rid && recBlocked.has(rid)) || chk.failed) {
+      if (s.sn.rclU) strippedRcl++;
+      s.sn.rclU = '';
+      delete s.sn.rclVerified;
+    } else if (chk.verified) {
+      s.sn.rclVerified = true;
+    }
+  }
+
+  // 2. Apply EU overrides (hard-lock wp, sj, dropLinks)
+  for (const [pid, ov] of Object.entries(overrides.eu || {})) {
+    const e = euMap.get(pid);
+    if (!e) continue;
+    if (ov.dropLinks?.wp) {
+      for (const wn of ov.dropLinks.wp) {
+        e.wp = (e.wp || []).filter(x => x !== wn);
+        const w = wpMap.get(wn);
+        if (w) w.eu = (w.eu || []).filter(x => x !== pid);
+      }
+    }
+    if (ov.dropLinks?.sj) {
+      for (const sn of ov.dropLinks.sj) {
+        e.sj = (e.sj || []).filter(x => x !== sn);
+        const s = sjMap.get(sn);
+        if (s) s.eu = (s.eu || []).filter(x => x !== pid);
+      }
+    }
+    if (Array.isArray(ov.wp)) {
+      const oldWp = e.wp || [];
+      for (const wn of oldWp) {
+        if (!ov.wp.includes(wn)) {
+          const w = wpMap.get(wn);
+          if (w) w.eu = (w.eu || []).filter(x => x !== pid);
+        }
+      }
+      e.wp = ov.wp.filter(wn => wpMap.has(wn));
+      for (const wn of e.wp) {
+        const w = wpMap.get(wn);
+        if (w && !(w.eu || []).includes(pid)) w.eu = [...(w.eu || []), pid];
+      }
+    }
+    if (Array.isArray(ov.sj)) {
+      const oldSj = e.sj || [];
+      for (const sn of oldSj) {
+        if (!ov.sj.includes(sn)) {
+          const s = sjMap.get(sn);
+          if (s) s.eu = (s.eu || []).filter(x => x !== pid);
+        }
+      }
+      e.sj = ov.sj.filter(sn => sjMap.has(sn));
+      for (const sn of e.sj) {
+        const s = sjMap.get(sn);
+        if (s && !(s.eu || []).includes(pid)) s.eu = [...(s.eu || []), pid];
+      }
+    }
+  }
+
+  // 3. Apply WPLiP overrides (hard-lock sj, eu, rclU, dropLinks)
+  for (const [wn, ov] of Object.entries(overrides.wplip || {})) {
+    const w = wpMap.get(wn);
+    if (!w) continue;
+    if (ov.dropLinks?.eu) {
+      for (const pid of ov.dropLinks.eu) {
+        w.eu = (w.eu || []).filter(x => x !== pid);
+        const e = euMap.get(pid);
+        if (e) e.wp = (e.wp || []).filter(x => x !== wn);
+      }
+    }
+    if (typeof ov.sj === 'string') {
+      if (w.sj && w.sj !== ov.sj) {
+        const prevS = sjMap.get(w.sj);
+        if (prevS && prevS.wp === wn) prevS.wp = '';
+      }
+      w.sj = ov.sj && sjMap.has(ov.sj) ? ov.sj : '';
+      if (w.sj) {
+        const s = sjMap.get(w.sj);
+        if (s) s.wp = wn;
+      }
+    }
+    if (Array.isArray(ov.eu)) {
+      const oldEu = w.eu || [];
+      for (const pid of oldEu) {
+        if (!ov.eu.includes(pid)) {
+          const e = euMap.get(pid);
+          if (e) e.wp = (e.wp || []).filter(x => x !== wn);
+        }
+      }
+      w.eu = ov.eu.filter(pid => euMap.has(pid));
+      for (const pid of w.eu) {
+        const e = euMap.get(pid);
+        if (e && !(e.wp || []).includes(wn)) e.wp = [...(e.wp || []), wn];
+      }
+    }
+    if (typeof ov.rclU === 'string') {
+      w.rclU = ov.rclU;
+      if (ov.rclU) w.rclVerified = true;
+      else delete w.rclVerified;
+    }
+  }
+
+  // 4. Apply Sejm overrides (hard-lock wp, eu, rclU, dropLinks)
+  for (const [sn, ov] of Object.entries(overrides.sejm || {})) {
+    const s = sjMap.get(sn);
+    if (!s) continue;
+    if (ov.dropLinks?.eu) {
+      for (const pid of ov.dropLinks.eu) {
+        s.eu = (s.eu || []).filter(x => x !== pid);
+        const e = euMap.get(pid);
+        if (e) e.sj = (e.sj || []).filter(x => x !== sn);
+      }
+    }
+    if (typeof ov.wp === 'string') {
+      if (s.wp && s.wp !== ov.wp) {
+        const prevW = wpMap.get(s.wp);
+        if (prevW && prevW.sj === sn) prevW.sj = '';
+      }
+      s.wp = ov.wp && wpMap.has(ov.wp) ? ov.wp : '';
+      if (s.wp) {
+        const w = wpMap.get(s.wp);
+        if (w) w.sj = sn;
+      }
+    }
+    if (Array.isArray(ov.eu)) {
+      const oldEu = s.eu || [];
+      for (const pid of oldEu) {
+        if (!ov.eu.includes(pid)) {
+          const e = euMap.get(pid);
+          if (e) e.sj = (e.sj || []).filter(x => x !== sn);
+        }
+      }
+      s.eu = ov.eu.filter(pid => euMap.has(pid));
+      for (const pid of s.eu) {
+        const e = euMap.get(pid);
+        if (e && !(e.sj || []).includes(sn)) e.sj = [...(e.sj || []), sn];
+      }
+    }
+    if (typeof ov.rclU === 'string') {
+      s.sn = s.sn || {};
+      s.sn.rclU = ov.rclU;
+      if (ov.rclU) {
+        s.sn.rclVerified = true;
+        s.sn.rclSrc = 'curated';
+      } else {
+        delete s.sn.rclVerified;
+      }
+    }
+  }
+
+  // 5. Compute deterministic Data Provenance (`linkConfidence` + per-link breakdown) across ALL records
+  const rmVerifiedUrls = new Set(Object.values(rclCache.byRm || {}).filter(Boolean));
+  let verEu = 0, heuEu = 0, verWp = 0, heuWp = 0, verSj = 0, heuSj = 0;
+
+  // 5a. Sejm provenance
+  for (const s of dataset.sejm || []) {
+    const isCur = curatedSj.has(s.n);
+    const hasVerifiedRcl = !!(s.sn?.rclVerified || s.sn?.rclSrc === 'sejm_api' || (s.sn?.rclU && rmVerifiedUrls.has(s.sn.rclU)));
+    if (hasVerifiedRcl && s.sn) s.sn.rclVerified = true;
+
+    const linkedW = s.wp ? wpMap.get(s.wp) : null;
+    const sharedOfficialRcl = !!(linkedW && hasVerifiedRcl && linkedW.rclU && s.sn?.rclU && linkedW.rclU === s.sn.rclU);
+    if (s.wp) {
+      s.wpLc = (isCur || curatedWp.has(s.wp) || sharedOfficialRcl) ? 'verified' : 'heuristic';
+    } else {
+      delete s.wpLc;
+    }
+
+    const eliSet = new Set(s.eliEu || []);
+    const nimSet = new Set(s.nimEu || []);
+    if ((s.eu || []).length > 0) {
+      const allEuVer = isCur || s.eu.every(pid => curatedEu.has(pid) || eliSet.has(pid) || nimSet.has(pid));
+      s.euLc = allEuVer ? 'verified' : 'heuristic';
+    } else {
+      delete s.euLc;
+    }
+
+    // Single-registry Sejm <-> ELI DU/MP is always verified; cross-registry depends on wpLc & euLc
+    if (isCur) {
+      s.linkConfidence = 'verified';
+    } else if ((s.wp && s.wpLc === 'heuristic') || ((s.eu || []).length > 0 && s.euLc === 'heuristic')) {
+      s.linkConfidence = 'heuristic';
+    } else {
+      s.linkConfidence = 'verified';
+    }
+    if (s.linkConfidence === 'verified') verSj++; else heuSj++;
+  }
+
+  // 5b. WPLiP provenance
+  for (const w of dataset.wplip || []) {
+    const isCur = curatedWp.has(w.n);
+    const linkedS = w.sj ? sjMap.get(w.sj) : null;
+    if (w.rclU && rmVerifiedUrls.has(w.rclU)) w.rclVerified = true;
+
+    if (w.sj) {
+      w.sjLc = (isCur || curatedSj.has(w.sj) || linkedS?.wpLc === 'verified') ? 'verified' : 'heuristic';
+    } else {
+      delete w.sjLc;
+    }
+
+    if ((w.eu || []).length > 0) {
+      const eliNimSet = new Set([...(linkedS?.eliEu || []), ...(linkedS?.nimEu || [])]);
+      const allEuVer = isCur || w.eu.every(pid => curatedEu.has(pid) || eliNimSet.has(pid));
+      w.euLc = allEuVer ? 'verified' : 'heuristic';
+    } else {
+      delete w.euLc;
+    }
+
+    if (isCur) {
+      w.linkConfidence = 'verified';
+    } else if ((w.sj && w.sjLc === 'heuristic') || ((w.eu || []).length > 0 && w.euLc === 'heuristic')) {
+      w.linkConfidence = 'heuristic';
+    } else {
+      w.linkConfidence = 'verified';
+    }
+    if (w.linkConfidence === 'verified') verWp++; else heuWp++;
+  }
+
+  // 5c. EU provenance (per-Polish-link plLc + overall linkConfidence)
+  for (const e of dataset.eu || []) {
+    const isCur = curatedEu.has(e.id);
+    const plLc = {};
+    let anyHeuristic = false;
+
+    for (const wn of e.wp || []) {
+      const w = wpMap.get(wn);
+      const linkedS = w?.sj ? sjMap.get(w.sj) : null;
+      const eliNimSet = new Set([...(linkedS?.eliEu || []), ...(linkedS?.nimEu || [])]);
+      if (isCur || curatedWp.has(wn)) {
+        plLc[`wp:${wn}`] = { c: 'verified', r: 'curated' };
+      } else if (eliNimSet.has(e.id)) {
+        plLc[`wp:${wn}`] = { c: 'verified', r: (linkedS?.eliEu || []).includes(e.id) ? 'eli' : 'nim' };
+      } else {
+        plLc[`wp:${wn}`] = { c: 'heuristic', r: 'uc_regex' };
+        anyHeuristic = true;
+      }
+    }
+    for (const sn of e.sj || []) {
+      const s = sjMap.get(sn);
+      const isEli = (s?.eliEu || []).includes(e.id);
+      const isNim = (s?.nimEu || []).includes(e.id);
+      if (isCur || curatedSj.has(sn)) {
+        plLc[`sj:${sn}`] = { c: 'verified', r: 'curated' };
+      } else if (isEli) {
+        plLc[`sj:${sn}`] = { c: 'verified', r: 'eli' };
+      } else if (isNim) {
+        plLc[`sj:${sn}`] = { c: 'verified', r: 'nim' };
+      } else if (s?.eli && /^DU\//i.test(s.eli) && s.ue) {
+        // Enacted Polish law flagged UE=ENFORCEMENT in Sejm API + ELI
+        plLc[`sj:${sn}`] = { c: 'verified', r: 'eli' };
+      } else {
+        plLc[`sj:${sn}`] = { c: 'heuristic', r: 'sejm_ue' };
+        anyHeuristic = true;
+      }
+    }
+
+    if (Object.keys(plLc).length) e.plLc = plLc;
+    else delete e.plLc;
+    e.linkConfidence = (isCur || !anyHeuristic) ? 'verified' : 'heuristic';
+    if (e.linkConfidence === 'verified') verEu++; else heuEu++;
+  }
+
+  console.error(`  Golden Set overrides & Data Provenance applied: strippedBadRcl=${strippedRcl} | EU(ver=${verEu},heu=${heuEu}) | WPLiP(ver=${verWp},heu=${heuWp}) | Sejm(ver=${verSj},heu=${heuSj})`);
 }
 
 async function main() {
   const LANG_PL = 'http://publications.europa.eu/resource/authority/language/POL';
   const LANG_EN = 'http://publications.europa.eu/resource/authority/language/ENG';
+
+  if (process.argv.includes('--apply-overrides')) {
+    const outPath = path.join(DATA_DIR, 'dataset.json');
+    const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    applyCuratedOverridesAndProvenance(dataset);
+    dataset.stats = dataset.stats || {};
+    dataset.stats.euSejmLinked = (dataset.eu || []).filter(e => (e.sj || []).length > 0).length;
+    fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
+    console.error('DONE (--apply-overrides):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB');
+    return;
+  }
 
   if (process.argv.includes('--comitology-only')) {
     const outPath = path.join(DATA_DIR, 'dataset.json');
@@ -1436,6 +1856,7 @@ async function main() {
     await linkMpAppointments(dataset.sejm || []);
     await resolveDirectRclLinks(dataset.wplip || [], dataset.sejm || []);
     await enforceAuthoritativeEuSejmJoins(euMap, dataset.wplip || [], dataset.sejm || []);
+    applyCuratedOverridesAndProvenance(dataset);
     dataset.stats.euSejmLinked = [...euMap.values()].filter(e => (e.sj || []).length > 0).length;
     dataset.generated = new Date().toISOString();
     fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
@@ -1460,6 +1881,7 @@ async function main() {
     dataset.stats = dataset.stats || {};
     dataset.stats.ministerialTotal = ministerial.length;
     dataset.stats.guidanceTotal = guidance.length;
+    applyCuratedOverridesAndProvenance(dataset);
     buildSnapshotAndChangelog(dataset);
     fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
     console.error('DONE (--mvp-enrich):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB | Comitology:', dataset.comitology.length, '| Ministerial:', ministerial.length, '| Guidance:', guidance.length, '| Changelog:', dataset.changelog.length);
@@ -1752,8 +2174,10 @@ async function main() {
         n, t: displayTitle, to: title, typ: p.documentType || '', ini: detectSejmInitiator(title, p.documentType),
         ue: p.UE === 'ENFORCEMENT' ? 1 : 0, d: startIso, cd: closeIso, p: p.passed ? 1 : 0,
         eli: cleanEli, du: p.displayAddress || '', prom: prev?.eli === cleanEli ? safeIso(prev?.prom) : '',
-        eif: prev?.eli === cleanEli ? safeIso(prev?.eif) : '', eu: prev?.eu ? [...prev.eu] : [], wp: prev?.wp || '',
-        sn: prev?.sn || null,
+        eif: prev?.eli === cleanEli ? safeIso(prev?.eif) : '', eu: prev?.eu ? [...prev.eu] : [],
+        ...(prev?.eliEu?.length ? { eliEu: [...prev.eliEu] } : {}),
+        ...(prev?.nimEu?.length ? { nimEu: [...prev.nimEu] } : {}),
+        wp: prev?.wp || '', sn: prev?.sn || null,
       };
       if (cleanEli && (!prev || prev.eli !== cleanEli || !obj.prom)) needEli.push(obj);
       const changed = !prev || prev.eli !== cleanEli || prev.p !== obj.p || prev.cd !== closeIso || (obj.typ.toLowerCase() === 'projekt ustawy' && !cleanEli && (obj.d >= '2025-09-01' || obj.ue));
@@ -1770,20 +2194,28 @@ async function main() {
       if (eli.title) s.t = clean(eli.title);
       s.prom = prom;
       s.eif = safeIso(eli.entryIntoForce);
+      s.eliEu = s.eliEu || [];
       for (const dir of eli.directives || []) {
         const celex = dir.address || '';
         const pid = procByAct.get(celex) || procByActNum.get(celexToActNum(celex) || '');
-        if (pid && !s.eu.includes(pid)) s.eu.push(pid);
+        if (pid) {
+          if (!s.eu.includes(pid)) s.eu.push(pid);
+          if (!s.eliEu.includes(pid)) s.eliEu.push(pid);
+        }
       }
     });
     // Also link 2020 directives on already-enacted UE Sejm bills (e.g. Druk 1955 KSC -> 2020/0359/COD, Druk 1262 DORA -> 2020/0266/COD)
     const ueEnactedNoLink = dataset.sejm.filter(s => s.eli && s.ue);
     await mapPool(ueEnactedNoLink, 10, async s => {
       const eli = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/${s.eli}`, 'application/json', 1, 12000);
+      s.eliEu = s.eliEu || [];
       for (const dir of eli?.directives || []) {
         const celex = dir.address || '';
         const pid = procByAct.get(celex) || procByActNum.get(celexToActNum(celex) || '');
-        if (pid && !s.eu.includes(pid)) s.eu.push(pid);
+        if (pid) {
+          if (!s.eu.includes(pid)) s.eu.push(pid);
+          if (!s.eliEu.includes(pid)) s.eliEu.push(pid);
+        }
       }
     });
     await mapPool(needHydrate, 8, async s => {
@@ -1900,9 +2332,10 @@ async function main() {
     cal.sort((a, b) => a.d.localeCompare(b.d));
     dataset.calendar = cal.slice(0, 200);
 
-    // 7. Rebuild eu list, stats & changelog
-    console.error('[patch] 7/7 Rebuilding stats & sector changelog...');
+    // 7. Apply Golden Set curated overrides, compute Data Provenance, rebuild stats & changelog
+    console.error('[patch] 7/7 Applying curated overrides, Data Provenance & rebuilding changelog...');
     dataset.eu = [...euMap.values()].sort((a, b) => (b.ld || b.d).localeCompare(a.ld || a.d));
+    applyCuratedOverridesAndProvenance(dataset);
     dataset.generated = new Date().toISOString();
     dataset.today = TODAY;
     dataset.stats = {
@@ -2536,11 +2969,13 @@ async function main() {
     if (eli.title) s.t = clean(eli.title);
     s.prom = prom;
     s.eif = safeIso(eli.entryIntoForce);
+    s.eliEu = s.eliEu || [];
     for (const dir of eli.directives || []) {
       const celex = dir.address || '';
       const pid = procByAct.get(celex) || procByActNum.get(celexToActNum(celex) || '');
       if (pid) {
         if (!s.eu.includes(pid)) s.eu.push(pid);
+        if (!s.eliEu.includes(pid)) s.eliEu.push(pid);
         const er = euMap.get(pid);
         if (er && !er.sj.includes(s.n)) { er.sj.push(s.n); eliEuLinks++; }
       }
@@ -2904,6 +3339,8 @@ async function main() {
     },
   };
 
+  applyCuratedOverridesAndProvenance(dataset);
+  dataset.stats.euSejmLinked = dataset.eu.filter(e => (e.sj || []).length > 0).length;
   buildSnapshotAndChangelog(dataset);
 
   const outPath = path.join(DATA_DIR, 'dataset.json');

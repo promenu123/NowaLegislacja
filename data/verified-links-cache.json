@@ -1,0 +1,1775 @@
+{
+  "version": 1,
+  "ttlDays": 14,
+  "updatedAt": "2026-12-23T18:39:16.383Z",
+  "entries": {
+    "https://legislacja.rcl.gov.pl/projekt/12401003": {
+      "checkedAt": "2026-12-23T18:38:41.151Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12401003",
+      "pageTitle": "Ustawa o opakowaniach i odpadach opakowaniowych",
+      "rclCreated": "2025-08-13",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC100": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "opakowaniach",
+            "odpadach",
+            "opakowaniowych"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-opakowaniach-i-odpadach-opakowaniowych": {
+      "checkedAt": "2026-12-23T18:38:41.433Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-opakowaniach-i-odpadach-opakowaniowych",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12384703": {
+      "checkedAt": "2026-12-23T18:38:42.219Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12384703",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o gospodarce opakowaniami i odpadami opakowaniowymi",
+      "rclCreated": "2024-04-30",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UD45": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "gospodarce",
+            "opakowaniami",
+            "odpadami",
+            "opakowaniowymi"
+          ]
+        },
+        "sejm:760": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "gospodarce",
+            "opakowaniami",
+            "odpadami",
+            "opakowaniowymi"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi3": {
+      "checkedAt": "2026-12-23T18:38:42.473Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi3",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12409050": {
+      "checkedAt": "2026-12-23T18:38:43.361Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12409050",
+      "pageTitle": "Projekt ustawy o ochronie rynku i konkurencyjnej gospodarki przed produktami i towarami powodującymi wylesianie oraz degradację lasów",
+      "rclCreated": "2026-04-09",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC101": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "ochronie",
+            "konkurencyjnej",
+            "gospodarki",
+            "produktami",
+            "towarami",
+            "powodujacymi",
+            "wylesianie",
+            "degradacje",
+            "lasow"
+          ]
+        },
+        "sejm:3444": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "ochronie",
+            "konkurencyjnej",
+            "gospodarki",
+            "produktami",
+            "towarami",
+            "powodujacymi",
+            "wylesianie",
+            "degradacje",
+            "lasow"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-wdrozeniem-rozwiazan-dotyczacych-zwalczania-wylesiania-i-degradacji-lasow": {
+      "checkedAt": "2026-12-23T18:38:43.615Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-wdrozeniem-rozwiazan-dotyczacych-zwalczania-wylesiania-i-degradacji-lasow",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-bateriach-i-zuzytych-bateriach": {
+      "checkedAt": "2026-12-23T18:38:44.065Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-bateriach-i-zuzytych-bateriach",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12405004": {
+      "checkedAt": "2026-12-23T18:38:44.511Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12405004",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o zużytym sprzęcie elektrycznym i elektronicznym oraz niektórych innych ustaw",
+      "rclCreated": "2025-12-08",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC97": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zuzytym",
+            "sprzecie",
+            "elektrycznym",
+            "elektronicznym"
+          ]
+        },
+        "sejm:3262": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zuzytym",
+            "sprzecie",
+            "elektrycznym",
+            "elektronicznym"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zuzytym-sprzecie-elektrycznym-i-elektronicznym-oraz-niektorych-innych-ustaw": {
+      "checkedAt": "2026-12-23T18:38:44.766Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zuzytym-sprzecie-elektrycznym-i-elektronicznym-oraz-niektorych-innych-ustaw",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12388905": {
+      "checkedAt": "2026-12-23T18:38:45.672Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12388905",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o systemie zarządzania emisjami gazów cieplarnianych i innych substancji oraz niektórych innych ustaw",
+      "rclCreated": "2024-08-30",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC38": {
+          "matched": true,
+          "overlap": 1.167,
+          "shared": [
+            "systemie",
+            "zarzadzania",
+            "emisjami",
+            "gazow",
+            "cieplarnianych",
+            "substancji",
+            "emisji"
+          ]
+        },
+        "sejm:1855": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "systemie",
+            "zarzadzania",
+            "emisjami",
+            "gazow",
+            "cieplarnianych",
+            "substancji"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-systemie-zarzadzania-emisjami-gazow-cieplarnianych-i-innych-substancji-oraz-ustawy-o-systemie-handlu-uprawnieniami-do-emisji-gazow-cieplarnianych": {
+      "checkedAt": "2026-12-23T18:38:45.926Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-systemie-zarzadzania-emisjami-gazow-cieplarnianych-i-innych-substancji-oraz-ustawy-o-systemie-handlu-uprawnieniami-do-emisji-gazow-cieplarnianych",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12384504": {
+      "checkedAt": "2026-12-23T18:38:46.812Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12384504",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o krajowym systemie cyberbezpieczeństwa oraz niektórych innych ustaw",
+      "rclCreated": "2024-04-24",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC32": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "krajowym",
+            "systemie",
+            "cyberbezpieczenstwa"
+          ]
+        },
+        "sejm:1955": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "krajowym",
+            "systemie",
+            "cyberbezpieczenstwa"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-krajowym-systemie-cyberbezpieczenstwa-oraz-niektorych-innych-ustaw3": {
+      "checkedAt": "2026-12-23T18:38:47.065Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-krajowym-systemie-cyberbezpieczenstwa-oraz-niektorych-innych-ustaw3",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12384252": {
+      "checkedAt": "2026-12-23T18:38:47.962Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12384252",
+      "pageTitle": "Projekt ustawy o zmianie niektórych ustaw w związku z zapewnieniem operacyjnej odporności cyfrowej sektora finansowego oraz emitowaniem europejskich zielonych obligacji",
+      "rclCreated": "2024-04-18",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC11": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zapewnieniem",
+            "operacyjnej",
+            "odpornosci",
+            "cyfrowej",
+            "sektora",
+            "finansowego",
+            "emitowaniem",
+            "europejskich",
+            "zielonych",
+            "obligacji"
+          ]
+        },
+        "sejm:1262": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zapewnieniem",
+            "operacyjnej",
+            "odpornosci",
+            "cyfrowej",
+            "sektora",
+            "finansowego",
+            "emitowaniem",
+            "europejskich",
+            "zielonych",
+            "obligacji"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-zapewnieniem-operacyjnej-odpornosci-cyfrowej-sektora-finansowego": {
+      "checkedAt": "2026-12-23T18:38:48.216Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-zwiazku-z-zapewnieniem-operacyjnej-odpornosci-cyfrowej-sektora-finansowego",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12390551": {
+      "checkedAt": "2026-12-23T18:38:49.114Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12390551",
+      "pageTitle": "Projekt ustawy o systemach sztucznej inteligencji",
+      "rclCreated": "2024-10-16",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC71": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "systemach",
+            "sztucznej",
+            "inteligencji"
+          ]
+        },
+        "sejm:2443": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "systemach",
+            "sztucznej",
+            "inteligencji"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-systemach-sztucznej-inteligencji": {
+      "checkedAt": "2026-12-23T18:38:49.368Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-systemach-sztucznej-inteligencji",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12386961": {
+      "checkedAt": "2026-12-23T18:38:50.268Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12386961",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o zarządzaniu kryzysowym oraz niektórych innych ustaw",
+      "rclCreated": "2024-07-05",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC47": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zarzadzaniu",
+            "kryzysowym"
+          ]
+        },
+        "sejm:2355": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zarzadzaniu",
+            "kryzysowym"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zarzadzaniu-kryzysowym-oraz-niektorych-innych-ustaw5": {
+      "checkedAt": "2026-12-23T18:38:50.521Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-zarzadzaniu-kryzysowym-oraz-niektorych-innych-ustaw5",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12383101": {
+      "checkedAt": "2026-12-23T18:38:51.413Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12383101",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o świadczeniu usług drogą elektroniczną oraz niektórych innych ustaw",
+      "rclCreated": "2024-03-15",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC21": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "swiadczeniu",
+            "uslug",
+            "droga",
+            "elektroniczna"
+          ]
+        },
+        "sejm:1757": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "swiadczeniu",
+            "uslug",
+            "droga",
+            "elektroniczna"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw": {
+      "checkedAt": "2026-12-23T18:38:51.666Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12406906": {
+      "checkedAt": "2026-12-23T18:38:52.568Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12406906",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o świadczeniu usług drogą elektroniczną oraz niektórych innych ustaw",
+      "rclCreated": "2026-02-06",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC141": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "swiadczeniu",
+            "uslug",
+            "droga",
+            "elektroniczna"
+          ]
+        },
+        "wp:UC140": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "swiadczeniu",
+            "uslug",
+            "droga",
+            "elektroniczna"
+          ]
+        },
+        "sejm:2693": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "swiadczeniu",
+            "uslug",
+            "droga",
+            "elektroniczna"
+          ]
+        },
+        "sejm:2694": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "swiadczeniu",
+            "uslug",
+            "droga",
+            "elektroniczna"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw5": {
+      "checkedAt": "2026-12-23T18:38:52.821Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw5",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw4": {
+      "checkedAt": "2026-12-23T18:38:53.272Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-swiadczeniu-uslug-droga-elektroniczna-oraz-niektorych-innych-ustaw4",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12384253": {
+      "checkedAt": "2026-12-23T18:38:53.715Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12384253",
+      "pageTitle": "Projekt ustawy o zmianie niektórych ustaw w celu zapewnienia stosowania przepisów unijnych poprawiających funkcjonowanie rynku wewnętrznego",
+      "rclCreated": "2024-04-18",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC27": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "zapewnienia",
+            "unijnych",
+            "poprawiajacych",
+            "funkcjonowanie",
+            "wewnetrznego"
+          ]
+        },
+        "sejm:1174": {
+          "matched": true,
+          "overlap": 0.8,
+          "shared": [
+            "zapewnienia",
+            "poprawiajacych",
+            "funkcjonowanie",
+            "wewnetrznego"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-celu-zapewnienia-stosowania-przepisow-unijnych-poprawiajacych-funkcjonowanie-rynku-wewnetrznego": {
+      "checkedAt": "2026-12-23T18:38:53.969Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-niektorych-ustaw-w-celu-zapewnienia-stosowania-przepisow-unijnych-poprawiajacych-funkcjonowanie-rynku-wewnetrznego",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12405901": {
+      "checkedAt": "2026-12-23T18:38:54.878Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12405901",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o rachunkowości",
+      "rclCreated": "2026-01-08",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC136": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "rachunkowosci"
+          ]
+        },
+        "sejm:2277": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "rachunkowosci"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-zmieniajacej-ustawe-o-zmianie-ustawy-o-rachunkowosci-ustawy-o-bieglych-rewidentach-firmach-audytorskich-oraz-nadzorze-publicznym-oraz-niektorych-innych-ustaw3": {
+      "checkedAt": "2026-12-23T18:38:55.132Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-zmieniajacej-ustawe-o-zmianie-ustawy-o-rachunkowosci-ustawy-o-bieglych-rewidentach-firmach-audytorskich-oraz-nadzorze-publicznym-oraz-niektorych-innych-ustaw3",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12412300": {
+      "checkedAt": "2026-12-23T18:38:56.045Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12412300",
+      "pageTitle": "Projekt ustawy o zmianie ustawy o rachunkowości oraz niektórych innych ustaw",
+      "rclCreated": "2026-07-10",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC155": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "rachunkowosci"
+          ]
+        },
+        "sejm:3261": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "rachunkowosci"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-rachunkowosci-oraz-niektorych-innych-ustaw6": {
+      "checkedAt": "2026-12-23T18:38:56.298Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy-o-rachunkowosci-oraz-niektorych-innych-ustaw6",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12399302": {
+      "checkedAt": "2026-12-23T18:38:57.176Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12399302",
+      "pageTitle": "Projekt ustawy o zmianie ustawy – Prawo ochrony środowiska oraz niektórych innych ustaw",
+      "rclCreated": "2025-06-26",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UDER39": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "srodowiska"
+          ]
+        },
+        "sejm:1804": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "srodowiska"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-ochrony-srodowiska-oraz-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi": {
+      "checkedAt": "2026-12-23T18:38:57.430Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-zmianie-ustawy---prawo-ochrony-srodowiska-oraz-ustawy-o-gospodarce-opakowaniami-i-odpadami-opakowaniowymi",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/premier/projekt-rozporzadzenia-rady-ministrow-w-sprawie-bezpieczenstwa-systemow-informacyjnych-wykorzystywanych-przez-podmioty-krajowego-systemu-cyberbezpieczenstwa": {
+      "checkedAt": "2026-12-23T18:38:57.882Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-rozporzadzenia-rady-ministrow-w-sprawie-bezpieczenstwa-systemow-informacyjnych-wykorzystywanych-przez-podmioty-krajowego-systemu-cyberbezpieczenstwa",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/premier/projekt-uchwaly-rady-ministrow-w-sprawie-ustanowienia-polityki-rozwoju-sztucznej-inteligencji-w-polsce-do-2030-roku": {
+      "checkedAt": "2026-12-23T18:38:58.332Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-uchwaly-rady-ministrow-w-sprawie-ustanowienia-polityki-rozwoju-sztucznej-inteligencji-w-polsce-do-2030-roku",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://legislacja.rcl.gov.pl/projekt/12385350": {
+      "checkedAt": "2026-12-23T18:38:58.419Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://legislacja.rcl.gov.pl/projekt/12385350",
+      "pageTitle": "Projekt ustawy o krajowym systemie certyfikacji cyberbezpieczeństwa",
+      "rclCreated": "2024-05-21",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {
+        "wp:UC42": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "krajowym",
+            "systemie",
+            "certyfikacji",
+            "cyberbezpieczenstwa"
+          ]
+        },
+        "sejm:1238": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "krajowym",
+            "systemie",
+            "certyfikacji",
+            "cyberbezpieczenstwa"
+          ]
+        }
+      }
+    },
+    "https://www.gov.pl/web/premier/projekt-ustawy-o-krajowym-systemie-certyfikacji-cyberbezpieczenstwa": {
+      "checkedAt": "2026-12-23T18:38:58.780Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/premier/projekt-ustawy-o-krajowym-systemie-certyfikacji-cyberbezpieczenstwa",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://dziennikustaw.gov.pl/DU/2024/1911": {
+      "checkedAt": "2026-12-23T18:38:58.910Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2024/1911",
+      "pageTitle": "Dz.U. 2024 poz. 1911 — Ustawa z dnia 21 listopada 2024 r. o zmianie ustawy o gospodarce opakowaniami i odpadami opakowaniowymi oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:760": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "21",
+            "listopada",
+            "gospodarce",
+            "opakowaniami",
+            "odpadami",
+            "opakowaniowymi"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/794": {
+      "checkedAt": "2026-12-23T18:39:00.048Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/794",
+      "pageTitle": "Dz.U. 2025 poz. 794 — Ustawa z dnia 9 maja 2025 r. o zmianie niektórych ustaw w celu zapewnienia stosowania przepisów prawa Unii Europejskiej poprawiających funkcjonowanie rynku wewnętrznego",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1174": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "maja",
+            "zapewnienia",
+            "poprawiajacych",
+            "funkcjonowanie",
+            "wewnetrznego"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1069": {
+      "checkedAt": "2026-12-23T18:39:01.198Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1069",
+      "pageTitle": "Dz.U. 2025 poz. 1069 — Ustawa z dnia 25 czerwca 2025 r. o zmianie niektórych ustaw w związku z zapewnieniem operacyjnej odporności cyfrowej sektora finansowego oraz emitowaniem europejskich zielonych obligacji",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1262": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "25",
+            "czerwca",
+            "zapewnieniem",
+            "operacyjnej",
+            "odpornosci",
+            "cyfrowej",
+            "sektora",
+            "finansowego",
+            "emitowaniem",
+            "europejskich",
+            "zielonych",
+            "obligacji"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1863": {
+      "checkedAt": "2026-12-23T18:39:02.260Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1863",
+      "pageTitle": "Dz.U. 2025 poz. 1863 — Ustawa z dnia 21 listopada 2025 r. o zmianie ustawy o systemie zarządzania emisjami gazów cieplarnianych i innych substancji oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1855": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "21",
+            "listopada",
+            "systemie",
+            "zarzadzania",
+            "emisjami",
+            "gazow",
+            "cieplarnianych",
+            "substancji"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/252": {
+      "checkedAt": "2026-12-23T18:39:03.416Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/252",
+      "pageTitle": "Dz.U. 2026 poz. 252 — Ustawa z dnia 23 stycznia 2026 r. o zmianie ustawy o krajowym systemie cyberbezpieczeństwa oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1955": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "23",
+            "stycznia",
+            "krajowym",
+            "systemie",
+            "cyberbezpieczenstwa"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/333": {
+      "checkedAt": "2026-12-23T18:39:04.672Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/333",
+      "pageTitle": "Dz.U. 2026 poz. 333 — Ustawa z dnia 27 lutego 2026 r. o zmianie ustawy o rachunkowości",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2277": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "27",
+            "lutego",
+            "rachunkowosci"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/815": {
+      "checkedAt": "2026-12-23T18:39:05.772Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/815",
+      "pageTitle": "Dz.U. 2026 poz. 815 — Ustawa z dnia 29 maja 2026 r. o zmianie ustawy o zarządzaniu kryzysowym oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2355": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "29",
+            "maja",
+            "zarzadzaniu",
+            "kryzysowym"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1003": {
+      "checkedAt": "2026-12-23T18:39:06.868Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1003",
+      "pageTitle": "Dz.U. 2026 poz. 1003 — Ustawa z dnia 3 lipca 2026 r. o systemach sztucznej inteligencji",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2443": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "lipca",
+            "systemach",
+            "sztucznej",
+            "inteligencji"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1296": {
+      "checkedAt": "2026-12-23T18:39:08.062Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1296",
+      "pageTitle": "Dz.U. 2026 poz. 1296 — Ustawa z dnia 4 września 2026 r. o zmianie ustawy o świadczeniu usług drogą elektroniczną oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2694": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "wrzesnia",
+            "swiadczeniu",
+            "uslug",
+            "droga",
+            "elektroniczna"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/1754": {
+      "checkedAt": "2026-12-23T18:39:09.210Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/1754",
+      "pageTitle": "Dz.U. 2026 poz. 1754 — Ustawa z dnia 6 listopada 2026 r. o zmianie ustawy o zużytym sprzęcie elektrycznym i elektronicznym oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:3262": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "listopada",
+            "zuzytym",
+            "sprzecie",
+            "elektrycznym",
+            "elektronicznym"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2026/174": {
+      "checkedAt": "2026-12-23T18:39:10.474Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2026/174",
+      "pageTitle": "Dz.U. 2026 poz. 174 — Ustawa z dnia 9 stycznia 2026 r. o zmianie ustawy o gospodarce opakowaniami i odpadami opakowaniowymi, ustawy o odpadach oraz ustawy o zmianie ustawy o gospodarce opakowaniami i odpadami opakowaniowymi oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:2112": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "stycznia",
+            "gospodarce",
+            "opakowaniami",
+            "odpadami",
+            "opakowaniowymi",
+            "odpadach"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1017": {
+      "checkedAt": "2026-12-23T18:39:11.471Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1017",
+      "pageTitle": "Dz.U. 2025 poz. 1017 — Ustawa z dnia 25 czerwca 2025 r. o krajowym systemie certyfikacji cyberbezpieczeństwa",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1238": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "25",
+            "czerwca",
+            "krajowym",
+            "systemie",
+            "certyfikacji",
+            "cyberbezpieczenstwa"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1812": {
+      "checkedAt": "2026-12-23T18:39:12.738Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1812",
+      "pageTitle": "Dz.U. 2025 poz. 1812 — Ustawa z dnia 7 listopada 2025 r. o zmianie ustawy - Prawo ochrony środowiska oraz niektórych innych ustaw",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "sejm:1804": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "listopada",
+            "srodowiska"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/1333": {
+      "checkedAt": "2026-12-23T18:39:13.798Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/1333",
+      "pageTitle": "Dz.U. 2025 poz. 1333 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 25 września 2025 r. w sprawie szczegółowych stawek opłat produktowych dla poszczególnych produktów",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-DU-2025-1333": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "25",
+            "wrzesnia",
+            "stawek",
+            "oplat",
+            "produktowych",
+            "poszczegolnych",
+            "produktow"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/729": {
+      "checkedAt": "2026-12-23T18:39:14.930Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/729",
+      "pageTitle": "Dz.U. 2025 poz. 729 — Rozporządzenie Ministra Cyfryzacji z dnia 29 maja 2025 r. w sprawie udzielania pomocy de minimis na wsparcie podmiotów prowadzących działalność w zakresie zbiorowego zaopatrzenia w wodę objętych krajowym systemem cyberbezpieczeństwa, w ra",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-DU-2025-729": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "cyfryzacji",
+            "29",
+            "maja",
+            "udzielania",
+            "pomocy",
+            "minimis",
+            "wsparcie",
+            "prowadzacych",
+            "dzialalnosc",
+            "zbiorowego",
+            "zaopatrzenia",
+            "wode"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://dziennikustaw.gov.pl/DU/2025/585": {
+      "checkedAt": "2026-12-23T18:39:16.382Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://dziennikustaw.gov.pl/DU/2025/585",
+      "pageTitle": "Dz.U. 2025 poz. 585 — Rozporządzenie Ministra Klimatu i Środowiska z dnia 24 kwietnia 2025 r. w sprawie funkcjonowania Bazy danych o produktach i opakowaniach oraz o gospodarce odpadami",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok (verified via official api.sejm.gov.pl/eli)",
+      "semanticMatches": {
+        "min:min-DU-2025-585": {
+          "matched": true,
+          "overlap": 1,
+          "shared": [
+            "klimatu",
+            "srodowiska",
+            "24",
+            "kwietnia",
+            "funkcjonowania",
+            "bazy",
+            "produktach",
+            "opakowaniach",
+            "gospodarce",
+            "odpadami"
+          ],
+          "viaEliApi": true
+        }
+      }
+    },
+    "https://www.gov.pl/web/cyfryzacja/zarzadzenia-pelnomocnika-rzadu-do-spraw-cyberbezpieczenstwa": {
+      "checkedAt": "2026-12-23T18:35:02.705Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/zarzadzenia-pelnomocnika-rzadu-do-spraw-cyberbezpieczenstwa",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-uchwaly-rady-ministrow-w-sprawie-strategii-cyberbezpieczenstwa-rzeczypospolitej-polskiej-na-lata-20252029": {
+      "checkedAt": "2026-12-23T18:35:03.128Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-uchwaly-rady-ministrow-w-sprawie-strategii-cyberbezpieczenstwa-rzeczypospolitej-polskiej-na-lata-20252029",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-ustawy-o-zmianie-ustawy-o-uslugach-zaufania-oraz-identyfikacji-elektronicznej-oraz-niektorych-innych-ustaw-uc122-wraz-z-pismami": {
+      "checkedAt": "2026-12-23T18:35:03.579Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-ustawy-o-zmianie-ustawy-o-uslugach-zaufania-oraz-identyfikacji-elektronicznej-oraz-niektorych-innych-ustaw-uc122-wraz-z-pismami",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-uchwaly-rady-ministrow-w-sprawie-ustanowienia-polityki-rozwoju-sztucznej-inteligencji-w-polsce-do-2030-roku-id260": {
+      "checkedAt": "2026-12-23T18:35:04.029Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-uchwaly-rady-ministrow-w-sprawie-ustanowienia-polityki-rozwoju-sztucznej-inteligencji-w-polsce-do-2030-roku-id260",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-ustawy-o-zmianie-ustawy-o-uslugach-zaufania-oraz-identyfikacji-elektronicznej-ud352": {
+      "checkedAt": "2026-12-23T18:35:04.479Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-ustawy-o-zmianie-ustawy-o-uslugach-zaufania-oraz-identyfikacji-elektronicznej-ud352",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-rady-ministrow-w-sprawie-zakresu-dzialania-oraz-trybu-pracy-kolegium-do-spraw-cyberbezpieczenstwa-rd315": {
+      "checkedAt": "2026-12-23T18:35:04.930Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-rady-ministrow-w-sprawie-zakresu-dzialania-oraz-trybu-pracy-kolegium-do-spraw-cyberbezpieczenstwa-rd315",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-rady-ministrow-w-sprawie-szczegolowych-sposobow-realizacji-obowiazkow-w-zakresie-krajowych-ram-interoperacyjnosci-minimalnych-wymagan-dla-rejestrow-publicznych-minimalnych-wymagan-dla-systemow-teleinformatycznych-uzywanych-do-realizacji-zadan-publicznych-i-wymiany-danych-z-podmiotami-publicznymi-rd313": {
+      "checkedAt": "2026-12-23T18:35:05.381Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-rady-ministrow-w-sprawie-szczegolowych-sposobow-realizacji-obowiazkow-w-zakresie-krajowych-ram-interoperacyjnosci-minimalnych-wymagan-dla-rejestrow-publicznych-minimalnych-wymagan-dla-systemow-teleinformatycznych-uzywanych-do-realizacji-zadan-publicznych-i-wymiany-danych-z-podmiotami-publicznymi-rd313",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-rady-ministrow-w-sprawie-progow-uznania-incydentu-za-powazny-rd236": {
+      "checkedAt": "2026-12-23T18:35:05.832Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-rady-ministrow-w-sprawie-progow-uznania-incydentu-za-powazny-rd236",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-ministra-cyfryzacji-w-sprawie-krajowego-schematu-certyfikacji-cyberbezpieczenstwa---firma-bezpieczna-cyfrowo": {
+      "checkedAt": "2026-12-23T18:35:06.282Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/cyfryzacja/projekt-rozporzadzenia-ministra-cyfryzacji-w-sprawie-krajowego-schematu-certyfikacji-cyberbezpieczenstwa---firma-bezpieczna-cyfrowo",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.gov.pl/web/klimat/prawo": {
+      "checkedAt": "2026-12-23T18:35:06.732Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://www.gov.pl/web/klimat/prawo",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/fetch failed",
+      "semanticMatches": {}
+    },
+    "https://www.enisa.europa.eu/publications/nis2-technical-implementation-guidance": {
+      "checkedAt": "2026-12-23T18:35:06.825Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.enisa.europa.eu/publications/nis2-technical-implementation-guidance",
+      "pageTitle": "NIS2 Technical Implementation Guidance",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://digital-strategy.ec.europa.eu/en/policies/cra-manufacturers": {
+      "checkedAt": "2026-12-23T18:35:06.943Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://digital-strategy.ec.europa.eu/en/policies/cra-manufacturers",
+      "pageTitle": "Cyber Resilience Act - Manufacturers",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation": {
+      "checkedAt": "2026-12-23T18:35:07.322Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation",
+      "pageTitle": "Commission publishes new guidance to support timely Cyber Resilience Act implementation",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://digital-strategy.ec.europa.eu/en/policies/guidelines-gpai-providers": {
+      "checkedAt": "2026-12-23T18:35:07.774Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://digital-strategy.ec.europa.eu/en/policies/guidelines-gpai-providers",
+      "pageTitle": "Guidelines for providers of general-purpose AI models",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai": {
+      "checkedAt": "2026-12-23T18:35:08.239Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai",
+      "pageTitle": "The General-Purpose AI Code of Practice",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://digital-strategy.ec.europa.eu/en/policies/ai-office": {
+      "checkedAt": "2026-12-23T18:35:08.643Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://digital-strategy.ec.europa.eu/en/policies/ai-office",
+      "pageTitle": "European AI Office",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism_en": {
+      "checkedAt": "2026-12-23T18:35:08.732Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism_en",
+      "pageTitle": "Carbon Border Adjustment Mechanism (CBAM)",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://environment.ec.europa.eu/topics/waste-and-recycling/packaging-waste_en": {
+      "checkedAt": "2026-12-23T18:35:08.817Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://environment.ec.europa.eu/topics/waste-and-recycling/packaging-waste_en",
+      "pageTitle": "Packaging waste",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://green-forum.ec.europa.eu/implementing-ecodesign-sustainable-products-regulation_en": {
+      "checkedAt": "2026-12-23T18:35:08.924Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://green-forum.ec.europa.eu/implementing-ecodesign-sustainable-products-regulation_en",
+      "pageTitle": "Implementing the Ecodesign for Sustainable Products Regulation",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://green-forum.ec.europa.eu/nature-and-biodiversity/deforestation-regulation-implementation_en": {
+      "checkedAt": "2026-12-23T18:35:09.296Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://green-forum.ec.europa.eu/nature-and-biodiversity/deforestation-regulation-implementation_en",
+      "pageTitle": "Implementing the EU Deforestation Regulation (EUDR)",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://portalkomunalny.pl/rop-ponownie-do-kosza-rzad-rezygnuje-z-projektu-uc100-607478/": {
+      "checkedAt": "2026-12-23T18:35:27.299Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://portalkomunalny.pl/rop-ponownie-do-kosza-rzad-rezygnuje-z-projektu-uc100-607478/",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/timeout",
+      "semanticMatches": {}
+    },
+    "https://www.ecologic.net.pl/wiedza-uc100-wycofany-ppwr.html": {
+      "checkedAt": "2026-12-23T18:35:27.525Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.ecologic.net.pl/wiedza-uc100-wycofany-ppwr.html",
+      "pageTitle": "UC100 do kosza. PPWR zostaje, polskiej ustawy do niego nie ma .",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://law-tracker.europa.eu/procedure/2026_399?lang=pl": {
+      "checkedAt": "2026-12-23T18:35:27.627Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://law-tracker.europa.eu/procedure/2026_399?lang=pl",
+      "pageTitle": "EU Law Tracker - European Union",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2026/0399(COD)": {
+      "checkedAt": "2026-12-23T18:35:45.628Z",
+      "status": "blocked",
+      "httpStatus": 0,
+      "finalUrl": "https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2026/0399(COD)",
+      "pageTitle": "",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": true,
+      "verifiedTitleMatch": false,
+      "reason": "network/timeout",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:52026PC1162": {
+      "checkedAt": "2026-12-23T18:35:45.687Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:52026PC1162",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://www.biznes.gov.pl/pl/portal/005120": {
+      "checkedAt": "2026-12-23T18:35:46.093Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://www.biznes.gov.pl/pl/portal/005120",
+      "pageTitle": "NIS2 w Polsce – obowiązki firm w Krajowym Systemie Cyberbezpieczeństwa",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R2847": {
+      "checkedAt": "2026-12-23T18:35:46.104Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R2847",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/17993_pl": {
+      "checkedAt": "2026-12-23T18:35:46.178Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/17993_pl",
+      "pageTitle": "Have your say",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/20156_pl": {
+      "checkedAt": "2026-12-23T18:35:46.582Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/20156_pl",
+      "pageTitle": "Have your say",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R0040": {
+      "checkedAt": "2026-12-23T18:35:46.591Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R0040",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19498_pl": {
+      "checkedAt": "2026-12-23T18:35:47.036Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19498_pl",
+      "pageTitle": "Have your say",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://bdo.mos.gov.pl/": {
+      "checkedAt": "2026-12-23T18:35:47.247Z",
+      "status": "ok",
+      "httpStatus": 200,
+      "finalUrl": "https://bdo.mos.gov.pl/",
+      "pageTitle": "Jesteś organizacją odzysku lub pośrednikiem?",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    },
+    "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R2083": {
+      "checkedAt": "2026-12-23T18:35:47.256Z",
+      "status": "ok",
+      "httpStatus": 202,
+      "finalUrl": "https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R2083",
+      "pageTitle": "JavaScript is disabled",
+      "rclCreated": "",
+      "dead": false,
+      "soft404": false,
+      "blocked": false,
+      "verifiedTitleMatch": true,
+      "reason": "ok",
+      "semanticMatches": {}
+    }
+  },
+  "blockedRclIds": {}
+}

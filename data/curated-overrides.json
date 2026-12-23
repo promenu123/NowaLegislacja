@@ -1,0 +1,347 @@
+{
+  "_meta": {
+    "version": 1,
+    "updatedAt": "2026-12-23",
+    "description": "Nadrzędna biała lista Golden Set (Signa) dla kluczowych spraw obu Radarów (Przemysł & Cyber). Aplikowana na końcu scripts/fetch-data.mjs oraz przy --patch-refresh."
+  },
+  "blockedRclIds": {
+    "12369201": "Kolizja międzykadencyjna (IX kadencja, 08-02-2023 — ustawa o wymianie informacji podatkowych) błędnie podpinana pod X-kadencyjny UC136 (rachunkowość / Omnibus I)",
+    "12370650": "Kolizja międzykadencyjna (IX kadencja, 22-03-2023 — ustawa o nadzorze nad zdrowiem zwierząt) błędnie podpinana pod X-kadencyjny UC140 (DSA)"
+  },
+  "eu": {
+    "2022/0396/COD": {
+      "wp": ["UC100"],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "PPWR (UE) 2025/40 — rozporządzenie stosowane bezpośrednio; polski projekt ustawowy ROP/kar to UC100 (wstrzymany na SKRM 16.12.2026)."
+    },
+    "2026/0399/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "Circular Economy Act COM(2026) 1162 — wniosek KE (grudzień 2026), brak jeszcze projektu polskiego."
+    },
+    "2025/0395/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "Omnibus środowiskowy (zawieszenie wymogów upoważnionego przedstawiciela ROP dla baterii i opakowań) — rozporządzenie UE."
+    },
+    "2021/0214/COD": {
+      "wp": ["UC38"],
+      "sj": ["1855"],
+      "linkConfidence": "verified",
+      "note": "CBAM (UE) 2023/956 — rozporządzenie stosowane bezpośrednio; polska ustawa uzupełniająca (KOBiZE / kary): UC38 → Druk 1855 (Dz.U. 2025 poz. 1863)."
+    },
+    "2025/0039/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "CBAM Omnibus (UE) 2025/2083 (próg 50 t, korekty harmonogramu) — rozporządzenie stosowane bezpośrednio."
+    },
+    "2022/0095/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "ESPR (UE) 2024/1781 (ekoprojekt dla zrównoważonych produktów) — rozporządzenie stosowane bezpośrednio."
+    },
+    "2021/0366/COD": {
+      "wp": ["UC101"],
+      "sj": ["3444"],
+      "linkConfidence": "verified",
+      "note": "EUDR (UE) 2023/1115 (wylesianie) — rozporządzenie UE; polska ustawa uzupełniająca: UC101 → Druk 3444."
+    },
+    "2020/0353/COD": {
+      "wp": ["UC107", "UC97"],
+      "sj": ["3262"],
+      "linkConfidence": "verified",
+      "note": "Rozporządzenie Baterie (UE) 2023/1542 — polski projekt ustawy o bateriach UC107 + nowelizacja ZSEE/baterii UC97 → Druk 3262 (Dz.U. 2026 poz. 1754)."
+    },
+    "2022/0432/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "Nowelizacja CLP (UE) 2024/2865 — rozporządzenie stosowane bezpośrednio."
+    },
+    "2022/0272/COD": {
+      "wp": [],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "Cyber Resilience Act (UE) 2024/2847 — rozporządzenie stosowane bezpośrednio (raportowanie podatności od 11.09.2026, pełne CE od 11.12.2027)."
+    },
+    "2021/0106/COD": {
+      "wp": ["UC71"],
+      "sj": ["2443"],
+      "dropLinks": { "sj": ["1241"] },
+      "linkConfidence": "verified",
+      "note": "AI Act (UE) 2024/1689 — polska ustawa o systemach AI: UC71 → Druk 2443 (Dz.U. 2026 poz. 1003); wykluczono przypadkowy cytat w Druku 1241 (mObywatel)."
+    },
+    "2020/0359/COD": {
+      "wp": ["UC32"],
+      "sj": ["1955", "2355"],
+      "dropLinks": { "wp": ["IC13"] },
+      "linkConfidence": "verified",
+      "note": "Dyrektywa NIS2 (UE) 2022/2555 — polskie wdrożenie: UC32 → Druk 1955 (KSC, Dz.U. 2026 poz. 252) + powiązana ustawa o zarządzaniu kryzysowym Druk 2355; wykluczono uchwałę programową IC13."
+    },
+    "2020/0266/COD": {
+      "wp": ["UC11"],
+      "sj": ["1262"],
+      "dropLinks": { "sj": ["1955"] },
+      "linkConfidence": "verified",
+      "note": "Rozporządzenie DORA (UE) 2022/2554 — polska ustawa wykonawcza: UC11 → Druk 1262 (Dz.U. 2025 poz. 1069)."
+    },
+    "2020/0365/COD": {
+      "wp": ["UC47"],
+      "sj": ["2355"],
+      "dropLinks": { "sj": ["1955"] },
+      "linkConfidence": "verified",
+      "note": "Dyrektywa CER (UE) 2022/2557 (odporność podmiotów krytycznych) — polskie wdrożenie: UC47 → Druk 2355 (Dz.U. 2026 poz. 815)."
+    },
+    "2020/0361/COD": {
+      "wp": ["UC21", "UC141", "UC140"],
+      "sj": ["1757", "2694", "2693"],
+      "dropLinks": { "wp": ["UC130"], "sj": ["423", "1761", "2443"] },
+      "linkConfidence": "verified",
+      "note": "Digital Services Act (UE) 2022/2065 — właściwe polskie ustawy wdrażające UŚUDE: UC21/Druk 1757, UC141/Druk 2694 (Dz.U. 2026 poz. 1296), UC140/Druk 2693; wykluczono akty incydentalne (PKE, GPSR, AI Act, KRRiT)."
+    },
+    "2020/0374/COD": {
+      "wp": ["UC27"],
+      "sj": ["1174"],
+      "linkConfidence": "verified",
+      "note": "Digital Markets Act (UE) 2022/1925 — polska ustawa uzupełniająca: UC27 → Druk 1174 (Dz.U. 2025 poz. 794)."
+    },
+    "2025/0045/COD": {
+      "wp": ["UC136", "UC155"],
+      "sj": ["2277", "3261"],
+      "linkConfidence": "verified",
+      "note": "Omnibus I ESG (UE) 2026/470 — polskie wdrożenia w ustawie o rachunkowości: UC136/Druk 2277 (Dz.U. 2026 poz. 333) oraz UC155/Druk 3261."
+    }
+  },
+  "wplip": {
+    "UC100": {
+      "sj": "",
+      "eu": ["2022/0396/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12401003",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (13-08-2025): Ustawa o opakowaniach i odpadach opakowaniowych (PPWR / ROP)."
+    },
+    "UD45": {
+      "sj": "760",
+      "eu": [],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384703",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (30-04-2024): Projekt ustawy o zmianie ustawy o gospodarce opakowaniami (system kaucyjny) → Druk 760 (Dz.U. 2024 poz. 1911)."
+    },
+    "UC101": {
+      "sj": "3444",
+      "eu": ["2021/0366/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12409050",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (09-04-2026): Projekt ustawy o ochronie rynku przed produktami powodującymi wylesianie (EUDR) → Druk 3444."
+    },
+    "UC107": {
+      "sj": "",
+      "eu": ["2020/0353/COD"],
+      "rclU": "",
+      "linkConfidence": "verified",
+      "note": "Projekt ustawy o bateriach i zużytych bateriach (Baterie 2023/1542) — brak jeszcze wpisu projektu w RCL."
+    },
+    "UC97": {
+      "sj": "3262",
+      "eu": ["2023/0025/COD", "2020/0353/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12405004",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (08-12-2025): Projekt ustawy o zmianie ustawy o ZSEE oraz niektórych innych ustaw → Druk 3262 (Dz.U. 2026 poz. 1754)."
+    },
+    "UC38": {
+      "sj": "1855",
+      "eu": ["2021/0214/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12388905",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (30-08-2024): Projekt ustawy o zmianie ustawy o systemie zarządzania emisjami (CBAM) → Druk 1855 (Dz.U. 2025 poz. 1863)."
+    },
+    "UC32": {
+      "sj": "1955",
+      "eu": ["2020/0359/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384504",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (24-04-2024): Projekt nowelizacji ustawy o KSC (wdrożenie NIS2) → Druk 1955 (Dz.U. 2026 poz. 252)."
+    },
+    "UC11": {
+      "sj": "1262",
+      "eu": ["2020/0266/COD", "2020/0268/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384252",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (18-04-2024): Projekt ustawy dot. operacyjnej odporności cyfrowej (DORA) → Druk 1262 (Dz.U. 2025 poz. 1069)."
+    },
+    "UC71": {
+      "sj": "2443",
+      "eu": ["2021/0106/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12390551",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (16-10-2024): Projekt ustawy o systemach sztucznej inteligencji (AI Act) → Druk 2443 (Dz.U. 2026 poz. 1003)."
+    },
+    "UC47": {
+      "sj": "2355",
+      "eu": ["2020/0365/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12386961",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (05-07-2024): Projekt nowelizacji ustawy o zarządzaniu kryzysowym (CER) → Druk 2355 (Dz.U. 2026 poz. 815)."
+    },
+    "UC21": {
+      "sj": "1757",
+      "eu": ["2020/0361/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12383101",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (15-03-2024): Projekt nowelizacji UŚUDE (DSA) → Druk 1757."
+    },
+    "UC141": {
+      "sj": "2694",
+      "eu": ["2020/0361/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12406906",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (06-02-2026): Projekt nowelizacji UŚUDE (DSA) → Druk 2694 (Dz.U. 2026 poz. 1296)."
+    },
+    "UC140": {
+      "sj": "2693",
+      "eu": ["2020/0361/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12406906",
+      "blockedRclIds": ["12370650"],
+      "linkConfidence": "verified",
+      "note": "Naprawiono kolizję międzykadencyjną z 2023 r. (12370650); przekierowanie Sejmu RM-0610-85-26 wskazuje 12406906 (06-02-2026, UŚUDE / DSA)."
+    },
+    "UC27": {
+      "sj": "1174",
+      "eu": ["2020/0374/COD", "2021/0114/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384253",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (18-04-2024): Projekt ustawy zapewniającej stosowanie DMA → Druk 1174 (Dz.U. 2025 poz. 794)."
+    },
+    "UC136": {
+      "sj": "2277",
+      "eu": ["2025/0045/COD", "2021/0104/COD", "2025/0044/COD", "2022/0051/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12405901",
+      "blockedRclIds": ["12369201"],
+      "linkConfidence": "verified",
+      "note": "Naprawiono kolizję międzykadencyjną z 2023 r. (12369201); przekierowanie Sejmu RM-0610-27-26 wskazuje 12405901 (08-01-2026, ustawa o rachunkowości)."
+    },
+    "UC155": {
+      "sj": "3261",
+      "eu": ["2025/0045/COD", "2021/0104/COD", "2022/0051/COD", "2025/0044/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12412300",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (10-07-2026): Projekt nowelizacji ustawy o rachunkowości (Omnibus I) → Druk 3261."
+    }
+  },
+  "sejm": {
+    "3310": {
+      "wp": "",
+      "eu": [],
+      "rclU": "",
+      "linkConfidence": "verified",
+      "note": "Poselski projekt ustawy dot. likwidacji systemu kaucyjnego (poza ścieżką RCL / Wykazu RM)."
+    },
+    "760": {
+      "wp": "UD45",
+      "eu": [],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384703",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 21.11.2024 r. (Dz.U. 2024 poz. 1911) — nowelizacja systemu kaucyjnego (UD45)."
+    },
+    "3444": {
+      "wp": "UC101",
+      "eu": ["2021/0366/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12409050",
+      "linkConfidence": "verified",
+      "note": "Rządowy projekt ustawy wdrażającej EUDR (UC101, RM-0610-216-26)."
+    },
+    "3262": {
+      "wp": "UC97",
+      "eu": ["2023/0025/COD", "2020/0353/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12405004",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 6.11.2026 r. (Dz.U. 2026 poz. 1754) — ZSEE / Baterie (UC97, RM-0610-178-26)."
+    },
+    "1855": {
+      "wp": "UC38",
+      "eu": ["2021/0214/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12388905",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 21.11.2025 r. (Dz.U. 2025 poz. 1863) — CBAM (UC38, RM-0610-197-25)."
+    },
+    "1955": {
+      "wp": "UC32",
+      "eu": ["2020/0359/COD"],
+      "dropLinks": { "eu": ["2020/0266/COD", "2020/0365/COD"] },
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384504",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 23.01.2026 r. (Dz.U. 2026 poz. 252) — KSC / NIS2 (UC32, RM-0610-195-25)."
+    },
+    "1262": {
+      "wp": "UC11",
+      "eu": ["2020/0266/COD", "2020/0268/COD", "2021/0191/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384252",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 25.06.2025 r. (Dz.U. 2025 poz. 1069) — DORA + EuGB (UC11, RM-0610-39-25)."
+    },
+    "2443": {
+      "wp": "UC71",
+      "eu": ["2021/0106/COD"],
+      "dropLinks": { "eu": ["2020/0361/COD"] },
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12390551",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 3.07.2026 r. (Dz.U. 2026 poz. 1003) — systemy AI / AI Act (UC71, RM-0610-41-26)."
+    },
+    "2355": {
+      "wp": "UC47",
+      "eu": ["2020/0365/COD", "2020/0359/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12386961",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 29.05.2026 r. (Dz.U. 2026 poz. 815) — zarządzanie kryzysowe / CER (UC47, RM-0610-6-26)."
+    },
+    "1757": {
+      "wp": "UC21",
+      "eu": ["2020/0361/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12383101",
+      "linkConfidence": "verified",
+      "note": "Rządowy projekt nowelizacji UŚUDE / DSA (UC21, RM-0610-173-25)."
+    },
+    "2694": {
+      "wp": "UC141",
+      "eu": ["2020/0361/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12406906",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 4.09.2026 r. (Dz.U. 2026 poz. 1296) — UŚUDE / DSA (UC141, RM-0610-84-26)."
+    },
+    "2693": {
+      "wp": "UC140",
+      "eu": ["2020/0361/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12406906",
+      "blockedRclIds": ["12370650"],
+      "linkConfidence": "verified",
+      "note": "Rządowy projekt nowelizacji UŚUDE / DSA (UC140, RM-0610-85-26 → 12406906)."
+    },
+    "1174": {
+      "wp": "UC27",
+      "eu": ["2020/0374/COD", "2021/0114/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12384253",
+      "linkConfidence": "verified",
+      "note": "Ustawa z 9.05.2025 r. (Dz.U. 2025 poz. 794) — DMA (UC27, RM-0610-27-25)."
+    },
+    "2277": {
+      "wp": "UC136",
+      "eu": ["2025/0045/COD", "2021/0104/COD", "2025/0044/COD", "2022/0051/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12405901",
+      "blockedRclIds": ["12369201"],
+      "linkConfidence": "verified",
+      "note": "Ustawa z 27.02.2026 r. (Dz.U. 2026 poz. 333) — ustawa o rachunkowości / Omnibus I (UC136, RM-0610-27-26 → 12405901)."
+    },
+    "3261": {
+      "wp": "UC155",
+      "eu": ["2025/0045/COD", "2021/0104/COD", "2022/0051/COD", "2025/0044/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12412300",
+      "linkConfidence": "verified",
+      "note": "Rządowy projekt nowelizacji ustawy o rachunkowości / Omnibus I (UC155, RM-0610-182-26)."
+    }
+  }
+}

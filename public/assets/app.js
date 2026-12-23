@@ -212,7 +212,9 @@ window.__BOOT_APP__ = function () {
     '2022/0140/COD': 'EHDS European Health Data Space przestrzeń danych zdrowotnych',
     '2025/0395/COD': 'EPR ROP Omnibus Environment baterie opakowania authorized representative',
     '2025/0045/COD': 'Omnibus I CSRD CSDDD CBAM uproszczenia ESG',
-    '2025/0039/COD': 'CBAM Omnibus 2025/2083 próg 50 ton uproszczenie CBAM',
+    '2025/0039/COD': 'Omnibus CBAM 2025/2083 próg 50 ton uproszczenie CBAM',
+    '2022/0432/COD': 'CLP Classification Labelling Packaging klasyfikacja oznakowanie pakowanie chemikalia 2024/2865',
+    '2022/0099/COD': 'F-gazy F-gaz F-gas F-gases fluorowane gazy cieplarniane 2024/573',
     '2026/0363/COD': 'Ukraine Facility 2027 wsparcie dla Ukrainy',
     '2025/0238/COD': 'ERDF Interreg Cohesion Fund EFRR Fundusz Spójności MFF 2028-2034',
     '2025/0847/COD': 'Military Mobility mobilność wojskowa transport sprzętu wojskowego',
@@ -243,7 +245,11 @@ window.__BOOT_APP__ = function () {
     espr: ['espr', '2024/1781', '32024r1781', '2022/0095', 'ekoprojekt', 'ecodesign'],
     ekoprojekt: ['ekoprojekt', 'ecodesign', 'espr', '2024/1781', '2022/0095'],
     reach: ['reach', '1907/2006', '32006r1907'],
-    clp: ['clp', '1272/2008', '32008r1272'],
+    clp: ['clp', '1272/2008', '32008r1272', '2024/2865', '32024r2865', '2022/0432'],
+    'f-gazy': ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
+    'f-gaz': ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
+    fgazy: ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
+    fgaz: ['f-gazy', 'f-gaz', 'fluorowan', '2024/573', '32024r0573', '2022/0099'],
     csrd: ['csrd', '2022/2464', '32022l2464', '2021/0104', 'sprawozdawczosci w zakresie zrownowazonego rozwoju'],
     csddd: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
     cs3d: ['csddd', 'cs3d', '2024/1760', '2022/0051', 'nalezytej starannosci'],
@@ -473,6 +479,10 @@ window.__BOOT_APP__ = function () {
     if (!m) return celex || '';
     const k = m[2] === 'L' ? 'Dyrektywa' : (m[2] === 'R' ? 'Rozporządzenie' : 'Decyzja');
     return `${k} (UE) ${m[1]}/${parseInt(m[3], 10)}`;
+  }
+  function actShortNum(celex) {
+    const m = (celex || '').match(/^3(\d{4})([LRD])(\d{4})$/);
+    return m ? `${m[1]}/${parseInt(m[3], 10)}` : '';
   }
   function euProcCode(procId) {
     return String(procId || '').split('/').pop().toUpperCase();
@@ -1072,6 +1082,7 @@ window.__BOOT_APP__ = function () {
       kind: 'eu',
       href: '#/eu/' + encodeURIComponent(x.id),
       code: x.id,
+      ownActShort: actShortNum(x.act),
       typeLabel,
       typeCls: (isEnacted || isSignedOnly) ? 'eu-law' : 'eu-prop',
       sub: [comHuman(x.com), x.act || ''].filter(Boolean).join(' · '),
@@ -1554,15 +1565,35 @@ window.__BOOT_APP__ = function () {
     return '';
   }
 
+  function compileSynTerm(term) {
+    if (!term) return null;
+    if (/\d|\//.test(term)) {
+      return { kind: 2, raw: term, pad: ` ${term.replace(/[/.\-]+/g, ' ')}` };
+    }
+    if (STRICT_ACRONYMS.has(term)) {
+      return { kind: 1, pad: ` ${term} ` };
+    }
+    return { kind: 1, pad: ` ${term}` };
+  }
+
   function makeTokenSpec(tok) {
     const isCodeLike = /\d/.test(tok) || tok.includes('/') || tok.includes('-') || tok.includes('.');
     const isStrictAcr = STRICT_ACRONYMS.has(tok);
     const stem = !isCodeLike && !isStrictAcr ? plStem(tok) : '';
     const estem = !isCodeLike && !isStrictAcr ? enStem(tok) : '';
     const syns = SEARCH_SYNONYMS[tok] || null;
+    const synsPre = syns ? syns.map(compileSynTerm).filter(Boolean) : null;
     const compact = tok.replace(/[^a-z0-9]/g, '');
     const tokSpaced = tok.replace(/[/.\-]+/g, ' ').trim();
-    return { tok, isCodeLike, isStrictAcr, stem, estem, syns, compact, tokSpaced };
+    return {
+      tok, isCodeLike, isStrictAcr, stem, estem, syns, synsPre, compact, tokSpaced,
+      padExact: ` ${tok} `,
+      padPref: ` ${tok}`,
+      padSpacedExact: tokSpaced ? ` ${tokSpaced} ` : '',
+      padSpacedPref: tokSpaced ? ` ${tokSpaced}` : '',
+      padStem: stem ? ` ${stem}` : '',
+      padEstem: (estem && estem !== stem) ? ` ${estem}` : '',
+    };
   }
 
   function matchSynTerm(term, padStr, rawStr) {
@@ -1572,29 +1603,42 @@ window.__BOOT_APP__ = function () {
     return padStr.includes(` ${term}`);
   }
 
+  function matchSynsPre(synsPre, padStr, rawStr) {
+    for (let i = 0; i < synsPre.length; i++) {
+      const s = synsPre[i];
+      if (s.kind === 2) {
+        if ((rawStr && rawStr.includes(s.raw)) || (padStr && padStr.includes(s.pad))) return true;
+      } else if (padStr && padStr.includes(s.pad)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Returns tier: 4=exact word, 3=word-start prefix / code, 2=stem, 1=synonym, 0=no match
   function matchSpecIn(spec, padStr, rawStr, codeCompact) {
     if (!padStr && !rawStr) return 0;
-    const { tok, isCodeLike, isStrictAcr, stem, estem, syns, compact, tokSpaced } = spec;
+    const { tok, isCodeLike, isStrictAcr, synsPre, compact, padExact, padPref, padSpacedExact, padSpacedPref, padStem, padEstem } = spec;
     if (isCodeLike) {
-      if (padStr && padStr.includes(` ${tokSpaced} `)) return 4;
+      if (padStr && padSpacedExact && padStr.includes(padSpacedExact)) return 4;
       if (rawStr && rawStr.includes(tok)) return 3;
       if (codeCompact && compact.length >= 3 && codeCompact.includes(compact)) return 3;
-      if (padStr && tokSpaced && padStr.includes(` ${tokSpaced}`)) return 3;
+      if (padStr && padSpacedPref && padStr.includes(padSpacedPref)) return 3;
+      if (synsPre && matchSynsPre(synsPre, padStr, rawStr)) return 1;
       return 0;
     }
     if (isStrictAcr) {
-      if (padStr && padStr.includes(` ${tok} `)) return 4;
-      if (syns && syns.some(s => matchSynTerm(s, padStr, rawStr))) return 1;
+      if (padStr && padStr.includes(padExact)) return 4;
+      if (synsPre && matchSynsPre(synsPre, padStr, rawStr)) return 1;
       return 0;
     }
     if (padStr) {
-      if (padStr.includes(` ${tok} `)) return 4;
-      if (padStr.includes(` ${tok}`)) return 3;
-      if (stem && padStr.includes(` ${stem}`)) return 2;
-      if (estem && estem !== stem && padStr.includes(` ${estem}`)) return 2;
+      if (padStr.includes(padExact)) return 4;
+      if (padStr.includes(padPref)) return 3;
+      if (padStem && padStr.includes(padStem)) return 2;
+      if (padEstem && padStr.includes(padEstem)) return 2;
     }
-    if (syns && syns.some(s => matchSynTerm(s, padStr, rawStr))) return 1;
+    if (synsPre && matchSynsPre(synsPre, padStr, rawStr)) return 1;
     return 0;
   }
 
@@ -1672,8 +1716,9 @@ window.__BOOT_APP__ = function () {
   function executeSearchPass(tokens, opts) {
     const { scope, stage, actType, year, sort, org, dg, nq } = opts;
     const specs = tokens.map(makeTokenSpec);
-    const phraseSyn = SEARCH_SYNONYMS[nq] || null;
-    const hasAcrSyn = !!(phraseSyn || specs.some(s => s.isStrictAcr && s.syns));
+    const phraseSynRaw = specs.length > 1 ? (SEARCH_SYNONYMS[nq] || null) : null;
+    const phraseSynPre = phraseSynRaw ? phraseSynRaw.map(compileSynTerm).filter(Boolean) : null;
+    const hasAcrSyn = !!(phraseSynPre || specs.some(s => s.isStrictAcr && s.synsPre));
     const nqCompact = nq.replace(/[^a-z0-9]/g, '');
     const nqSpaced = nq.replace(/[/.\-]+/g, ' ').replace(/\s+/g, ' ').trim();
     const stemPhraseRx = specs.length >= 2 && specs.length <= 5
@@ -1728,13 +1773,13 @@ window.__BOOT_APP__ = function () {
       }
 
       let phraseSynHit = false;
-      if (!allMatch && phraseSyn) {
-        phraseSynHit = phraseSyn.some(s => matchSynTerm(s, it.padAll, it.rawAll));
+      if (!allMatch && phraseSynPre) {
+        phraseSynHit = matchSynsPre(phraseSynPre, it.padAll, it.rawAll);
         if (phraseSynHit) {
           allMatch = true;
           tokScoreSum = 22;
-          if (phraseSyn.some(s => matchSynTerm(s, it.padPl, it.hayPl))) plHitCnt = specs.length;
-          if (it.padEn && phraseSyn.some(s => matchSynTerm(s, it.padEn, it.hayEn))) enHitCnt = specs.length;
+          if (matchSynsPre(phraseSynPre, it.padPl, it.hayPl)) plHitCnt = specs.length;
+          if (it.padEn && matchSynsPre(phraseSynPre, it.padEn, it.hayEn)) enHitCnt = specs.length;
         }
       }
       if (!allMatch) continue;
@@ -1753,19 +1798,19 @@ window.__BOOT_APP__ = function () {
         score += 3;
       }
 
-      // Exact & prefix code match
+      // Exact & prefix code match (including canonical own EU act number e.g. 2024/2847, 2023/1542, 2025/40)
       const rawCom = it.raw?.com ? norm(it.raw.com) : '';
       const rawAct = it.raw?.act ? norm(it.raw.act) : '';
       const rawN = it.raw?.n ? norm(it.raw.n) : '';
-      if (it.nCode === nq || rawCom === nq || rawAct === nq || rawN === nq || (nqCompact.length >= 3 && it.nCodeCompact === nqCompact)) {
+      if (it.nCode === nq || rawCom === nq || rawAct === nq || (it.ownActShort && it.ownActShort === nq) || rawN === nq || (nqCompact.length >= 3 && it.nCodeCompact === nqCompact)) {
         score += 250;
       } else if (nqCompact.length >= 3 && (it.nCode.startsWith(nq) || it.nCodeCompact.startsWith(nqCompact))) {
         score += 155;
       }
 
-      // Alias match
+      // Alias match (canonical flagship prefix gets priority over amending proposals)
       if (it.padAlias && (it.padAlias.includes(` ${nqSpaced} `) || (specs.length === 1 && it.padAlias.includes(` ${specs[0].tok}`)))) {
-        score += 170;
+        score += it.padAlias.startsWith(` ${nqSpaced} `) ? 195 : 170;
       }
 
       // Contiguous phrase match directly in title (huge precision boost for multi-word queries like "paliw gazowych" / "paliwo gazowe")
@@ -2059,6 +2104,38 @@ window.__BOOT_APP__ = function () {
     sec.querySelectorAll('.track-vert').forEach(el => el.classList.toggle('hide', pathModePref !== 'vertical'));
   };
 
+  function renderProvenancePill(level, reason = '') {
+    const isVer = level === 'verified';
+    const verTips = {
+      curated: 'Potwierdzone weryfikacją redakcyjną (Golden Set) oraz zgodnością z oficjalnym rejestrem.',
+      eli: 'Potwierdzone urzędowym identyfikatorem ELI (Dziennik Ustaw) lub klauzulą wdrożeniową.',
+      nim: 'Potwierdzone urzędowym zgłoszeniem krajowym Polski w EUR-Lex NIM.',
+      single: 'Potwierdzone jednym oficjalnym kluczem rejestrowym (CELEX / ELI / based_on_resource_legal).',
+      rcl: 'Potwierdzone oficjalnym przekierowaniem API Sejmu (RM → RCL) i zgodnością tytułu.',
+    };
+    const tip = isVer
+      ? (verTips[reason] || 'Potwierdzone urzędowym identyfikatorem CELEX / ELI / EUR-Lex NIM lub weryfikacją redakcyjną.')
+      : 'Powiązano automatycznie na podstawie zbieżności tytułów, dat przyjęcia przez RM lub cytowania aktu UE w opisie — zweryfikuj w dokumencie źródłowym.';
+    const label = isVer ? '✓ Powiązanie zweryfikowane' : '⚡ Dopasowanie automatyczne';
+    return `<span class="prov-pill ${isVer ? 'verified' : 'heuristic'}" title="${esc(tip)}" aria-label="${esc(label)}: ${esc(tip)}">${label}</span>`;
+  }
+
+  function renderCardProvenanceFoot({ code = '', routeHash = '', registry = '', rawStatus = '' }) {
+    const baseDomain = CFG.domain || 'signaradar.pl';
+    const mail = CFG.contactEmail || 'kontakt@signaradar.pl';
+    const cardUrl = `https://${baseDomain}/${routeHash || (typeof location !== 'undefined' ? (location.hash || '') : '')}`;
+    const subj = `Korekta Signa: ${code || 'karta sprawy'}`;
+    const body = `Karta: ${cardUrl}\nSprawa: ${code}\nRejestr: ${registry}\nSurowy status: ${rawStatus}\n\nOpis nieścisłości:\n`;
+    const mailHref = `mailto:${mail}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+    return `<div class="card-prov-foot">
+      <div class="card-prov-meta">
+        <span>Synchronizacja: <b>${fmtFreshness()}</b></span>
+        ${rawStatus ? `<span>·</span><span>Surowy status (${esc(registry)}): <code class="card-prov-raw">${esc(rawStatus)}</code></span>` : ''}
+      </div>
+      <div class="card-prov-fix no-print">Widzisz nieścisłość w etapach lub linkach? <a href="${esc(mailHref)}">Zgłoś korektę →</a></div>
+    </div>`;
+  }
+
   function renderPathSection({ title = 'Ścieżka legislacyjna', regBarHtml = '', tracks = [], footHtml = '', pipeId = '' }) {
     const mode = pathModePref === 'vertical' ? 'vertical' : 'horizontal';
     return `<section class="ed-sec">
@@ -2072,9 +2149,9 @@ window.__BOOT_APP__ = function () {
       <div class="atoz-card" style="margin-top:0">
         ${regBarHtml}
         ${tracks.map((tr, i) => `<div class="track-block" ${i === 0 ? 'style="margin-top:0;padding-top:0;border-top:0"' : ''}>
-          ${tr.title || tr.note ? `<div class="track-head">
+          ${tr.title || tr.note || tr.provHtml ? `<div class="track-head">
             <span class="track-title ${tr.eu ? 'eu' : ''}">${esc(tr.title || '')}</span>
-            ${tr.note ? `<span class="track-note">${esc(tr.note)}</span>` : ''}
+            <span class="track-head-right">${tr.provHtml || ''}${tr.note ? `<span class="track-note">${esc(tr.note)}</span>` : ''}</span>
           </div>` : ''}
           <div ${pipeId && i === 0 ? `id="${esc(pipeId)}"` : ''}>
             <div class="track-horiz ${mode === 'horizontal' ? '' : 'hide'}">${renderStepTrack(tr.steps)}</div>
@@ -3123,6 +3200,11 @@ window.__BOOT_APP__ = function () {
       const nimFallbackUrl = (!dzuLink && blockIdx === 0 && x.nim > 0) ? claimUrl(eurlexNimUrl) : '';
       const subTag = totalBlocks > 1 ? ` · projekt ${blockIdx + 1}/${totalBlocks}` : '';
 
+      const wpProv = wp ? (() => {
+        const pi = x.plLc?.[`wp:${wp.n}`];
+        return renderProvenancePill(pi?.c || (wp.euLc || 'heuristic'), pi?.r || '');
+      })() : '';
+
       if (!sj && wp && wpKind?.kind === 'reg') {
         const steps = [
           { idx: plStartIdx, n: 'Wykaz RM', s: 'done', meta: wp.n, d: wp.d || '', url: claimUrl('#/wp/' + encodeURIComponent(wp.n)), linkLabel: wp.n },
@@ -3133,6 +3215,7 @@ window.__BOOT_APP__ = function () {
         return {
           title: `Tor Polski${subTag} · Etapy ${plStartIdx}–${plStartIdx + steps.length - 1} (rozporządzenie RM — art. 92 Konstytucji RP)`,
           note: `W Wykazie prac RM: ${wp.n}`,
+          provHtml: wpProv,
           steps, pingPong: false,
         };
       }
@@ -3145,6 +3228,7 @@ window.__BOOT_APP__ = function () {
         return {
           title: `Tor Polski${subTag} · Etapy ${plStartIdx}–${plStartIdx + steps.length - 1} (dokument / uchwała RM — art. 93 Konstytucji RP)`,
           note: `W Wykazie prac RM: ${wp.n}`,
+          provHtml: wpProv,
           steps, pingPong: false,
         };
       }
@@ -3219,9 +3303,17 @@ window.__BOOT_APP__ = function () {
       if (wp) noteParts.push(`Wykaz RM: ${wp.n}`);
       if (sj) noteParts.push(`Druk Sejmu nr ${sj.n}${sjHasDu ? ' (' + sj.du + ')' : ''}`);
       if (!noteParts.length) noteParts.push(dl ? 'Termin wdrożenia: ' + fmt(dl) : 'Oczekuje na wdrożenie');
+      let provHtml = '';
+      if (wp || sj) {
+        const pInfo = (sj && x.plLc?.[`sj:${sj.n}`]) || (wp && x.plLc?.[`wp:${wp.n}`]) || null;
+        const pLevel = pInfo?.c || (x.linkConfidence === 'verified' ? 'verified' : ((sj?.eli && /^DU\//i.test(sj.eli) && sj.ue) ? 'verified' : 'heuristic'));
+        const pReason = pInfo?.r || (pLevel === 'verified' ? 'eli' : '');
+        provHtml = renderProvenancePill(pLevel, pReason);
+      }
       return {
         title: `Tor Polski${subTag} · Etapy ${plStartIdx}–${plStartIdx + steps.length - 1} (${subLbl})`,
         note: noteParts.join(' → '),
+        provHtml,
         steps, pingPong,
       };
     }
@@ -3229,6 +3321,7 @@ window.__BOOT_APP__ = function () {
     const plBlocks = !showPlTrack ? [] : (plPriorDone ? [{
       title: `Tor Polski · Etapy ${plStartIdx}–${plStartIdx + 1} (wdrożono w Polsce — zgłoszenia NIM)`,
       note: `Zgłoszenia Polski w EUR-Lex: ${plPlural(x.nim, 'akt', 'akty', 'aktów')}`,
+      provHtml: renderProvenancePill('verified', 'nim'),
       steps: [
         { idx: plStartIdx, n: 'Prace krajowe w Polsce', s: 'done', meta: 'Wdrożono wcześniej (przed X kad. Sejmu)', d: '', url: '', linkLabel: '' },
         { idx: plStartIdx + 1, n: 'Zgłoszenia wdrożenia (NIM)', s: 'done', meta: plPlural(x.nim, 'zgłoszony akt', 'zgłoszone akty', 'zgłoszonych aktów'), d: '', url: claimUrl(eurlexNimUrl), linkLabel: eurlexNimUrl ? 'Lista aktów (EUR-Lex)' : '', ext: true },
@@ -3262,8 +3355,8 @@ window.__BOOT_APP__ = function () {
 
     const euVerdictTone = (isLate || linkedCj.length) ? 'critical' : (isPartialLate ? 'warn' : (st.dot === 'green' ? 'ok' : ''));
     const euTracks = [
-      { title: trackEuTitle, note: `Procedura ${x.id}`, eu: true, steps: trackEu },
-      ...plBlocks.map(blk => ({ title: blk.title, note: blk.note, eu: false, steps: blk.steps })),
+      { title: trackEuTitle, note: `Procedura ${x.id}`, provHtml: renderProvenancePill('verified', 'single'), eu: true, steps: trackEu },
+      ...plBlocks.map(blk => ({ title: blk.title, note: blk.note, provHtml: blk.provHtml || '', eu: false, steps: blk.steps })),
     ];
     const euFootHtml = `<span><b>Ostatni krok:</b> ${esc(lastSummary)}${isWithdrawn ? ` Wniosek wycofany przez KE${wdwEv?.[0] ? ' (' + fmt(wdwEv[0]) + ')' : ''}.` : (isRejected ? ' Procedura zakończona bez przyjęcia.' : (directRegNoPl ? (hasOJ ? (eifFuture ? ` Wejście w życie ${fmt(eifFirst)} (vacatio legis).` : (hasFutureApp ? (pastAppDates.length ? ` Stosowane od ${fmt(pastAppDates[0])}; kolejny etap: ${fmt(nextFutureApp)}.` : ` Weszło w życie (${fmt(eifFirst)}); stosowanie od ${fmt(nextFutureApp)}.`) : (appVerified ? ` Stosowanie bezpośrednie od ${fmt(appDates[appDates.length - 1])}.` : ' Sprawdź datę stosowania w EUR-Lex.'))) : ' Po Dz.Urz. UE obowiązuje bezpośrednio w Polsce.') : ''))}${inSecondReading && !hasOJ && !isWithdrawn && !isRejected ? ' <span class="muted">(II czytanie · art. 294 ust. 7 TFUE: 3+1 mies., w PE wymagane 361 z 720 głosów.)</span>' : ''}${isLate ? ` <span style="color:var(--red);font-weight:700">Brak zgłoszeń NIM po terminie ${fmt(dl)} (${diffDays(dl, TODAY)} dni temu).</span>` : (isPartialLate ? ` <span style="color:#8A530B;font-weight:700">Minął termin częściowy (${fmt(dli.dlFirstPast)}); kolejny: ${fmt(dli.dlNextFuture)}.</span>` : '')}</span>${anyPingPong ? '<span class="pingpong-note">↩ Wróciła z Senatu do Sejmu z uwagami</span>' : ''}`;
 
@@ -3344,14 +3437,22 @@ window.__BOOT_APP__ = function () {
           ${(showPlTrack || linkedSj.length || linkedWp.length) ? `<div style="margin-top:14px">
             <div class="xs muted" style="font-weight:700;margin-bottom:8px">Powiązane projekty w Polsce (${linkedWp.length + linkedSj.length})</div>
             ${(linkedSj.length || linkedWp.length) ? `<div class="doc-list">
-              ${linkedSj.map(s => `<a class="doc-item" href="#/sejm/${encodeURIComponent(s.n)}">
-                <div><div class="doc-item-t"><b>Sejm · Druk ${esc(s.n)}</b>${s.du ? ' · ' + esc(s.du) : ''}</div><div class="doc-item-m">${esc(trunc(s.t, 95))}</div></div>
-                <span class="muted">→</span>
-              </a>`).join('')}
-              ${linkedWp.map(w => `<a class="doc-item" href="#/wp/${encodeURIComponent(w.n)}">
-                <div><div class="doc-item-t"><b>Wykaz RM · ${esc(w.n)}</b></div><div class="doc-item-m">${esc(w.org)}${w.pl ? ' · ' + esc(w.pl) : ''}</div></div>
-                <span class="muted">→</span>
-              </a>`).join('')}
+              ${linkedSj.map(s => {
+                const pi = x.plLc?.[`sj:${s.n}`];
+                const prov = renderProvenancePill(pi?.c || (s.eli && /^DU\//i.test(s.eli) && s.ue ? 'verified' : 'heuristic'), pi?.r || 'eli');
+                return `<a class="doc-item" href="#/sejm/${encodeURIComponent(s.n)}">
+                  <div><div class="doc-item-t doc-item-head"><b>Sejm · Druk ${esc(s.n)}</b>${s.du ? ' · ' + esc(s.du) : ''} ${prov}</div><div class="doc-item-m">${esc(trunc(s.t, 95))}</div></div>
+                  <span class="muted">→</span>
+                </a>`;
+              }).join('')}
+              ${linkedWp.map(w => {
+                const pi = x.plLc?.[`wp:${w.n}`];
+                const prov = renderProvenancePill(pi?.c || (w.euLc || 'heuristic'), pi?.r || '');
+                return `<a class="doc-item" href="#/wp/${encodeURIComponent(w.n)}">
+                  <div><div class="doc-item-t doc-item-head"><b>Wykaz RM · ${esc(w.n)}</b> ${prov}</div><div class="doc-item-m">${esc(w.org)}${w.pl ? ' · ' + esc(w.pl) : ''}</div></div>
+                  <span class="muted">→</span>
+                </a>`;
+              }).join('')}
             </div>` : `<p class="xs muted" style="margin:0">Brak jeszcze projektu ustawy wdrażającej w Wykazie RM i Sejmie RP.</p>`}
           </div>` : ''}
           <div id="eu-side-vote" style="margin-top:14px"></div>
@@ -3409,6 +3510,12 @@ window.__BOOT_APP__ = function () {
             </div>
           </details>
         </section>
+        ${renderCardProvenanceFoot({
+          code: x.id,
+          routeHash: '#/eu/' + encodeURIComponent(x.id),
+          registry: 'CELLAR / EUR-Lex',
+          rawStatus: `st=${x.st || '—'}${x.act ? ' · CELEX=' + x.act : ''}${lastEv ? ' · ' + lastEv[1] + ' (' + fmt(lastEv[0]) + ')' : ''}`,
+        })}
       </div>
     </div></div>`;
   }
@@ -3786,7 +3893,7 @@ window.__BOOT_APP__ = function () {
         ${renderPathSection({
           title: 'Ścieżka legislacyjna',
           regBarHtml: secRegBarHtml,
-          tracks: [{ title: trackTitle, note: isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'EUR-Lex' : 'Komitologia / EUR-Lex'), eu: true, steps }],
+          tracks: [{ title: trackTitle, note: isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'EUR-Lex' : 'Komitologia / EUR-Lex'), provHtml: renderProvenancePill('verified', 'single'), eu: true, steps }],
           footHtml: `<span><b>Zasada trybu:</b> ${esc(legalNote)}</span>`,
         })}
 
@@ -3800,7 +3907,7 @@ window.__BOOT_APP__ = function () {
               : renderDescription(`${isRts ? 'Regulacyjny standard techniczny (RTS) opracowany przez europejski urząd nadzoru (EBA/EIOPA/ESMA) i przyjęty przez KE jako akt delegowany.' : (isIts ? 'Wykonawczy standard techniczny (ITS) przyjęty przez KE bez procedury komitologicznej (art. 15 rozp. ESA).' : (isDel ? 'Akt delegowany Komisji Europejskiej wydawany na podstawie upoważnienia w akcie podstawowym (art. 290 TFUE).' : (isCouncilImpl ? 'Akt wykonawczy Rady UE przyjmowany bezpośrednio przez Radę (art. 291 ust. 2 TFUE).' : 'Akt wykonawczy Komisji Europejskiej procedowany w trybie komitologii (rozp. 182/2011).')))} ${s.bTitle ? 'Akt podstawowy: ' + s.bTitle + '.' : ''}`, regUrl || s.u || eurlexUrl, regUrl ? 'Otwórz w RegDel' : (s.u ? 'Otwórz w Rejestrze Komitologii' : 'Otwórz w EUR-Lex'))}
           </div>
           ${parentEu ? `<div class="doc-list mt-2"><a class="doc-item" href="#/eu/${encodeURIComponent(parentEu.id)}">
-            <div><div class="doc-item-t"><b style="color:var(--brand)">Akt podstawowy: ${esc(parentEu.id)}</b>${parentEu.act ? ' · ' + esc(parentEu.act) : ''}</div><div class="doc-item-m">${esc(trunc(parentEu.t, 110))}</div></div>
+            <div><div class="doc-item-t doc-item-head"><b style="color:var(--brand)">Akt podstawowy: ${esc(parentEu.id)}</b>${parentEu.act ? ' · ' + esc(parentEu.act) : ''} ${renderProvenancePill('verified', 'single')}</div><div class="doc-item-m">${esc(trunc(parentEu.t, 110))}</div></div>
             <span class="muted">→</span>
           </a></div>` : ''}
         </section>
@@ -3883,6 +3990,14 @@ window.__BOOT_APP__ = function () {
             </div>
           </details>
         </section>
+        ${renderCardProvenanceFoot({
+          code: docIdPart,
+          routeHash: '#/akt/' + encodeURIComponent(id),
+          registry: s.isComit ? 'Rejestr Komitologii KE' : (s.regId ? 'RegDel KE' : 'CELLAR / EUR-Lex'),
+          rawStatus: s.isComit
+            ? `op=${s.op || '—'}${s.stTxt ? ' · ' + s.stTxt : ''}${s.pt ? ' · ' + s.pt : ''}`
+            : `st=${s.st || '—'}${s.ph ? ' · ph=' + s.ph : ''}${s.c ? ' · ' + s.c : ''}`,
+        })}
       </div>
     </div></div>`;
   }
@@ -4569,7 +4684,13 @@ window.__BOOT_APP__ = function () {
         ${renderPathSection({
           title: 'Ścieżka legislacyjna',
           regBarHtml: sjRegBarHtml,
-          tracks: [{ title: sjTrackTitle, note: linkedEu.length ? `Wdrażany akt UE: ${linkedEu.map(e => e.id).join(', ')}` : pk.note, eu: false, steps: initSteps }],
+          tracks: [{
+            title: sjTrackTitle,
+            note: linkedEu.length ? `Wdrażany akt UE: ${linkedEu.map(e => e.id).join(', ')}` : pk.note,
+            provHtml: renderProvenancePill(linkedWp ? (x.wpLc || 'heuristic') : 'verified', linkedWp ? (x.wpLc === 'verified' ? 'rcl' : '') : 'single'),
+            eu: false,
+            steps: initSteps,
+          }],
           footHtml: sjFootHtml,
           pipeId: 'sejm-pipe',
         })}
@@ -4602,12 +4723,16 @@ window.__BOOT_APP__ = function () {
           ${(linkedEu.length || linkedWp) ? `<div style="margin-top:14px">
             <div class="xs muted" style="font-weight:700;margin-bottom:8px">Powiązane sprawy (UE ↔ Rząd)</div>
             <div class="doc-list">
-              ${linkedEu.map(e => `<a class="doc-item" href="#/eu/${encodeURIComponent(e.id)}">
-                <div><div class="doc-item-t"><b style="color:var(--brand)">UE · ${esc(e.id)}</b>${e.act ? ' · ' + esc(e.act) : ''}</div><div class="doc-item-m">${esc(trunc(e.t, 95))}</div></div>
+              ${linkedEu.map(e => {
+                const pi = e.plLc?.['sj:' + x.n];
+                const prov = renderProvenancePill(pi?.c || x.euLc || 'heuristic', pi?.r || (x.eli && /^DU\//i.test(x.eli) ? 'eli' : ''));
+                return `<a class="doc-item" href="#/eu/${encodeURIComponent(e.id)}">
+                <div><div class="doc-item-t doc-item-head"><b style="color:var(--brand)">UE · ${esc(e.id)}</b>${e.act ? ' · ' + esc(e.act) : ''} ${prov}</div><div class="doc-item-m">${esc(trunc(e.t, 95))}</div></div>
                 <span class="muted">→</span>
-              </a>`).join('')}
+              </a>`;
+              }).join('')}
               ${linkedWp ? `<a class="doc-item" href="#/wp/${encodeURIComponent(linkedWp.n)}">
-                <div><div class="doc-item-t"><b>Wykaz prac RM · ${esc(linkedWp.n)}</b></div><div class="doc-item-m">${esc(linkedWp.org)}</div></div>
+                <div><div class="doc-item-t doc-item-head"><b>Wykaz prac RM · ${esc(linkedWp.n)}</b> ${renderProvenancePill(x.wpLc || 'heuristic', x.wpLc === 'verified' ? 'rcl' : '')}</div><div class="doc-item-m">${esc(linkedWp.org)}</div></div>
                 <span class="muted">→</span>
               </a>` : ''}
             </div>
@@ -4631,6 +4756,12 @@ window.__BOOT_APP__ = function () {
             </div>
           </details>
         </section>
+        ${renderCardProvenanceFoot({
+          code: (printUrl ? 'Druk ' : 'Sprawa ') + x.n,
+          routeHash: '#/sejm/' + encodeURIComponent(x.n),
+          registry: 'API Sejmu RP (X kad.)',
+          rawStatus: [x.eli ? 'ELI=' + x.eli : '', sn?.ls || (x.p ? 'passed=true' : 'w toku'), sn?.dec || ''].filter(Boolean).join(' · '),
+        })}
       </div>
     </div></div>`;
   }
@@ -4735,7 +4866,13 @@ window.__BOOT_APP__ = function () {
         ${renderPathSection({
           title: 'Ścieżka legislacyjna',
           regBarHtml: wpRegBarHtml,
-          tracks: [{ title: `Ścieżka projektu rządowego (${plPlural(steps.length, 'etap', 'etapy', 'etapów')} · ${wk.short})`, note: trackRightNote, eu: false, steps }],
+          tracks: [{
+            title: `Ścieżka projektu rządowego (${plPlural(steps.length, 'etap', 'etapy', 'etapów')} · ${wk.short})`,
+            note: trackRightNote,
+            provHtml: renderProvenancePill(linkedSj ? (x.sjLc || 'heuristic') : 'verified', linkedSj ? (x.sjLc === 'verified' ? 'rcl' : '') : (wpRclIsDirect ? 'rcl' : 'single')),
+            eu: false,
+            steps,
+          }],
           footHtml: `<span><b>Podstawa trybu:</b> ${esc(wk.note)} · <b>Status KPRM:</b> ${esc(x.st || 'w toku prac rządowych')} (${esc((x.pl || 'nie podano').replace(/\.+$/, ''))}).</span>`,
         })}
 
@@ -4760,17 +4897,21 @@ window.__BOOT_APP__ = function () {
               <span class="doc-ext-tag">KPRM ${ICO_EXT}</span>
             </a>` : ''}
             ${wpRclIsDirect ? `<a class="doc-item" href="${esc(wpRclDirectUrl)}" target="_blank" rel="noopener">
-              <div><div class="doc-item-t">Dokumentacja rządowa i OSR w RCL</div><div class="doc-item-m">legislacja.rcl.gov.pl</div></div>
+              <div><div class="doc-item-t doc-item-head">Dokumentacja rządowa i OSR w RCL ${renderProvenancePill('verified', 'rcl')}</div><div class="doc-item-m">legislacja.rcl.gov.pl</div></div>
               <span class="doc-ext-tag">RCL ${ICO_EXT}</span>
             </a>` : ''}
             ${linkedSj ? `<a class="doc-item" href="#/sejm/${encodeURIComponent(linkedSj.n)}">
-              <div><div class="doc-item-t"><b>Sejm RP · Druk ${esc(linkedSj.n)}</b></div><div class="doc-item-m">${esc(linkedSj.du || (linkedSj.p ? 'Uchwalona' : 'W Sejmie'))}</div></div>
+              <div><div class="doc-item-t doc-item-head"><b>Sejm RP · Druk ${esc(linkedSj.n)}</b> ${renderProvenancePill(x.sjLc || 'heuristic', x.sjLc === 'verified' ? 'rcl' : '')}</div><div class="doc-item-m">${esc(linkedSj.du || (linkedSj.p ? 'Uchwalona' : 'W Sejmie'))}</div></div>
               <span class="muted">→</span>
             </a>` : ''}
-            ${linkedEu.map(e => `<a class="doc-item" href="#/eu/${encodeURIComponent(e.id)}">
-              <div><div class="doc-item-t"><b style="color:var(--brand)">UE · ${esc(e.id)}</b></div><div class="doc-item-m">${esc(trunc(e.t, 95))}</div></div>
+            ${linkedEu.map(e => {
+              const pi = e.plLc?.['wp:' + x.n];
+              const prov = renderProvenancePill(pi?.c || x.euLc || 'heuristic', pi?.r || '');
+              return `<a class="doc-item" href="#/eu/${encodeURIComponent(e.id)}">
+              <div><div class="doc-item-t doc-item-head"><b style="color:var(--brand)">UE · ${esc(e.id)}</b> ${prov}</div><div class="doc-item-m">${esc(trunc(e.t, 95))}</div></div>
               <span class="muted">→</span>
-            </a>`).join('')}
+            </a>`;
+            }).join('')}
           </div>
           <details class="ed-tech-details">
             <summary>Oznaczenia w rejestrach</summary>
@@ -4782,6 +4923,12 @@ window.__BOOT_APP__ = function () {
             </div>
           </details>
         </section>
+        ${renderCardProvenanceFoot({
+          code: x.n,
+          routeHash: '#/wp/' + encodeURIComponent(x.n),
+          registry: 'KPRM (WPLiP CSV)',
+          rawStatus: [x.st || 'w toku prac RM', x.pl ? 'plan: ' + x.pl : '', linkedSj ? 'Sejm=' + linkedSj.n : ''].filter(Boolean).join(' · '),
+        })}
       </div>
     </div></div>`;
   }
@@ -5814,6 +5961,23 @@ window.__BOOT_APP__ = function () {
     $$('nav.main-nav a').forEach(a => a.classList.toggle('on', a.dataset.r === navKey));
   }
 
+  window.__SIGNA_INTERNALS__ = {
+    runSearch,
+    euStatus,
+    wplipKind,
+    polishActKind,
+    truncSentences,
+    dzuUrl,
+    getRadarData,
+    RADAR_DEFS,
+    ALL,
+    euById,
+    wpByNum,
+    sjByNum,
+    D,
+    CFG,
+  };
+
   saveWatch();
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') window.__closeDrawer();
@@ -5823,6 +5987,6 @@ window.__BOOT_APP__ = function () {
     }
   });
   window.addEventListener('hashchange', route);
-  route();
+  if (!window.__SIGNA_HEADLESS__) route();
 };
 if (window.__LAW_DATA__) window.__BOOT_APP__();

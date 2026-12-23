@@ -1,0 +1,353 @@
+#!/usr/bin/env node
+/**
+ * Signa — Pre-Deploy Invariant & Search Regression Test Suite (`scripts/verify-invariants.mjs`)
+ *
+ * Runs completely offline (ZERO network requests) in < 2s.
+ * Wired to `npm test` and as a mandatory CI gate in `.github/workflows/update.yml`
+ * BEFORE `node scripts/build.mjs` and GitHub Pages deployment.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const t0 = Date.now();
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const DATA_DIR = path.join(ROOT, 'data');
+
+const rawDatasetStr = fs.readFileSync(path.join(DATA_DIR, 'dataset.json'), 'utf8');
+const rawCfgStr = fs.readFileSync(path.join(ROOT, 'site.config.json'), 'utf8');
+const rawSignalsStr = fs.readFileSync(path.join(DATA_DIR, 'editorial-signals.json'), 'utf8');
+const overrides = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'curated-overrides.json'), 'utf8'));
+const signals = JSON.parse(rawSignalsStr);
+const rclCache = fs.existsSync(path.join(DATA_DIR, 'rcl-id-cache.json'))
+  ? JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'rcl-id-cache.json'), 'utf8'))
+  : { blockedRclIds: {} };
+const vCache = fs.existsSync(path.join(DATA_DIR, 'verified-links-cache.json'))
+  ? JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'verified-links-cache.json'), 'utf8'))
+  : { entries: {}, blockedRclIds: {} };
+
+let passed = 0;
+let failed = 0;
+const failures = [];
+
+function check(group, name, ok, detail = '') {
+  if (ok) {
+    passed++;
+  } else {
+    failed++;
+    failures.push(`[${group}] ${name}${detail ? ' — ' + detail : ''}`);
+  }
+}
+
+/* ==========================================================================
+   Boot REAL src/app.js in scoped native-V8 harness (< 1.5s, 0 network)
+   ========================================================================== */
+function bootApp() {
+  const appCode = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const dummyEl = () => ({
+    innerHTML: '', textContent: '', value: '', checked: false, style: {}, dataset: {},
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; },
+    closest() { return null; }, focus() {}, scrollIntoView() {},
+  });
+  const doc = {
+    title: '',
+    activeElement: { tagName: 'BODY' },
+    querySelector: () => dummyEl(),
+    querySelectorAll: () => [],
+    getElementById: () => dummyEl(),
+    addEventListener() {},
+  };
+  const win = {
+    __SIGNA_HEADLESS__: true,
+    __LAW_DATA__: JSON.parse(rawDatasetStr),
+    __SITE_CONFIG__: JSON.parse(rawCfgStr),
+    location: { hash: '#/', href: 'https://signaradar.pl/#/', origin: 'https://signaradar.pl' },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    addEventListener() {},
+    scrollTo() {},
+    setTimeout: () => 0,
+    clearTimeout() {},
+    document: doc,
+    URLSearchParams,
+  };
+  const fn = new Function(
+    'window', 'document', 'location', 'localStorage', 'setTimeout', 'clearTimeout',
+    appCode
+  );
+  fn(win, doc, win.location, win.localStorage, () => 0, () => {});
+  if (!win.__SIGNA_INTERNALS__) throw new Error('window.__SIGNA_INTERNALS__ missing');
+  return win.__SIGNA_INTERNALS__;
+}
+
+const app = bootApp();
+const { runSearch, euStatus, wplipKind, polishActKind, truncSentences, euById, wpByNum, sjByNum, D: dataset } = app;
+const TODAY = new Date().toISOString().slice(0, 10);
+const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
+
+/* ==========================================================================
+   SECTION A: Full-Dataset Hygiene Invariants
+   ========================================================================== */
+const HTML_ENT_RX = /&(?:nbsp|amp|quot|lt|gt|ndash|mdash|apos|bdquo|ldquo|rdquo|laquo|raquo);|&#(?:\d+|x[0-9a-f]+);/i;
+
+// 1. Zero raw HTML entities in titles & summaries
+const htmlEntHits = [];
+const inspectTextField = (col, id, val) => {
+  if (typeof val === 'string' && HTML_ENT_RX.test(val)) {
+    htmlEntHits.push(`${col}:${id}="${val.slice(0, 60)}"`);
+  }
+};
+for (const e of dataset.eu || []) { inspectTextField('eu', e.id, e.t); inspectTextField('eu.te', e.id, e.te); inspectTextField('eu.desc', e.id, e.desc); }
+for (const a of dataset.secondaryActs || []) { inspectTextField('sec', a.id, a.t); inspectTextField('sec.te', a.id, a.te); }
+for (const c of dataset.comitology || []) { inspectTextField('com', c.id, c.t); }
+for (const w of dataset.wplip || []) { inspectTextField('wp', w.n, w.t); inspectTextField('wp.g', w.n, w.g); }
+for (const s of dataset.sejm || []) { inspectTextField('sj', s.n, s.t); }
+for (const m of dataset.ministerial || []) { inspectTextField('min', m.id, m.t); }
+for (const g of dataset.guidance || []) { inspectTextField('guid', g.id, g.t); }
+check('Hygiene', '0 HTML entities in titles/summaries', htmlEntHits.length === 0, `found ${htmlEntHits.length}: ${htmlEntHits.slice(0, 3).join('; ')}`);
+
+// 2. Zero POPRZEDNI TYTUŁ artifacts
+const prevTitleHits = [];
+for (const w of dataset.wplip || []) if (/POPRZEDNI TYTUŁ/i.test(w.t || '')) prevTitleHits.push(`wp:${w.n}`);
+for (const s of dataset.sejm || []) if (/POPRZEDNI TYTUŁ/i.test(s.t || '')) prevTitleHits.push(`sj:${s.n}`);
+for (const e of dataset.eu || []) if (/POPRZEDNI TYTUŁ/i.test(e.t || '')) prevTitleHits.push(`eu:${e.id}`);
+check('Hygiene', '0 "POPRZEDNI TYTUŁ" artifacts', prevTitleHits.length === 0, `found ${prevTitleHits.length}: ${prevTitleHits.slice(0, 5).join(', ')}`);
+
+// 3. Zero 0001-01-01 dates
+check('Hygiene', '0 placeholder dates "0001-01-01"', !rawDatasetStr.includes('0001-01-01'), 'found 0001-01-01 in dataset.json');
+
+// 4. Zero bip.mos.gov.pl broken links
+check('Hygiene', '0 bip.mos.gov.pl links', !/bip\.mos\.gov\.pl/i.test(rawDatasetStr) && !/bip\.mos\.gov\.pl/i.test(rawSignalsStr), 'found bip.mos.gov.pl');
+
+// 5. Zero legacy legislacja.rcl.gov.pl/lista?number= search links
+check('Hygiene', '0 legislacja.rcl.gov.pl/lista?number= links', !/legislacja\.rcl\.gov\.pl\/lista\?number=/i.test(rawDatasetStr), 'found legacy RCL search URL');
+
+// 6. Zero expired openConsultations (relative to dataset generation date)
+const expiredConsults = (dataset.openConsultations || []).filter(c => c.end && c.end < DATA_DATE);
+check('Hygiene', '0 expired openConsultations', expiredConsults.length === 0, `found ${expiredConsults.length}: ${expiredConsults.slice(0, 3).map(c => `${c.id}(${c.end})`).join(', ')}`);
+
+// 7. Zero past calendar items (relative to dataset generation date)
+const pastCalendar = (dataset.calendar || []).filter(c => c.d && c.d < DATA_DATE);
+check('Hygiene', '0 past calendar items', pastCalendar.length === 0, `found ${pastCalendar.length}: ${pastCalendar.slice(0, 3).map(c => `${c.t?.slice(0, 30)}(${c.d})`).join(', ')}`);
+
+// 8. Unique IDs across ALL 7 collections
+const checkUnique = (arr, key, label) => {
+  const seen = new Set();
+  const dups = [];
+  for (const r of arr || []) {
+    const k = r?.[key];
+    if (!k || seen.has(k)) dups.push(k || '<empty>');
+    else seen.add(k);
+  }
+  check('Hygiene', `Unique IDs in ${label} (${(arr || []).length})`, dups.length === 0, `duplicates: ${dups.slice(0, 5).join(', ')}`);
+};
+checkUnique(dataset.eu, 'id', 'eu');
+checkUnique(dataset.secondaryActs, 'id', 'secondaryActs');
+checkUnique(dataset.comitology, 'id', 'comitology');
+checkUnique(dataset.wplip, 'n', 'wplip');
+checkUnique(dataset.sejm, 'n', 'sejm');
+checkUnique(dataset.ministerial, 'id', 'ministerial');
+checkUnique(dataset.guidance, 'id', 'guidance');
+
+// 9. Zero blocked RCL IDs remaining in dataset.json
+const blockedRclSet = new Set([
+  ...Object.keys(overrides.blockedRclIds || {}),
+  ...Object.keys(rclCache.blockedRclIds || {}),
+  ...Object.keys(vCache.blockedRclIds || {}),
+]);
+const leakedBlockedRcl = [];
+const extRcl = u => (String(u || '').match(/legislacja\.rcl\.gov\.pl\/projekt\/(\d+)/i) || [])[1] || '';
+for (const w of dataset.wplip || []) {
+  const rid = extRcl(w.rclU);
+  if (rid && blockedRclSet.has(rid)) leakedBlockedRcl.push(`wp:${w.n}->${rid}`);
+}
+for (const s of dataset.sejm || []) {
+  const rid = extRcl(s.sn?.rclU);
+  if (rid && blockedRclSet.has(rid)) leakedBlockedRcl.push(`sejm:${s.n}->${rid}`);
+}
+check('Hygiene', '0 blocked/cross-cadence RCL IDs in dataset.json', leakedBlockedRcl.length === 0, leakedBlockedRcl.slice(0, 5).join(', '));
+
+// 10. Privacy: zero personal gmail leaks in config/app
+check('Hygiene', '0 personal @gmail.com leaks in site.config.json', !/@gmail\.com/i.test(rawCfgStr), 'found @gmail.com in site.config.json');
+
+/* ==========================================================================
+   SECTION B: Golden Set & Legal Logic Invariants (via REAL src/app.js)
+   ========================================================================== */
+
+// 1. All Golden Set EU procedures exist and are linkConfidence === 'verified'
+for (const eid of Object.keys(overrides.eu || {})) {
+  const rec = euById.get(eid);
+  check('GoldenSet', `EU ${eid} exists & verified`, Boolean(rec && rec.linkConfidence === 'verified'), rec ? `linkConfidence=${rec.linkConfidence}` : 'missing from euById');
+}
+
+// 2. Published EU Regulations have act CELEX and euStatus() NEVER returns "W Wykazie RM"
+const PUBLISHED_EU_REGS = [
+  { id: '2022/0396/COD', name: 'PPWR', celex: '32025R0040' },
+  { id: '2021/0214/COD', name: 'CBAM', celex: '32023R0956' },
+  { id: '2025/0039/COD', name: 'CBAM Omnibus', celex: '32025R2083' },
+  { id: '2022/0095/COD', name: 'ESPR', celex: '32024R1781' },
+  { id: '2021/0366/COD', name: 'EUDR', celex: '32023R1115' },
+  { id: '2020/0353/COD', name: 'Baterie', celex: '32023R1542' },
+  { id: '2022/0432/COD', name: 'CLP', celex: '32024R2865' },
+  { id: '2022/0272/COD', name: 'CRA', celex: '32024R2847' },
+  { id: '2021/0106/COD', name: 'AI Act', celex: '32024R1689' },
+  { id: '2020/0266/COD', name: 'DORA', celex: '32022R2554' },
+  { id: '2020/0361/COD', name: 'DSA', celex: '32022R2065' },
+  { id: '2020/0374/COD', name: 'DMA', celex: '32022R1925' },
+];
+for (const reg of PUBLISHED_EU_REGS) {
+  const rec = euById.get(reg.id);
+  const st = rec ? euStatus(rec) : null;
+  const stLabel = st?.l || '';
+  check(
+    'Legal',
+    `Published Reg ${reg.name} (${reg.id}) has CELEX ${reg.celex} & status != "W Wykazie RM"`,
+    Boolean(rec && rec.act === reg.celex && !/wykazie rm/i.test(stLabel)),
+    rec ? `act=${rec.act}, status="${stLabel}"` : 'missing'
+  );
+}
+
+// 3. Level-2 delegated/implementing acts minimum coverage for flagship packages
+const countLevel2 = (euId) => {
+  const e = euById.get(euId);
+  if (!e) return 0;
+  const celex = e.act || '';
+  const seen = new Set();
+  for (const a of [...(dataset.secondaryActs || []), ...(dataset.comitology || [])]) {
+    if (a.proc === euId || (celex && a.base === celex)) seen.add(a.id);
+  }
+  return seen.size;
+};
+const l2Checks = [
+  { id: '2020/0266/COD', name: 'DORA', min: 12 },
+  { id: '2021/0214/COD', name: 'CBAM', min: 15 },
+  { id: '2020/0353/COD', name: 'Baterie', min: 3 },
+  { id: '2020/0359/COD', name: 'NIS2', min: 1 },
+];
+for (const c of l2Checks) {
+  const cnt = countLevel2(c.id);
+  check('Legal', `Level-2 acts ${c.name} (${c.id}) >= ${c.min}`, cnt >= c.min, `got ${cnt}`);
+}
+
+// 4. Curated Polish cross-register locks & anti-regression guards
+const uc100 = wpByNum.get('UC100');
+check('GoldenSet', 'UC100 locked to 12401003 & PPWR', Boolean(uc100 && uc100.rclU === 'https://legislacja.rcl.gov.pl/projekt/12401003' && (uc100.eu || []).includes('2022/0396/COD')), uc100 ? `rclU=${uc100.rclU}` : 'missing');
+
+const uc136 = wpByNum.get('UC136');
+const sj2277 = sjByNum.get('2277');
+check('GoldenSet', 'UC136 & Druk 2277 use 2026 RCL 12405901 (not IX-term 12369201)', Boolean(uc136?.rclU?.endsWith('/12405901') && sj2277?.sn?.rclU?.endsWith('/12405901')), `uc136=${uc136?.rclU}, sj2277=${sj2277?.sn?.rclU}`);
+
+const uc140 = wpByNum.get('UC140');
+const sj2693 = sjByNum.get('2693');
+check('GoldenSet', 'UC140 & Druk 2693 use 2026 RCL 12406906 (not IX-term 12370650)', Boolean(uc140?.rclU?.endsWith('/12406906') && sj2693?.sn?.rclU?.endsWith('/12406906')), `uc140=${uc140?.rclU}, sj2693=${sj2693?.sn?.rclU}`);
+
+const aiAct = euById.get('2021/0106/COD');
+check('GoldenSet', 'AI Act does NOT link false-positive Druk 1241 (mObywatel)', Boolean(aiAct && !(aiAct.sj || []).includes('1241')), `sj=${JSON.stringify(aiAct?.sj)}`);
+
+// Zero MP/ or non-bill leaked into any EU procedure's `sj` array
+const leakedNonBills = [];
+for (const e of dataset.eu || []) {
+  for (const sn of e.sj || []) {
+    const s = sjByNum.get(sn);
+    if (!s) continue;
+    if (!polishActKind(s).isBill || /^MP\//i.test(s.eli || '')) {
+      leakedNonBills.push(`${e.id}->sj:${sn}(eli=${s.eli || ''})`);
+    }
+  }
+}
+check('Legal', '0 non-bills or MP/ resolutions linked in eu.sj', leakedNonBills.length === 0, leakedNonBills.slice(0, 5).join(', '));
+
+// 5. wplipKind splits U* (7 steps / bill), R* (4 steps / reg), I* (3 steps / other)
+const sampleU = (dataset.wplip || []).find(w => /^U[CD]/i.test(w.n));
+const sampleR = (dataset.wplip || []).find(w => /^R[CD]/i.test(w.n));
+const sampleI = (dataset.wplip || []).find(w => /^I[CD]/i.test(w.n));
+check('Legal', 'wplipKind(U*) -> bill (7-step track)', sampleU && wplipKind(sampleU).kind === 'bill', `sample=${sampleU?.n} kind=${sampleU ? wplipKind(sampleU).kind : 'none'}`);
+check('Legal', 'wplipKind(R*) -> reg (4-step track)', sampleR && wplipKind(sampleR).kind === 'reg', `sample=${sampleR?.n} kind=${sampleR ? wplipKind(sampleR).kind : 'none'}`);
+check('Legal', 'wplipKind(I*) -> other (3-step track)', sampleI && wplipKind(sampleI).kind === 'other', `sample=${sampleI?.n} kind=${sampleI ? wplipKind(sampleI).kind : 'none'}`);
+
+// 6. editorial-signals.json summaries pass truncSentences(..., 330) with clean sentence endings & balanced quotes
+for (const sig of signals || []) {
+  const out = truncSentences(sig.summary || '', 330);
+  const cleanEnd = /[.!?]$/.test(out) && !out.endsWith('…');
+  const openQ = (out.match(/„/g) || []).length;
+  const closeQ = (out.match(/”/g) || []).length;
+  check(
+    'Signals',
+    `Signal ${sig.id} truncSentences(330) ends cleanly with balanced quotes`,
+    Boolean(out.length > 40 && cleanEnd && openQ === closeQ),
+    `len=${out.length}, tail="${out.slice(-30)}", quotes=${openQ}/${closeQ}`
+  );
+}
+
+/* ==========================================================================
+   SECTION C: 32 runSearch Regression Assertions (REAL src/app.js)
+   ========================================================================== */
+const SEARCH_TESTS = [
+  // Flagship EU acronyms (Top 1 / Top 2)
+  { q: 'PPWR', maxRank: 1, match: it => it.uid === 'eu:2022/0396/COD' },
+  { q: 'ROP', maxRank: 2, match: it => it.uid === 'wp:UC100' || it.uid === 'eu:2022/0396/COD' },
+  { q: 'CBAM', maxRank: 1, match: it => it.uid === 'eu:2021/0214/COD' },
+  { q: 'ESPR', maxRank: 1, match: it => it.uid === 'eu:2022/0095/COD' },
+  { q: 'EUDR', maxRank: 1, match: it => it.uid === 'eu:2021/0366/COD' },
+  { q: 'REACH', maxRank: 2, match: it => /reach|1907\/2006|32006r1907|chemikali/i.test(`${it.t} ${it.te || ''} ${it.code || ''} ${it.raw?.base || ''}`) },
+  { q: 'CLP', maxRank: 2, match: it => it.uid === 'eu:2022/0432/COD' },
+  { q: 'Baterie', maxRank: 2, match: it => it.uid === 'eu:2020/0353/COD' },
+  { q: 'CRA', maxRank: 1, match: it => it.uid === 'eu:2022/0272/COD' },
+  { q: 'AI Act', maxRank: 1, match: it => it.uid === 'eu:2021/0106/COD' },
+  { q: 'NIS2', maxRank: 1, match: it => it.uid === 'eu:2020/0359/COD' },
+  { q: 'NIS 2', maxRank: 1, match: it => it.uid === 'eu:2020/0359/COD' },
+  { q: 'KSC', maxRank: 2, match: it => it.uid === 'sejm:1955' || it.uid === 'wp:UC32' || it.uid === 'eu:2020/0359/COD' },
+  { q: 'DORA', maxRank: 1, match: it => it.uid === 'eu:2020/0266/COD' },
+  { q: 'CER', maxRank: 2, match: it => it.uid === 'eu:2020/0365/COD' },
+  { q: 'DSA', maxRank: 1, match: it => it.uid === 'eu:2020/0361/COD' },
+  { q: 'DMA', maxRank: 1, match: it => it.uid === 'eu:2020/0374/COD' },
+
+  // Exact official EU act numbers (slash notation)
+  { q: '2024/2847', maxRank: 1, match: it => it.uid === 'eu:2022/0272/COD' },
+  { q: '2023/1542', maxRank: 1, match: it => it.uid === 'eu:2020/0353/COD' },
+  { q: '2025/40', maxRank: 1, match: it => it.uid === 'eu:2022/0396/COD' },
+  { q: '2024/1689', maxRank: 1, match: it => it.uid === 'eu:2021/0106/COD' },
+  { q: '2022/2555', maxRank: 1, match: it => it.uid === 'eu:2020/0359/COD' },
+  { q: '2023/956', maxRank: 1, match: it => it.uid === 'eu:2021/0214/COD' },
+
+  // Exact Polish registry codes (with and without spaces/prefixes)
+  { q: 'UC100', maxRank: 1, match: it => it.uid === 'wp:UC100' },
+  { q: 'uc 100', maxRank: 1, match: it => it.uid === 'wp:UC100' },
+  { q: 'UC71', maxRank: 1, match: it => it.uid === 'wp:UC71' },
+  { q: 'Druk 1955', maxRank: 1, match: it => it.uid === 'sejm:1955' },
+  { q: '3444', maxRank: 1, match: it => it.uid === 'sejm:3444' },
+
+  // Polish & English domain queries
+  { q: 'F-gazy', maxRank: 2, match: it => it.uid === 'eu:2022/0099/COD' || /fluorowan|f-gaz/i.test(`${it.t} ${it.te || ''}`) },
+  { q: 'wylesiania', maxRank: 2, match: it => it.uid === 'eu:2021/0366/COD' },
+  { q: 'cyberbezpieczeństwo', maxRank: 2, match: it => ['eu:2020/0359/COD', 'sejm:1955', 'wp:UC32', 'eu:2022/0272/COD'].includes(it.uid) },
+  { q: 'Circular Economy Act', maxRank: 1, match: it => it.uid === 'eu:2026/0399/COD' },
+  { q: 'Omnibus', maxRank: 2, match: it => ['eu:2025/0045/COD', 'eu:2025/0395/COD', 'eu:2025/0039/COD'].includes(it.uid) },
+];
+
+for (const tc of SEARCH_TESTS) {
+  const res = runSearch({ q: tc.q, scope: 'all', sort: 'auto' });
+  const items = Array.isArray(res) ? res.map(r => r.it) : [];
+  const top = items.slice(0, tc.maxRank);
+  const hit = top.some(tc.match);
+  const topSummary = items.slice(0, 3).map(x => x.uid).join(', ') || '(empty)';
+  check('Search', `"${tc.q}" hits Top ${tc.maxRank}`, hit, `got Top 3: [${topSummary}]`);
+  check('Search', `"${tc.q}" has no false typo correction`, !res.correctedQuery, `correctedQuery="${res.correctedQuery}"`);
+}
+
+/* ==========================================================================
+   Summary & Exit Code
+   ========================================================================== */
+const elapsedMs = Date.now() - t0;
+console.log(`\n=== Signa Pre-Deploy Invariants (${elapsedMs} ms, 0 network calls) ===`);
+console.log(`Passed: ${passed} | Failed: ${failed} | Total: ${passed + failed}`);
+
+if (failures.length) {
+  console.error('\nFAILURES:');
+  for (const f of failures) console.error('  ✗ ' + f);
+  process.exit(1);
+}
+
+if (elapsedMs > 5000) {
+  console.warn(`WARN: suite took ${elapsedMs} ms (target < 2000 ms)`);
+}
+console.log('✓ ALL INVARIANTS PASSED');

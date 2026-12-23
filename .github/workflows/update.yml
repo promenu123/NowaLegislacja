@@ -28,12 +28,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Przywróć trwały cache (RCL / HYS / najnowszy dataset) i poprzedni snapshot diffów
+      - name: Przywróć trwały cache (RCL / HYS / walidator linków / najnowszy dataset) i poprzedni snapshot diffów
         uses: actions/cache@v4
         with:
           path: |
             data/rcl-id-cache.json
             data/hys-com-cache-v5.json
+            data/verified-links-cache.json
             data/snapshot-prev.json
             data/dataset-latest.json
           key: signa-state-${{ github.run_id }}
@@ -55,6 +56,9 @@ jobs:
             const b = JSON.parse(fs.readFileSync('data/dataset-latest.json','utf8')).generated || '';
             if (b > a) { fs.copyFileSync('data/dataset-latest.json','data/dataset.json'); console.log('Restored newer cron dataset:', b, '>', a); }
           "
+          node scripts/fetch-data.mjs --apply-overrides
+      - name: Testy strażnicze (higiena danych, Golden Set, inwarianty i wyszukiwarka)
+        run: npm test
       - name: Zbuduj serwis statyczny
         run: node scripts/build.mjs
       - uses: actions/configure-pages@v5
