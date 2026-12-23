@@ -70,13 +70,24 @@ window.__BOOT_APP__ = function () {
     const s = String(text || '');
     const c = String(code || '');
     if (/(?:1907\/2006|\breach\b|\bC34200\b)/i.test(s + ' ' + c)) {
-      if (/(?:partially\s+)?granting\s+an?\s+authorisation|refusing\s+an?\s+authorisation|authorising\s+a\s+provisional\s+measure|amending\s+Implementing\s+Decision\s+C\(\d{4}\).*extension\s+of\s+the\s+review\s+period|zezwoleni[ae]\s+na\s+stosowanie.*(?:1907\/2006|spółce|przedsiębiorstwu)/i.test(s)) {
+      if (/(?:partially\s+)?granting\s+an?\s+authorisation|refusing\s+an?\s+authorisation|authorising\s+a\s+provisional\s+measure|compliance\s+check\s+of\s+a\s+registration|amending\s+Implementing\s+Decisions?\s+C\(\d{4}\)|zezwoleni[ae]\s+na\s+stosowanie.*(?:1907\/2006|spółce|przedsiębiorstwu)/i.test(s)) {
         return true;
       }
     }
     if (/^(?:2026\/0223\/NLE|2026\/0179\/NLE)$/i.test(c)) return true;
     if (/\/NLE$/i.test(c) && /(?:Wspólnego Komitetu EOG|EEA Joint Committee|Porozumienia EOG|EEA Agreement)/i.test(s)) return true;
     return false;
+  }
+  const PL_SECTOR_EXCL = /\b(?:UD416|UD147|UD276|UD213|UC13|UD85|UC22|UPRO5|RD171|RD35|UD22|UD83|UD210|UD39|UD249|Druk\s+3078)\b|wyrob[óo]w tytoniow|papieros|alkohol|trzeźwoś|narkomani|przychod.*nfz|kodeks.*pracy|instytut.*ideas|system.*informacji w ochronie zdrowia|e-zdrowi|przydomow.*ukry|usuwani.*skutk.*powodzi|pomocy obywatelom Ukrainy|świadczeni.*osobist.*obron/i;
+  function fmtFreshness() {
+    if (!D.generated) return fmt(TODAY);
+    try {
+      const dt = new Date(D.generated);
+      if (Number.isNaN(dt.getTime())) return fmt(TODAY);
+      const d = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit', year: 'numeric' }).format(dt);
+      const t = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }).format(dt);
+      return `${d}, ${t}`;
+    } catch { return fmt(TODAY); }
   }
   const EU_COUNTRY_PL = {
     PL: 'Polska', DE: 'Niemcy', FR: 'Francja', IT: 'Włochy', ES: 'Hiszpania', NL: 'Holandia',
@@ -147,22 +158,48 @@ window.__BOOT_APP__ = function () {
 
   /* ---------- Official Polish Dictionaries & Common EU Legal Aliases ---------- */
   const EU_ALIASES = {
-    '2021/0106/COD': 'AI Act Artificial Intelligence Act akt o sztucznej inteligencji',
-    '2021/0214/COD': 'CBAM Carbon Border Adjustment Mechanism podatek graniczny CO2',
+    '2021/0106/COD': 'AI Act Artificial Intelligence Act akt o sztucznej inteligencji GPAI',
+    '2021/0214/COD': 'CBAM Carbon Border Adjustment Mechanism podatek graniczny CO2 ceny na granicach',
     '2022/0104/COD': 'IED IED 2.0 Industrial Emissions Directive emisje przemysłowe',
-    '2022/0396/COD': 'PPWR Packaging and Packaging Waste Regulation opakowania',
+    '2022/0396/COD': 'PPWR ROP EPR Packaging and Packaging Waste Regulation opakowania kaucja kaucyjny',
+    '2026/0399/COD': 'CEA Circular Economy Act ROP EPR gospodarka o obiegu zamkniętym rozszerzona odpowiedzialność producenta',
     '2021/0104/COD': 'CSRD Corporate Sustainability Reporting Directive raportowanie ESG',
     '2022/0051/COD': 'CSDDD CS3D Corporate Sustainability Due Diligence należyta staranność',
-    '2020/0359/COD': 'NIS2 NIS 2 cybersecurity cyberbezpieczeństwo',
-    '2022/0272/COD': 'CRA Cyber Resilience Act cyberodporność',
-    '2021/0366/COD': 'EUDR Deforestation Regulation wylesianie',
+    '2020/0359/COD': 'NIS2 NIS 2 KSC cybersecurity cyberbezpieczeństwo dyrektywa NIS2',
+    '2020/0266/COD': 'DORA Digital Operational Resilience Act operacyjna odporność cyfrowa finanse',
+    '2020/0353/COD': 'Baterie Batteries Regulation rozporządzenie bateryjne baterie i zużyte baterie',
+    '2020/0365/COD': 'CER Critical Entities Resilience odporność podmiotów krytycznych',
+    '2020/0361/COD': 'DSA Digital Services Act akt o usługach cyfrowych',
+    '2020/0374/COD': 'DMA Digital Markets Act akt o rynkach cyfrowych',
+    '2022/0272/COD': 'CRA Cyber Resilience Act cyberodporność SBOM IoT',
+    '2021/0366/COD': 'EUDR Deforestation Regulation wylesianie degradacja lasów',
     '2022/0095/COD': 'ESPR Ecodesign ekoprojekt paszport produktu DPP',
     '2021/0426/COD': 'EPBD Energy Performance of Buildings dyrektywa budynkowa',
-    '2021/0218/COD': 'RED III Renewable Energy Directive OZE',
+    '2021/0218/COD': 'RED III Renewable Energy Directive OZE energia odnawialna',
     '2022/0140/COD': 'EHDS European Health Data Space przestrzeń danych zdrowotnych',
-    '2025/0395/COD': 'EPR Omnibus Environment baterie opakowania authorized representative',
+    '2025/0395/COD': 'EPR ROP Omnibus Environment baterie opakowania authorized representative',
+    '2025/0045/COD': 'Omnibus I CSRD CSDDD CBAM uproszczenia ESG',
+    '2025/0039/COD': 'CBAM Omnibus 2025/2083 próg 50 ton uproszczenie CBAM',
     '2026/0363/COD': 'Ukraine Facility 2027 wsparcie dla Ukrainy',
     '2025/0238/COD': 'ERDF Interreg Cohesion Fund EFRR Fundusz Spójności MFF 2028-2034',
+  };
+  const SEARCH_SYNONYMS = {
+    nis2: ['nis2', 'nis 2', '2022/2555', '32022l2555', '2020/0359', 'krajowego systemu cyberbezpieczenstwa', 'uc32'],
+    'nis 2': ['nis2', 'nis 2', '2022/2555', '32022l2555', '2020/0359', 'krajowego systemu cyberbezpieczenstwa', 'uc32'],
+    ksc: ['ksc', 'krajowego systemu cyberbezpieczenstwa', '2022/2555', '2020/0359', 'uc32', '1955'],
+    baterie: ['bateri', 'batteries', 'battery', '2023/1542', '32023r1542', '2020/0353', 'uc107'],
+    ppwr: ['ppwr', '2025/40', '32025r0040', '2022/0396', 'opakowan', 'uc100'],
+    rop: ['rop', 'epr', 'uc100', '2022/0396', '2026/0399', 'rozszerzonej odpowiedzialnosci producenta', 'extended producer responsibility', 'opakowan'],
+    kaucja: ['kaucyjn', 'kaucj', 'opakowan', 'ppwr', 'uc100'],
+    kaucyjny: ['kaucyjn', 'kaucj', 'opakowan', 'ppwr', 'uc100'],
+    cra: ['cra', '2024/2847', '32024r2847', '2022/0272', 'cyber resilience', 'odpornosci cybernetycznej'],
+    dora: ['dora', '2022/2554', '32022r2554', '2020/0266', 'operacyjnej odpornosci cyfrowej', 'digital operational resilience'],
+    'ai act': ['ai act', '2024/1689', '32024r1689', '2021/0106', 'sztucznej inteligencji', 'artificial intelligence', 'uc71'],
+    cbam: ['cbam', '2023/956', '32023r0956', '2021/0214', '2025/2083', 'dostosowywania cen na granicach'],
+    eudr: ['eudr', '2023/1115', '32023r1115', '2021/0366', 'wylesian', 'deforestation'],
+    espr: ['espr', '2024/1781', '32024r1781', '2022/0095', 'ekoprojekt', 'ecodesign'],
+    reach: ['reach', '1907/2006', '32006r1907'],
+    clp: ['clp', '1272/2008', '32008r1272'],
   };
 
   const DG_PL = {
@@ -539,11 +576,18 @@ window.__BOOT_APP__ = function () {
     if (/Art\.\s*6|Appeal/i.test(pt)) return { kind: 'appeal', short: 'Art. 6 · odwoławczy', label: 'Komitet Odwoławczy (art. 6 rozp. 182/2011)', binding: true };
     return { kind: 'examination', short: 'Art. 5 · sprawdzająca', label: 'Procedura sprawdzająca (art. 5 rozp. 182/2011)', binding: true };
   }
-  function comitOpPl(op, pt) {
+  function comitOpPl(op, pt, stTxt = '') {
     const s = String(op || '').trim();
+    const st = String(stTxt || '').trim();
     const pStr = String(pt || '');
     const isAdv = /^Art\.\s*4\b/i.test(pStr);
     const isRps = /5a|RPS/i.test(pStr);
+    if (!/not\s+adopted/i.test(st) && /adopted\s+by\s+commission/i.test(st)) {
+      if (/favourable|positive/i.test(s)) return 'Przyjęty przez KE (po pozytywnej opinii)';
+      if (/no\s+opinion/i.test(s)) return 'Przyjęty przez KE (brak opinii komitetu)';
+      return 'Przyjęty przez KE';
+    }
+    if (/withdrawn/i.test(st)) return 'Wycofany';
     if (!s) return 'W komitecie (komitologia)';
     if (/favourable|positive opinion/i.test(s)) return 'Pozytywna opinia komitetu';
     if (/unfavourable|negative/i.test(s)) return isAdv ? 'Negatywna opinia (niewiążąca · art. 4)' : (isRps ? 'Negatywna opinia (wniosek KE do Rady i PE · art. 5a)' : 'Negatywna opinia (możliwy Komitet Odwoławczy)');
@@ -557,12 +601,12 @@ window.__BOOT_APP__ = function () {
   }
   function secActStatus(s) {
     if (s.isComit) {
-      const done = /adoption|adopted/i.test(s.op || '') || /adopted/i.test(s.stTxt || '');
+      const done = /adoption|adopted/i.test(s.op || '') || (!/not\s+adopted/i.test(s.stTxt || '') && /adopted\s+by\s+commission/i.test(s.stTxt || ''));
       const fav = /favourable|positive opinion|no opposition/i.test(s.op || '');
       const noOp = /no opinion/i.test(s.op || '');
       const neg = /unfavourable|negative/i.test(s.op || '');
       const pi = comitProcInfo(s);
-      return { txt: comitOpPl(s.op, s.pt), dot: done ? 'green' : (neg && pi.binding ? 'red' : ((fav || noOp) ? 'blue' : 'amber')), open: !done };
+      return { txt: comitOpPl(s.op, s.pt, s.stTxt), dot: done ? 'green' : (neg && pi.binding ? 'red' : ((fav || noOp) ? 'blue' : 'amber')), open: !done };
     }
     if (s.st === 'OBJECTED') return { txt: 'Sprzeciw PE / Rady (weto)', dot: 'red', open: false };
     if (s.st === 'PUBLISHED_URGENCY_PROCEDURE' || s.st === 'ADOPTED_URGENCY_PROCEDURE') {
@@ -575,7 +619,13 @@ window.__BOOT_APP__ = function () {
       return { txt: 'Opublikowany · akt delegowany (tryb pilny)', dot: 'green', open: false };
     }
     if (s.st === 'ADOPTED') return { txt: `Okres kontroli PE/Rady (${s.sc || (isRtsAct(s) ? '1/3 mies.' : '2 mies.')})`, dot: 'amber', open: true };
-    if (s.st === 'PLANNED') return { txt: isRtsAct(s) ? 'Planowany (ESA / KE)' : 'Planowany (KE / grupa eksp.)', dot: 'blue', open: true };
+    if (s.st === 'PLANNED') {
+      const fbD = (s.ev || []).find(([, tp]) => /DA_PUBLIC_FEEDBACK/.test(tp))?.[0] || '';
+      if (fbD && diffDays(fbD, TODAY) >= 0 && diffDays(fbD, TODAY) <= 28) {
+        return { txt: 'Konsultacje publiczne KE (4 tyg.)', dot: 'blue', open: true };
+      }
+      return { txt: isRtsAct(s) ? 'Planowany (ESA / KE)' : 'Planowany (KE / grupa eksp.)', dot: 'blue', open: true };
+    }
     if (s.st === 'ON_HOLD') return { txt: 'Wstrzymany w KE', dot: 'amber', open: true };
     if (s.st === 'SCRUTINY_FINISHED') return { txt: 'Po kontroli · czeka na Dz.Urz.', dot: 'blue', open: true };
     if (isSecPublished(s)) {
@@ -620,7 +670,7 @@ window.__BOOT_APP__ = function () {
       u: c.u || '',
       revs: Array.isArray(c.revs) ? c.revs : [],
       annexes: Array.isArray(c.annexes) ? c.annexes : [],
-      st: (/adoption/i.test(c.op || '') || /adopted/i.test(c.stTxt || '')) ? 'ADOPTED' : 'COMMITTEE',
+      st: (/adoption/i.test(c.op || '') || (!/not\s+adopted/i.test(c.stTxt || '') && /adopted\s+by\s+commission/i.test(c.stTxt || ''))) ? 'ADOPTED' : 'COMMITTEE',
     };
     secById.set(cid, obj);
     return obj;
@@ -746,6 +796,7 @@ window.__BOOT_APP__ = function () {
     if (eu.phase === 'withdrawn') return { txt: 'Wycofany przez KE', dot: '', open: false };
     if (eu.phase === 'rejected') return { txt: 'Odrzucony / wygasły', dot: 'red', open: false };
     if (eu.phase === 'oj') {
+      const nat = actNature(x);
       // P0-1 & P0-2: Only count statutory bills (isBill) with DU/ ELI as enacted; do not claim "Wdrożony" while any linked implementing bill/UC* remains pending!
       const billSj = (x.sj || []).map(n => sjByNum.get(n)).filter(s => s && polishActKind(s).isBill);
       const enactedSj = billSj.filter(s => /^DU\//i.test(s.eli || ''));
@@ -757,6 +808,27 @@ window.__BOOT_APP__ = function () {
         if (wsj && (sejmStoppedReason(wsj, wsj.sn) || (wsj.sn?.veto && wsj.sn?.vetoRes === 'rejected'))) return false;
         return true;
       });
+      // Art. 288 TFUE: Published EU Regulations apply directly — NEVER label PPWR/CBAM/AI Act as merely "W Wykazie RM · UC100"!
+      if (nat.kind === 'reg') {
+        const eifDates = [...(x.eif || [])].filter(Boolean).sort();
+        const appDates = [...(x.app || [])].filter(Boolean).sort();
+        const futureApp = appDates.filter(d => d > TODAY);
+        const pastApp = appDates.filter(d => d <= TODAY);
+        const futureEif = eifDates.filter(d => d > TODAY);
+        const plNote = pendingSj.length
+          ? ` · ustawa PL (Druk ${pendingSj[0].n})`
+          : (pendingWp.length ? ` · ustawa PL (${pendingWp[0].n})` : '');
+        if (eifDates[0] && eifDates[0] > TODAY) {
+          return { txt: `Opublikowane · wejście ${fmt(eifDates[0])}`, dot: 'blue', open: true };
+        }
+        if (futureApp.length) {
+          return { txt: `${pastApp.length ? 'Obowiązuje etapowo · od ' : 'Opublikowane · stosowanie od '}${fmt(futureApp[0])}`, dot: 'blue', open: true };
+        }
+        if (futureEif.length && !pastApp.length) {
+          return { txt: `Opublikowane · stosowanie od ${fmt(futureEif[0])}`, dot: 'blue', open: true };
+        }
+        return { txt: `Obowiązuje bezpośrednio${plNote}`, dot: 'green', open: false };
+      }
       if (enactedSj.length && !pendingSj.length && !pendingWp.length) {
         return { txt: `Wdrożony · ${enactedSj[0].du}`, dot: 'green', open: false };
       }
@@ -764,7 +836,11 @@ window.__BOOT_APP__ = function () {
         const nextLbl = pendingSj[0] ? `Druk ${pendingSj[0].n}` : pendingWp[0].n;
         return { txt: `Częściowo wdrożony · w toku ${nextLbl}`, dot: 'blue', open: true };
       }
-      if (pendingSj.length) return { txt: `W Sejmie · Druk ${pendingSj[0].n}`, dot: 'blue', open: true };
+      if (pendingSj.length) {
+        const sj = pendingSj[0];
+        const sjSt = sejmStatus(sj);
+        return { txt: `${sjSt.txt} · Druk ${sj.n}`, dot: sjSt.dot || 'blue', open: true };
+      }
       if (pendingWp.length) return { txt: `W Wykazie RM · ${pendingWp[0].n}`, dot: 'blue', open: true };
       if (dli.dlNextFuture) return { txt: `Wdrożenie do ${fmt(dli.dlNextFuture)}`, dot: 'amber', open: true };
       return { txt: 'Opublikowany w Dz.Urz. UE', dot: 'green', open: false };
@@ -953,8 +1029,10 @@ window.__BOOT_APP__ = function () {
       hasPl: !!(x.wp?.length || x.sj?.length),
       hasEuPlLink: !!(x.wp?.length || x.sj?.length),
       secCount: (x.sec || []).length,
-      hayPl: norm(`${x.id} ${x.id.replace('/COD', '(COD)')} ${x.com} ${comHuman(x.com)} ${x.act} ${actNum} ${x.t} ${x.hys?.t || ''} ${x.hys?.dg || ''} ${(x.wp || []).join(' ')} ${(x.sj || []).map(n => 'druk ' + n).join(' ')}`),
+      hayPl: norm(`${x.id} ${x.id.replace('/COD', '(COD)')} ${x.com} ${comHuman(x.com)} ${x.act} ${actNum} ${x.t} ${x.hys?.t || ''} ${x.hys?.dg || ''} ${alias} ${(x.wp || []).join(' ')} ${(x.sj || []).map(n => 'druk ' + n).join(' ')}`),
       hayEn: norm(`${x.te || ''} ${x.hys?.te || ''} ${alias}`),
+      aliasNorm: norm(alias),
+      isNoise: isIndividualNoise(`${x.t} ${x.te || ''}`, x.id),
       raw: x,
     });
   }
@@ -994,6 +1072,7 @@ window.__BOOT_APP__ = function () {
       hasEuPlLink: false,
       hayPl: norm(`${sid} ${s.c} ${s.cc || ''} ${actHuman(s.c)} ${s.base} ${s.bCode || ''} ${s.proc} ${s.dg || ''} ${s.t} delegowany wykonawczy rady regdel komitologia ${isRts ? 'rts standard techniczny esa eba esma eiopa lamfalussy' : ''} ${isIts ? 'its standard techniczny esa eba esma eiopa lamfalussy' : ''}`),
       hayEn: norm(`${s.te || ''} ${s.bTitle || ''} ${s.sum || ''} delegated implementing council ${isRts ? 'rts technical standards esa eba esma eiopa' : ''} ${isIts ? 'its technical standards esa eba esma eiopa' : ''}`),
+      isNoise: isIndividualNoise(`${s.t} ${s.te || ''} ${s.bTitle || ''}`, s.c || sid),
       raw: s,
     });
   }
@@ -1025,6 +1104,7 @@ window.__BOOT_APP__ = function () {
       hasEuPlLink: false,
       hayPl: norm(`${c.c} ${c.cm} ${c.pt || ''} ${c.proc} ${c.t} ${c.base} wykonawczy komitologia`),
       hayEn: norm(`${c.t} ${c.base} implementing comitology`),
+      isNoise: isIndividualNoise(`${c.c} ${c.cm} ${c.t} ${c.base}`, c.c),
       raw: c,
     });
   }
@@ -1113,6 +1193,24 @@ window.__BOOT_APP__ = function () {
       raw: x,
     });
   }
+  const PL_ALIASES = {
+    'wp:UC100': 'ROP PPWR EPR opakowania kaucja kaucyjny rozszerzona odpowiedzialność producenta',
+    'wp:UC101': 'EUDR wylesianie deforestation',
+    'wp:UC107': 'Baterie battery paszport baterii',
+    'wp:UC32': 'NIS2 KSC krajowy system cyberbezpieczeństwa',
+    'wp:UC11': 'DORA operacyjna odporność cyfrowa',
+    'sejm:1955': 'KSC NIS2 krajowy system cyberbezpieczeństwa',
+    'sejm:1262': 'DORA operacyjna odporność cyfrowa',
+    'sejm:3444': 'EUDR wylesianie deforestation',
+    'sejm:3262': 'Baterie battery paszport baterii',
+    'sejm:3310': 'PPWR ROP kaucja kaucyjny opakowania',
+  };
+  for (const it of ALL) {
+    if (!it.aliasNorm && PL_ALIASES[it.uid]) {
+      it.aliasNorm = norm(PL_ALIASES[it.uid]);
+      it.hayPl = `${it.hayPl} ${it.aliasNorm}`;
+    }
+  }
   ALL.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   /* ---------- Persistent Watchlist & Alert Subscriptions ---------- */
@@ -1199,12 +1297,13 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
-  function renderSignalCards(list, { expanded = false } = {}) {
+  function renderSignalCards(list, { expanded = false, openId = '' } = {}) {
     if (!list || !list.length) return '';
     return `<div class="sig-list">${list.map(sig => {
       const sev = sig.severity || 'info';
       const tagCls = sev === 'critical' ? 'red' : (sev === 'warn' ? 'rev' : '');
-      return `<details class="sig-acc ${esc(sev)}" ${expanded ? 'open' : ''}>
+      const isOpen = expanded || (openId && sig.id === openId);
+      return `<details class="sig-acc ${esc(sev)}" data-sig-id="${esc(sig.id || '')}" ${isOpen ? 'open' : ''}>
         <summary>
           <span class="sig-sum-left">
             <span class="sig-dot" aria-hidden="true"></span>
@@ -1236,33 +1335,61 @@ window.__BOOT_APP__ = function () {
     const email = (form.querySelector('input[type="email"]')?.value || '').trim();
     const consent = !!form.querySelector('input[type="checkbox"]')?.checked;
     const msgEl = form.querySelector('.alert-msg');
+    const submitBtn = form.querySelector('button[type="submit"]');
     if (!email || !consent) {
       if (msgEl) { msgEl.classList.remove('hide'); msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Podaj służbowy adres e-mail i zaznacz zgodę na kontakt.'; }
       return;
     }
+    const scope = scopeLabel || 'Watchlista własna';
+    const briefSlug = scope === 'Przemysł & Produkt' ? 'przemysl' : (scope === 'Cyber & Produkty Cyfrowe' ? 'cyber' : 'watch');
+    const contactMail = CFG.contactEmail || 'kontakt@signaradar.pl';
     const payload = {
       email,
-      scope: scopeLabel || 'Watchlista własna',
+      scope,
       watched: watchlist.slice(0, 20),
       consentPkeRodo: true,
       createdAt: new Date().toISOString(),
     };
-    alertSubs = [payload, ...alertSubs.filter(x => !(x.email === email && x.scope === payload.scope))].slice(0, 15);
+    alertSubs = [payload, ...alertSubs.filter(x => !(x.email === email && x.scope === scope))].slice(0, 15);
     try { localStorage.setItem(ALERT_STORE_KEY, JSON.stringify(alertSubs)); } catch {}
+
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Wysyłanie zgłoszenia…'; }
+    if (msgEl) { msgEl.classList.remove('hide'); msgEl.style.color = 'var(--muted)'; msgEl.textContent = 'Przekazuję zgłoszenie do systemu alertów Signa…'; }
+
     let remoteOk = false;
     const webhook = CFG.alertsProvider?.webhookUrl;
     if (webhook) {
       try {
-        const res = await fetch(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) });
-        remoteOk = res.ok;
+        const res = await fetch(webhook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            email,
+            _replyto: email,
+            _subject: `Signa — nowe zgłoszenie alertów (${scope})`,
+            _template: 'table',
+            _captcha: 'false',
+            zakres: scope,
+            obserwowane: watchlist.length ? watchlist.slice(0, 20).join(', ') : '(domyślny pakiet sektora)',
+            zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
+            zrodlo: location.href,
+            data_zgloszenia: payload.createdAt,
+          }),
+        });
+        const j = await res.json().catch(() => null);
+        remoteOk = res.ok && (!j || j.success === true || j.success === 'true' || j.ok === true);
       } catch {}
     }
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = remoteOk ? 'Zapisano ✓' : 'Zapisz na alerty'; }
     if (msgEl) {
       msgEl.classList.remove('hide');
-      msgEl.style.color = 'var(--green)';
-      msgEl.innerHTML = remoteOk
-        ? `Zapisano zgłoszenie alertów dla <b>${esc(email)}</b> (${esc(payload.scope)}).`
-        : `Zapisano profil alertów dla <b>${esc(email)}</b> (${esc(payload.scope)}) w tej przeglądarce. W etapie pilotażu automatyczna wysyłka uruchamiana jest po potwierdzeniu listy spraw — możesz też od razu pobrać <a class="ext-link" href="#/brief/${encodeURIComponent(scopeLabel === 'Przemysł & Produkt' ? 'przemysl' : (scopeLabel === 'Cyber & Produkty Cyfrowe' ? 'cyber' : 'watch'))}">Brief PDF →</a>`;
+      if (remoteOk) {
+        msgEl.style.color = 'var(--green)';
+        msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}). Pierwsze podsumowanie wyślemy po weryfikacji zakresu — możesz też od razu pobrać <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">Brief PDF →</a>`;
+      } else {
+        msgEl.style.color = '#B45309';
+        msgEl.innerHTML = `Nie udało się teraz połączyć z serwerem wysyłki (zapisaliśmy kopię lokalnie w tej przeglądarce). Spróbuj ponownie albo napisz bezpośrednio na <a class="ext-link" href="mailto:${esc(contactMail)}?subject=${encodeURIComponent('Alerty Signa: ' + scope)}">${esc(contactMail)}</a>.`;
+      }
     }
   }
 
@@ -1286,7 +1413,7 @@ window.__BOOT_APP__ = function () {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   }
 
-  /* ---------- Bilingual Search Engine (PL + EN across ALL records) ---------- */
+  /* ---------- Bilingual Search Engine (PL + EN across ALL records, Word-Boundary & Synonym Aware) ---------- */
   const searchState = { q: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 };
 
   function isHotSejm(s) {
@@ -1301,17 +1428,32 @@ window.__BOOT_APP__ = function () {
     );
   }
 
+  function rxEscape(s) { return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function buildTokenMatcher(tok) {
+    // Enforce word boundaries on short alphabetic tokens (<=5 chars: rop, cra, dora, ai, ksc, cbam, eudr, espr, reach, clp)
+    // so "rop" never matches "europejskiego", "cra" never matches "craft/aircraft", "dora" never matches "Andora/doraznych", "ai" never matches "against"!
+    if (/^[a-z]{1,5}$/.test(tok)) {
+      const rx = new RegExp(`(?:^|[^a-z0-9])${rxEscape(tok)}(?:$|[^a-z0-9])`);
+      return txt => !!txt && rx.test(txt);
+    }
+    return txt => !!txt && txt.includes(tok);
+  }
+
   function runSearch(opts = {}) {
     const q = opts.q || '';
     const scope = opts.scope || 'all';
     const stage = opts.stage || '';
     const actType = opts.actType || '';
     const year = opts.year || '';
-    const sort = opts.sort || 'newest';
+    const sort = opts.sort || 'auto';
     const org = opts.org || '';
     const dg = opts.dg || '';
     const nq = norm(q);
     const tokens = nq ? nq.split(/\s+/).filter(Boolean) : [];
+    const tokenMatchers = tokens.map(buildTokenMatcher);
+    const synTerms = SEARCH_SYNONYMS[nq] || (tokens.length === 1 ? SEARCH_SYNONYMS[tokens[0]] : null) || null;
+    const synMatchers = synTerms ? synTerms.map(t => (t.includes(' ') || t.length > 5 || !/^[a-z]+$/.test(t) ? (txt => !!txt && txt.includes(t)) : buildTokenMatcher(t))) : null;
+    const exactQueryRx = nq && /^[a-z0-9 ]{1,12}$/.test(nq) ? new RegExp(`(?:^|[^a-z0-9])${rxEscape(nq)}(?:$|[^a-z0-9])`) : null;
     const out = [];
     for (let i = 0; i < ALL.length; i++) {
       const it = ALL[i];
@@ -1321,7 +1463,7 @@ window.__BOOT_APP__ = function () {
       else if (stage && stage !== 'open' && stage !== 'hot' && it.stageKey !== stage) continue;
       if (actType === 'eu_pl' && !it.hasEuPlLink) continue;
       else if (actType && actType !== 'eu_pl' && it.actTypeKey !== actType) continue;
-      if (year === '2021-2023') {
+      if (year === '2020-2023' || year === '2021-2023') {
         if (!it.year || it.year > '2023') continue;
       } else if (year && it.year !== year) continue;
       if (org && !(it.kind === 'wp' && (it.raw.org || '') === org)) continue;
@@ -1332,21 +1474,26 @@ window.__BOOT_APP__ = function () {
         continue;
       }
       const combined = it.hayPl + (it.hayEn ? ' ' + it.hayEn : '');
-      let ok = true;
-      for (let j = 0; j < tokens.length; j++) {
-        if (!combined.includes(tokens[j])) { ok = false; break; }
-      }
-      if (!ok) continue;
-      const inPl = tokens.every(tk => it.hayPl.includes(tk));
-      const inEn = it.hayEn && tokens.every(tk => it.hayEn.includes(tk));
-      let score = it.kind === 'sec' ? 0.5 : 1;
+      const directMatch = tokenMatchers.every(fn => fn(combined));
+      const synMatch = !directMatch && synMatchers && synMatchers.some(fn => fn(combined));
+      if (!directMatch && !synMatch) continue;
+      // Suppress known Polish false positives (e.g. doraźnych, tobacco/NFZ) when querying regulated acronym synonyms
+      if (synTerms && (it.kind === 'wp' || it.kind === 'sejm') && PL_SECTOR_EXCL.test(`${it.code} ${it.title}`)) continue;
+
+      const inPl = tokenMatchers.every(fn => fn(it.hayPl)) || (synMatchers && synMatchers.some(fn => fn(it.hayPl)));
+      const inEn = !!it.hayEn && (tokenMatchers.every(fn => fn(it.hayEn)) || (synMatchers && synMatchers.some(fn => fn(it.hayEn))));
+      let score = it.kind === 'eu' ? 8 : (it.kind === 'sec' ? 1 : 4);
       const nCode = norm(it.code);
       const nTitle = norm(it.title);
       const nTitleEn = norm(it.titleEn);
-      if (nCode === nq || norm(it.raw.com || '') === nq || norm(it.raw.act || '') === nq || norm(it.raw.n || '') === nq) score += 130;
-      else if (nTitle.includes(nq) || (nTitleEn && nTitleEn.includes(nq))) score += 50;
-      else if (tokens.every(tk => nTitle.includes(tk)) || (nTitleEn && tokens.every(tk => nTitleEn.includes(tk)))) score += 26;
+      if (nCode === nq || norm(it.raw.com || '') === nq || norm(it.raw.act || '') === nq || norm(it.raw.n || '') === nq) score += 160;
+      else if (it.aliasNorm && (exactQueryRx ? exactQueryRx.test(it.aliasNorm) : it.aliasNorm.includes(nq))) score += 125;
+      else if (exactQueryRx ? (exactQueryRx.test(nTitle) || (nTitleEn && exactQueryRx.test(nTitleEn))) : (nTitle.includes(nq) || (nTitleEn && nTitleEn.includes(nq)))) score += 55;
+      else if (tokenMatchers.every(fn => fn(nTitle)) || (nTitleEn && tokenMatchers.every(fn => fn(nTitleEn)))) score += 32;
+      else if (synMatchers && (synMatchers.some(fn => fn(nTitle)) || (nTitleEn && synMatchers.some(fn => fn(nTitleEn))))) score += 26;
+      if (it.kind === 'eu' && it.raw.act && it.aliasNorm) score += 12;
       if (it.hasHys) score += 3;
+      if (it.isNoise) score -= 50;
       out.push({ it, score, matchedEn: !inPl && !!inEn });
     }
 
@@ -1613,7 +1760,7 @@ window.__BOOT_APP__ = function () {
                 <a class="xs quiet-link" href="#/radar/przemysl">Radary →</a>
               </div>
               ${topSignals.map(sig => {
-                const targetHref = sig.sector === 'cyber' ? '#/radar/cyber' : '#/radar/przemysl';
+                const targetHref = `#/radar/${sig.sector === 'cyber' ? 'cyber' : 'przemysl'}?sig=${encodeURIComponent(sig.id || '')}`;
                 const tagCls = sig.severity === 'critical' ? 'urgent' : 'info';
                 return `<a class="feed-row" href="${targetHref}" title="${esc(sig.title)}">
                   <div style="min-width:0">
@@ -1705,7 +1852,8 @@ window.__BOOT_APP__ = function () {
           <div class="quiet-cta">
             <span class="small muted">Potrzebujesz podsumowania na spotkanie z zarządem lub zespołem? Wygeneruj 1-stronicowy Brief PDF.</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <a class="btn sm" href="#/brief/watch">Brief PDF</a>
+              <a class="btn sm" href="#/brief/przemysl">Brief PDF: Przemysł</a>
+              <a class="btn sm" href="#/brief/cyber">Brief PDF: Cyber</a>
               <button type="button" class="btn dark sm" onclick="window.__openDrawer()">Obserwowane i alerty</button>
             </div>
           </div>
@@ -1746,6 +1894,22 @@ window.__BOOT_APP__ = function () {
       const selYear = $('#f-year');
       const selSort = $('#f-sort');
 
+      function syncUrl() {
+        const sp = new URLSearchParams();
+        if (searchState.q.trim()) sp.set('q', searchState.q.trim());
+        if (searchState.scope && searchState.scope !== 'all') sp.set('scope', searchState.scope);
+        if (searchState.stage) sp.set('stage', searchState.stage);
+        if (searchState.actType) sp.set('type', searchState.actType);
+        if (searchState.year) sp.set('year', searchState.year);
+        if (searchState.sort && searchState.sort !== (searchState.q.trim() ? 'relevance' : 'newest')) sp.set('sort', searchState.sort);
+        if (searchState.org) sp.set('org', searchState.org);
+        if (searchState.dg) sp.set('dg', searchState.dg);
+        const nextHash = '#/projekty' + (sp.toString() ? '?' + sp.toString() : '');
+        if (location.hash !== nextHash) {
+          try { history.replaceState(null, '', nextHash); } catch {}
+        }
+      }
+
       function syncSelectStyles() {
         selScope?.classList.toggle('active', searchState.scope !== 'all');
         selStage?.classList.toggle('active', !!searchState.stage);
@@ -1756,6 +1920,7 @@ window.__BOOT_APP__ = function () {
 
       function renderResults() {
         syncSelectStyles();
+        syncUrl();
         const res = runSearch(searchState);
         clearBtn.classList.toggle('hide', !searchState.q);
 
@@ -1786,24 +1951,26 @@ window.__BOOT_APP__ = function () {
         const sortTxt = SORT_LABELS[searchState.sort] || 'od najnowszych';
         barEl.innerHTML = searchState.q
           ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”</span><span>Wyszukiwanie PL + EN · sortowanie: ${sortTxt}</span>`
-          : `<span>Sprawy w bieżącym filtrze · <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>Sortowanie: ${sortTxt} · dane z ${fmt(TODAY)}</span>`;
+          : `<span>Sprawy w bieżącym filtrze · <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>Sortowanie: ${sortTxt} · stan rejestrów: ${fmtFreshness()}</span>`;
 
         const headEl = $('#q-head');
         if (!shown.length) {
           if (headEl) headEl.classList.add('hide');
-          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Możesz wyczyścić filtry albo wpisać polską lub angielską nazwę (np. <code>CBAM</code>, <code>industrial emissions</code>, <code>batteries</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
+          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Możesz wyczyścić filtry albo wpisać polską lub angielską nazwę (np. <code>CBAM</code>, <code>NIS2</code>, <code>PPWR</code>, <code>CRA</code>, <code>Baterie</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
           moreWrap.innerHTML = '';
           return;
         }
         if (headEl) headEl.classList.remove('hide');
-        listEl.innerHTML = shown.map(({ it, matchedEn }) => `<a class="rrow" href="${it.href}" ${it.ext ? 'target="_blank" rel="noopener"' : ''}>
+        listEl.innerHTML = shown.map(({ it, matchedEn }) => {
+          const showEnSub = !!(it.titleEn && it.titleEn.trim() !== it.title.trim() && (matchedEn || searchState.scope === 'sec'));
+          return `<a class="rrow" href="${it.href}" ${it.ext ? 'target="_blank" rel="noopener"' : ''}>
           <div class="rtype-col">
             <span class="rtype-badge ${esc(it.typeCls || '')}">${esc(it.typeLabel || 'Sprawa')}</span>
             <span class="rtype-code">${esc(it.code)}</span>
           </div>
           <div style="min-width:0">
             <div class="rrow-title">${esc(it.title)}</div>
-            ${(matchedEn || searchState.scope === 'sec') && it.titleEn ? `<div class="rrow-en">EN: ${esc(it.titleEn)}</div>` : ''}
+            ${showEnSub ? `<div class="rrow-en">EN: ${esc(it.titleEn)}</div>` : ''}
             <div class="rrow-meta">
               <span class="rrow-src ${it.kind === 'eu' || it.kind === 'sec' ? 'eu' : 'pl'}">${it.kind === 'eu' ? 'Unia Europejska' : (it.kind === 'sec' ? (isRtsAct(it.raw) ? 'ESA / KE · Standard RTS' : (isItsAct(it.raw) ? 'ESA / KE · Standard ITS' : (isCouncilImplAct(it.raw) ? 'Rada UE · akt wykonawczy' : 'KE · akt wtórny'))) : (it.kind === 'wp' ? 'Rząd · Wykaz RM' : 'Sejm RP'))}</span>
               ${it.sub ? `<span>·</span><span>${esc(it.sub)}</span>` : ''}
@@ -1817,7 +1984,8 @@ window.__BOOT_APP__ = function () {
             <span class="status-txt"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
             <span class="muted">${it.ext ? ICO_EXT : '→'}</span>
           </div>
-        </a>`).join('');
+        </a>`;
+        }).join('');
 
         moreWrap.innerHTML = res.length > searchState.limit
           ? `<button type="button" class="btn" id="btn-more">Pokaż więcej (${Math.min(res.length, searchState.limit + 30)} z ${res.length.toLocaleString('pl-PL')})</button>`
@@ -1922,7 +2090,7 @@ window.__BOOT_APP__ = function () {
                 <option value="2026" ${searchState.year === '2026' ? 'selected' : ''}>2026</option>
                 <option value="2025" ${searchState.year === '2025' ? 'selected' : ''}>2025</option>
                 <option value="2024" ${searchState.year === '2024' ? 'selected' : ''}>2024</option>
-                <option value="2021-2023" ${searchState.year === '2021-2023' ? 'selected' : ''}>2021–2023</option>
+                <option value="2020-2023" ${searchState.year === '2020-2023' || searchState.year === '2021-2023' ? 'selected' : ''}>2020–2023</option>
               </select>
             </label>
             <label class="fctrl">
@@ -2145,7 +2313,7 @@ window.__BOOT_APP__ = function () {
           idx: 5, n: inConciliation ? 'Komitet Pojednawczy' : 'Trilogi (poroz.)',
           s: triSkipped ? 'na' : (pastTrilogue ? 'done' : ((eu.phase === 'trilogue' || eu.phase === 'ready_trilogue') ? 'cur' : 'pend')),
           meta: triSkipped
-            ? 'bez trilogów (tryb uproszczony)'
+            ? 'brak wpisu w rejestrze CELLAR'
             : (hasTrilogueAgree
               ? triAgreeMeta
               : (inConciliation
@@ -2338,7 +2506,7 @@ window.__BOOT_APP__ = function () {
       const pingPong = !!(sn && (sn.sen || sn.senBack) && sn.senBack && !senDone);
       const inSen = !!(sn && (sn.inSen || (sn.sen && !sn.senBack && !senDone)));
       const stoppedSj = sj ? sejmStoppedReason(sj, sn) : '';
-      const rawRclUrl = sn?.rclU || wp?.rclU || (wp ? rclSearchUrl(wp.n) : '');
+      const rawRclUrl = sn?.rclU || wp?.rclU || '';
       const rclIsDirect = /\/projekt\/|getIdFromLegislacja/i.test(rawRclUrl);
       const rclUrl = claimUrl(rawRclUrl);
       const senPrUrl = (sn?.senPr && sejmPrintUrl(sn.senPr)) ? claimUrl(sejmPrintUrl(sn.senPr)) : '';
@@ -2352,7 +2520,7 @@ window.__BOOT_APP__ = function () {
       if (!sj && wp && wpKind?.kind === 'reg') {
         const steps = [
           { idx: plStartIdx, n: 'Wykaz RM', s: 'done', meta: wp.n, d: wp.d || '', url: claimUrl('#/wp/' + encodeURIComponent(wp.n)), linkLabel: wp.n },
-          { idx: plStartIdx + 1, n: 'Konsultacje i RCL', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'cur'), meta: wpIsWdw ? 'Wycofany' : 'uzgodnienia w RCL', d: '', url: rclUrl, linkLabel: rclUrl ? (rclIsDirect ? 'Karta RCL' : 'Szukaj w RCL') : '', ext: true },
+          { idx: plStartIdx + 1, n: 'Konsultacje i RCL', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'cur'), meta: wpIsWdw ? 'Wycofany' : (rclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL'), d: '', url: rclUrl, linkLabel: rclUrl ? 'Karta RCL' : '', ext: true },
           { idx: plStartIdx + 2, n: 'Przyjęcie przez RM', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'pend'), meta: wpIsDone ? 'Rozporządzenie przyjęte' : (wpIsWdw ? 'Wycofany' : (wp.pl ? 'plan: ' + trunc(wp.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
           { idx: plStartIdx + 3, n: 'Dziennik Ustaw', s: (isDir && x.nim > 0) ? 'done' : (wpIsWdw ? 'na' : (isLate ? 'late' : 'pend')), meta: (isDir && x.nim > 0) ? `Zgłoszenia NIM: ${x.nim}` : (wpIsDone ? 'nr Dz.U. poza Wykazem RM' : (dl ? 'do ' + fmt(dl) : 'po podpisie Prezesa RM')), d: '', url: nimFallbackUrl, linkLabel: nimFallbackUrl ? 'EUR-Lex NIM' : '', ext: true },
         ];
@@ -2390,10 +2558,10 @@ window.__BOOT_APP__ = function () {
         {
           idx: plStartIdx + 1, n: 'Konsultacje i RCL',
           s: (sj && sj.ini !== 'r' && !wp) ? 'na' : (rmDone ? 'done' : (wpIsWdw ? 'na' : (wp ? 'cur' : (isLate ? 'late' : 'pend')))),
-          meta: (sj && sj.ini !== 'r' && !wp) ? 'poza RCL (projekt pozarządowy)' : (sn?.rcl || (wpIsWdw ? 'Wycofany' : (wp ? 'uzgodnienia w RCL' : ''))),
+          meta: (sj && sj.ini !== 'r' && !wp) ? 'poza RCL (projekt pozarządowy)' : (sn?.rcl || (wpIsWdw ? 'Wycofany' : (wp ? (rclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL') : ''))),
           d: '',
           url: (sj && sj.ini !== 'r' && !wp) ? '' : rclUrl,
-          linkLabel: ((sj && sj.ini !== 'r' && !wp) || !rclUrl) ? '' : (rclIsDirect ? 'Karta RCL' : 'Szukaj w RCL'),
+          linkLabel: ((sj && sj.ini !== 'r' && !wp) || !rclUrl) ? '' : 'Karta RCL',
           ext: true,
         },
         {
@@ -2769,11 +2937,12 @@ window.__BOOT_APP__ = function () {
       const scrEndIso = isUrgentPub ? addMonthsIso(dAdp || pastDate, parseScrutinyMonths(s.sc)) : '';
       const urgentScrutinyActive = !!(isUrgentPub && !scrFinEv && (!scrEndIso || scrEndIso > TODAY));
       const notYetAdopted = isPlanned || (!isPublished && !isObjected && !isScrutiny && !dAdp && s.st !== 'SCRUTINY_FINISHED');
+      const fbOpen = !!(dFb && notYetAdopted && diffDays(dFb, TODAY) >= 0 && diffDays(dFb, TODAY) <= 28);
 
       steps.push(
         {
           idx: 1, n: 'Planowanie i eksperci',
-          s: notYetAdopted ? 'cur' : 'done',
+          s: (notYetAdopted && !fbOpen) ? 'cur' : 'done',
           meta: s.eg ? `Grupa ${s.eg}` : 'Grupa ekspertów państw UE',
           d: dPlan,
           url: egUrl || '',
@@ -2782,8 +2951,8 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 2, n: 'Konsultacje (4 tyg.)',
-          s: dFb ? 'done' : (notYetAdopted ? 'pend' : 'na'),
-          meta: dFb ? 'Have Your Say' : (isUrgentPub ? 'tryb pilny (wyłączenie)' : (notYetAdopted ? 'przed przyjęciem' : 'brak wpisu / wyłączenie')),
+          s: fbOpen ? 'cur' : (dFb ? 'done' : (notYetAdopted ? 'pend' : 'na')),
+          meta: fbOpen ? 'Trwają konsultacje (Have Your Say)' : (dFb ? 'Have Your Say' : (isUrgentPub ? 'tryb pilny (wyłączenie)' : (notYetAdopted ? 'przed przyjęciem' : 'brak wpisu / wyłączenie'))),
           d: dFb,
           url: '',
           linkLabel: '',
@@ -2893,7 +3062,7 @@ window.__BOOT_APP__ = function () {
       const favVote = /favourable|adoption/i.test(s.op || '');
       const noOpinion = /no opinion/i.test(s.op || '');
       const negVote = /unfavourable|negative/i.test(s.op || '');
-      const adoptedByKe = !isComit || /adoption/i.test(s.op || '') || /adopted/i.test(s.stTxt || '');
+      const adoptedByKe = !isComit || /adoption/i.test(s.op || '') || (!/not\s+adopted/i.test(s.stTxt || '') && /adopted\s+by\s+commission/i.test(s.stTxt || ''));
       const committeeDone = isPublished || favVote || noOpinion || (negVote && !pi.binding) || adoptedByKe;
       const keActive = !isPublished && !adoptedByKe && (favVote || noOpinion || (negVote && !pi.binding));
 
@@ -2921,7 +3090,9 @@ window.__BOOT_APP__ = function () {
         steps.push({
           idx: idx++, n: 'Kontrola PE i Rady (RPS)',
           s: isPublished || adoptedByKe ? 'done' : (rpsActive ? 'cur' : 'pend'),
-          meta: (noOpinion || negVote) ? 'Wniosek KE do Rady i PE · art. 5a ust. 4' : '3 mies. · art. 5a dec. 1999/468/WE',
+          meta: (isPublished || adoptedByKe)
+            ? 'Brak sprzeciwu PE i Rady (3 mies.)'
+            : ((noOpinion || negVote) ? 'Wniosek KE do Rady i PE · art. 5a ust. 4' : 'Trwa kontrola (3 mies. · art. 5a)'),
           d: '',
           url: '',
           linkLabel: '',
@@ -2931,7 +3102,7 @@ window.__BOOT_APP__ = function () {
         idx: idx++, n: 'Przyjęcie przez KE',
         s: isPublished || adoptedByKe ? 'done' : ((pi.kind !== 'rps' && keActive) ? 'cur' : 'pend'),
         meta: isPublished || adoptedByKe
-          ? (pi.kind === 'rps' ? 'Po kontroli PE i Rady (RPS)' : 'Przyjęty przez Komisję')
+          ? (pi.kind === 'rps' ? 'Przyjęty po kontroli PE i Rady' : 'Przyjęty przez Komisję')
           : (pi.kind === 'rps'
             ? 'Po zakończeniu kontroli PE i Rady (RPS)'
             : (noOpinion
@@ -2975,12 +3146,14 @@ window.__BOOT_APP__ = function () {
         : (isDel
           ? 'AKT DELEGOWANY UE · ART. 290 TFUE'
           : (isCouncilImpl ? 'AKT WYKONAWCZY RADY UE · ART. 291 UST. 2 TFUE' : (isRpsAct ? 'AKT KOMITOLOGICZNY RPS · ART. 5A' : 'AKT WYKONAWCZY KE · ART. 291 TFUE (KOMITOLOGIA)'))));
+    const docIdPart = s.cc || s.c;
+    const regSuffix = (s.regId && !new RegExp(`regdel\\s*#?${s.regId}`, 'i').test(docIdPart || '')) ? ` · REGDEL #${s.regId}` : '';
 
     return `<div class="view"><div class="wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Akty delegowane i wykonawcze', href: '#/projekty?scope=sec' }, { label: s.cc || s.c }])}
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Akty delegowane i wykonawcze', href: '#/projekty?scope=sec' }, { label: docIdPart }])}
       <div class="doc-head" style="padding-top:14px">
         <div class="doc-top-bar" style="margin-top:0">
-          <div class="doc-ids">${headerKindLabel} · ${esc(s.cc || s.c)}${s.regId ? ' · REGDEL #' + s.regId : ''}</div>
+          <div class="doc-ids">${headerKindLabel} · ${esc(docIdPart)}${regSuffix}</div>
           <div class="filter-group">
             <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
           </div>
@@ -3590,7 +3763,16 @@ window.__BOOT_APP__ = function () {
           else if (vetoRepPr) vetoRes = 'committee_ready';
           else vetoRes = 'pending';
         }
-        if ((prezSignD || x.eli) && tkD) { tkPostD = tkD; tkD = ''; }
+        if ((prezSignD || x.eli || d.ELI) && tkD) { tkPostD = tkD; tkD = ''; }
+        if (d.ELI && !x.eli) {
+          const em = String(d.ELI).match(/^(DU|MP)\/(\d{4})\/(\d+)/i);
+          if (em) {
+            x.eli = `${em[1].toUpperCase()}/${em[2]}/${em[3]}`;
+            x.du = d.displayAddress || `${em[1].toUpperCase() === 'MP' ? 'M.P.' : 'Dz.U.'} ${em[2]} poz. ${em[3]}`;
+            if (d.passed) x.p = 1;
+            if (!x.prom && d.closureDate && d.closureDate >= '1990-01-01') x.prom = String(d.closureDate).slice(0, 10);
+          }
+        }
 
         const liveSn = {
           desc: d.description || sn?.desc || '',
@@ -3898,16 +4080,14 @@ window.__BOOT_APP__ = function () {
     const wpPrezLink = prezTextLink(linkedSj, sn);
     const wpDzuUrl = wpSjHasDu ? dzuUrl(linkedSj.eli) : '';
     const wpRclDirectUrl = sn?.rclU || x.rclU || '';
-    const wpRclUrl = wpRclDirectUrl || rclSearchUrl(x.n);
-    const wpRclIsDirect = /\/projekt\/|getIdFromLegislacja/i.test(wpRclUrl);
+    const wpRclIsDirect = /\/projekt\/|getIdFromLegislacja/i.test(wpRclDirectUrl);
 
     let steps = [];
     if (wk.kind === 'reg') {
       // Art. 92 & 146(4)(2) Konstytucji RP: Rozporządzenie RM (4 etapy — bez Sejmu, Senatu i Prezydenta!)
-      // Bug #1 fix: Enacted RM Regulations publish in Dz.U. (Art. 88 Konstytucji), so Step 4 is 'pend' (never 'na') when isDone, with no bare /DU search URL!
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
-        { idx: 2, n: 'Konsultacje i RCL', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : 'uzgodnienia w RCL', url: wpRclUrl, linkLabel: wpRclIsDirect ? 'Karta RCL' : 'Szukaj w RCL', ext: true },
+        { idx: 2, n: 'Konsultacje i RCL', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL'), url: wpRclDirectUrl, linkLabel: wpRclIsDirect ? 'Karta RCL' : '', ext: true },
         { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Rozporządzenie przyjęte' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
         { idx: 4, n: 'Dziennik Ustaw', s: isWithdrawn ? 'na' : 'pend', meta: isDone ? 'nr Dz.U. poza Wykazem RM' : (isWithdrawn ? 'nie dotyczy' : 'po podpisie Prezesa RM'), d: '', url: '', linkLabel: '' },
       ];
@@ -3925,7 +4105,7 @@ window.__BOOT_APP__ = function () {
       const safeWpPrezUrl = (wpPrezLink.url && wpPrezLink.url !== wpSenPrUrl && wpPrezLink.url !== wpDzuUrl) ? wpPrezLink.url : '';
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
-        { idx: 2, n: 'Konsultacje i RCL', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: sn?.rcl || (isWithdrawn ? 'Wycofany' : 'uzgodnienia w RCL'), url: wpRclUrl, linkLabel: wpRclIsDirect ? 'Karta RCL' : 'Szukaj w RCL', ext: true },
+        { idx: 2, n: 'Konsultacje i RCL', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: sn?.rcl || (isWithdrawn ? 'Wycofany' : (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL')), url: wpRclDirectUrl, linkLabel: wpRclIsDirect ? 'Karta RCL' : '', ext: true },
         { idx: 3, n: 'Przyjęcie przez RM', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: rmDone ? 'Przyjęty przez RM' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: linkedSj?.d || '', url: '', linkLabel: '' },
         { idx: 4, n: 'Sejm', s: wdwNoBill ? 'na' : ((pingPong || wpVetoActive) ? 'amend' : (linkedSj ? (linkedSj.p || wpInSen || wpSenDone ? 'done' : 'cur') : 'pend')), meta: wdwNoBill ? 'nie dotyczy' : (wpVetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (linkedSj ? `Druk ${linkedSj.n}` : 'oczekuje'))), d: sn?.d3 || linkedSj?.d || '', url: linkedSj ? '#/sejm/' + encodeURIComponent(linkedSj.n) : '', linkLabel: linkedSj ? `Druk ${linkedSj.n}` : '' },
         { idx: 5, n: 'Senat', s: wdwNoBill ? 'na' : (pingPong ? 'sen-back' : (wpSenDone ? 'done' : (wpInSen ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (wpInSen ? 'W Senacie' : '')))), d: sn?.sen || '', url: wdwNoBill ? '' : wpSenPrUrl, linkLabel: (!wdwNoBill && wpSenPrUrl) ? 'Uchwała Senatu' : '', ext: true },
@@ -3958,8 +4138,8 @@ window.__BOOT_APP__ = function () {
         <div class="sum-cards">
           <div class="scard accent">
             <div class="scard-k">${wk.kind === 'other' ? 'Karta rządowa (KPRM)' : 'Konsultacje rządowe (RCL)'}</div>
-            <div class="scard-v">${isWithdrawn ? 'Projekt wycofany' : (isDone ? 'Zakończony etap RM' : (wk.kind === 'other' ? 'Prace w resorcie / RM' : 'Prace w RCL / resorcie'))}</div>
-            <div class="scard-s">${wk.kind === 'other' && !wpRclDirectUrl ? (x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Wpis ${esc(x.n)} na gov.pl ${ICO_EXT}</a>` : 'Poza portalem RCL') : `<a href="${esc(wpRclUrl)}" target="_blank" rel="noopener">${wpRclIsDirect ? `Projekt ${esc(sn?.rcl || x.n)} w RCL` : `Szukaj ${esc(x.n)} w RCL`} ${ICO_EXT}</a>`}</div>
+            <div class="scard-v">${isWithdrawn ? 'Projekt wycofany' : (isDone ? 'Zakończony etap RM' : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM'))}</div>
+            <div class="scard-s">${wpRclIsDirect ? `<a href="${esc(wpRclDirectUrl)}" target="_blank" rel="noopener">Projekt ${esc(sn?.rcl || x.n)} w RCL ${ICO_EXT}</a>` : (x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Wpis ${esc(x.n)} na gov.pl (brak jeszcze karty RCL) ${ICO_EXT}</a>` : 'Brak publikacji w portalu RCL')}</div>
           </div>
           <div class="scard">
             <div class="scard-k">Charakter projektu</div>
@@ -4022,6 +4202,12 @@ window.__BOOT_APP__ = function () {
   function vOverdue(q) {
     const init = new URLSearchParams(q || '').get('tab') || 'od';
     const cntNT = a => a.filter(u => !TECH_DIR.test(u.t)).length;
+    const partialCount = D.overdue.filter(u => {
+      if (TECH_DIR.test(u.t)) return false;
+      const eu = u.proc ? euById.get(u.proc) : null;
+      return !!(eu && directiveDelayInfo(eu).partialOverdue);
+    }).length;
+    const fullCount = cntNT(D.overdue) - partialCount;
     setTimeout(() => {
       const setTab = t => {
         ['od', 'up', 'tsue'].forEach(k => $('#ov-' + k)?.classList.toggle('hide', k !== t));
@@ -4068,6 +4254,7 @@ window.__BOOT_APP__ = function () {
         </div>
         <label id="ov-tw" class="small muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ov-tech" checked> ukryj dyrektywy techniczne Komisji</label>
       </div>
+      ${partialCount > 0 ? `<p class="xs muted" style="margin:-4px 0 12px">Wskaźnik na stronie startowej (${fullCount}) obejmuje dyrektywy całkowicie po terminie wdrożenia; poniższa tabela pokazuje dodatkowo ${plPlural(partialCount, 'dyrektywę', 'dyrektywy', 'dyrektyw')} z przekroczonym terminem częściowym i otwartym terminem głównym.</p>` : ''}
       <div id="ov-od" class="list-panel tablewrap"><table class="ed"><thead><tr><th>Termin</th><th>Dyrektywa</th><th>Wykaz RM / TSUE</th></tr></thead><tbody>${D.overdue.map(u => row(u, true)).join('')}</tbody></table></div>
       <div id="ov-up" class="list-panel tablewrap hide"><table class="ed"><thead><tr><th>Termin</th><th>Dyrektywa</th><th>Wykaz RM</th></tr></thead><tbody>${D.upcoming.map(u => row(u, false)).join('')}</tbody></table></div>
       <div id="ov-tsue" class="list-panel tablewrap hide"><table class="ed"><thead><tr><th>Sprawa i data</th><th>Akt UE</th><th>Opis (CELLAR)</th></tr></thead><tbody>
@@ -4078,6 +4265,7 @@ window.__BOOT_APP__ = function () {
 
   function vConsult() {
     const voices = D.plVoices || [];
+    const activeOpen = (D.openConsultations || []).filter(o => o.end && o.end >= TODAY);
     const secTop = (D.secondaryActs || []).slice(0, 140);
     setTimeout(() => {
       const setTab = t => {
@@ -4110,7 +4298,7 @@ window.__BOOT_APP__ = function () {
         <p class="subtitle small">Otwarte konsultacje Have Your Say, akty delegowane (RegDel) i projekty w Komitologii KE.</p>
       </div>
       <div class="dtabs" id="co-tabs">
-        <button type="button" class="dtab on" data-t="open">Otwarte konsultacje KE (${D.openConsultations.length})</button>
+        <button type="button" class="dtab on" data-t="open">Otwarte konsultacje KE (${activeOpen.length})</button>
         <button type="button" class="dtab" data-t="sec">Akty del. i wyk. UE (${(D.secondaryActs || []).length})</button>
         <button type="button" class="dtab" data-t="comit">Komitologia 2025–2026 (${comitNormalized.length})</button>
         <button type="button" class="dtab" data-t="pl">Polskie organizacje w KE (${voices.length})</button>
@@ -4121,9 +4309,10 @@ window.__BOOT_APP__ = function () {
           <button type="button" class="btn sm" onclick="window.__dlOpenICS()">${ICO_CAL} Pobierz terminy (.ics)</button>
         </div>
         <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Koniec okna</th><th>Rodzaj / DG</th><th>Inicjatywa (Have Your Say)</th><th></th></tr></thead><tbody id="co-ob">
-          ${D.openConsultations.map(o => {
+          ${activeOpen.map(o => {
             const left = diffDays(TODAY, o.end);
-            return `<tr data-k="${esc(o.actType)}"><td class="mono small" style="white-space:nowrap"><b>${fmt(o.end)}</b><div class="xs" style="color:${left <= 14 ? 'var(--red)' : 'var(--green)'}">zostało ${left} d</div></td><td class="small muted" style="white-space:nowrap">${esc(ACT_TYPE_L[o.actType] || o.actType)}${o.dg ? `<div class="mono xs">${esc(o.dg)}</div>` : ''}</td><td class="small"><b>${esc(o.t)}</b>${o.lang === 'en' ? ' <span class="mono xs muted">[EN]</span>' : ''}<div class="xs muted">${esc((o.topics || []).join(' · '))}${o.fb ? ' · ' + o.fb.toLocaleString('pl-PL') + ' opinii' : ''}</div></td><td style="white-space:nowrap"><a class="btn sm" href="${esc(o.u)}" target="_blank" rel="noopener">Zgłoś uwagę ${ICO_EXT}</a></td></tr>`;
+            const leftTxt = left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `zostało ${left} d`);
+            return `<tr data-k="${esc(o.actType)}"><td class="mono small" style="white-space:nowrap"><b>${fmt(o.end)}</b><div class="xs" style="color:${left <= 14 ? 'var(--red)' : 'var(--green)'}">${leftTxt}</div></td><td class="small muted" style="white-space:nowrap">${esc(ACT_TYPE_L[o.actType] || o.actType)}${o.dg ? `<div class="mono xs">${esc(o.dg)}</div>` : ''}</td><td class="small"><b>${esc(o.t)}</b>${o.lang === 'en' ? ' <span class="mono xs muted">[EN]</span>' : ''}<div class="xs muted">${esc((o.topics || []).join(' · '))}${o.fb ? ' · ' + o.fb.toLocaleString('pl-PL') + ' opinii' : ''}</div></td><td style="white-space:nowrap"><a class="btn sm" href="${esc(o.u)}" target="_blank" rel="noopener">Zgłoś uwagę ${ICO_EXT}</a></td></tr>`;
           }).join('')}
         </tbody></table></div>
       </div>
@@ -4154,7 +4343,7 @@ window.__BOOT_APP__ = function () {
         <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Komitet / tryb</th><th>Wynik</th><th>Projekt aktu wykonawczego (art. 291 TFUE)</th></tr></thead><tbody id="co-cb">
           ${comitNormalized.map(c => {
             const pi = comitProcInfo(c.pt);
-            return `<tr><td class="mono small" style="white-space:nowrap">${fmt(c.d)}</td><td class="mono small">${esc(c.cm)}<div class="xs muted" style="font-family:inherit">${esc(pi.short)}</div></td><td class="small">${esc(comitOpPl(c.op, c.pt))}</td><td class="small"><a href="#/akt/${encodeURIComponent(c.id)}"><b>${esc(trunc(c.t, 140))}</b> →</a><div class="xs muted">${esc(c.base)}</div></td></tr>`;
+            return `<tr><td class="mono small" style="white-space:nowrap">${fmt(c.d)}</td><td class="mono small">${esc(c.cm)}<div class="xs muted" style="font-family:inherit">${esc(pi.short)}</div></td><td class="small">${esc(comitOpPl(c.op, c.pt, c.stTxt))}</td><td class="small"><a href="#/akt/${encodeURIComponent(c.id)}"><b>${esc(trunc(c.t, 140))}</b> →</a><div class="xs muted">${esc(c.base)}</div></td></tr>`;
           }).join('')}
         </tbody></table></div>
       </div>
@@ -4168,18 +4357,23 @@ window.__BOOT_APP__ = function () {
 
   function vCalendar() {
     const KL = { transposition: 'Transpozycja dyrektywy', consultation: 'Koniec konsultacji KE', eu_apply: 'Stosowanie aktu UE' };
+    const calUpcoming = (D.calendar || []).filter(e => e.d && e.d >= TODAY);
     setTimeout(() => {
       const render = () => {
         const k = $('#cal-k').value;
-        const items = D.calendar.filter(e => !k || e.k === k);
+        const items = calUpcoming.filter(e => !k || e.k === k);
         window.__calList = items;
         $('#cal-cnt').textContent = items.length;
-        $('#cal-b').innerHTML = items.map((e, i) => `<tr>
-          <td class="mono small" style="white-space:nowrap"><b>${fmt(e.d)}</b><div class="xs muted">za ${diffDays(TODAY, e.d)} d</div></td>
+        $('#cal-b').innerHTML = items.map((e, i) => {
+          const left = diffDays(TODAY, e.d);
+          const leftTxt = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : `za ${left} d`);
+          return `<tr>
+          <td class="mono small" style="white-space:nowrap"><b>${fmt(e.d)}</b><div class="xs muted">${leftTxt}</div></td>
           <td class="small muted" style="white-space:nowrap">${KL[e.k] || e.k}</td>
           <td class="small">${e.proc ? `<a href="#/eu/${encodeURIComponent(e.proc)}"><b>${esc(e.t)}</b></a>` : `<a class="ext-link" href="${esc(e.u)}" target="_blank" rel="noopener"><b>${esc(e.t)}</b> ${ICO_EXT}</a>`}</td>
           <td><button type="button" class="btn sm" onclick="window.__dlCalOne(${i})">${ICO_CAL} .ics</button></td>
-        </tr>`).join('');
+        </tr>`;
+        }).join('');
       };
       $('#cal-k').onchange = render;
       render();
@@ -4200,24 +4394,30 @@ window.__BOOT_APP__ = function () {
     </div></div>`;
   }
 
-  function vSources() {
+  function vSources(qStr) {
     const s = D.stats;
-    const opName = CFG.operator?.name && !/\[UZUPEŁNIJ/i.test(CFG.operator.name) ? CFG.operator.name : `${CFG.brand} (otwarty serwis monitoringu legislacyjnego)`;
-    const opEmail = CFG.contactEmail && !/\[UZUPEŁNIJ/i.test(CFG.contactEmail) ? CFG.contactEmail : '';
+    const secAllTotal = (D.secondaryActs || []).length + comitNormalized.length;
+    const opName = CFG.operator?.name && !/\[UZUPEŁNIJ/i.test(CFG.operator.name) ? CFG.operator.name : 'Jakub Kaczmara (Signa)';
+    const opAddress = CFG.operator?.address || 'ul. Skwerowa 38/4, 30-348 Kraków';
+    const opEmail = CFG.contactEmail && !/\[UZUPEŁNIJ/i.test(CFG.contactEmail) ? CFG.contactEmail : 'kontakt@signaradar.pl';
+    const wantRodo = new URLSearchParams(qStr || '').get('sekcja') === 'rodo';
+    if (wantRodo) {
+      setTimeout(() => { document.getElementById('rodo')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+    }
     return `<div class="view"><div class="wrap-narrow">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Źródła i prywatność' }])}
-      <div class="page-head" style="padding-top:16px"><h1>Źródła danych, metodologia i prywatność</h1><p class="subtitle small">Wszystkie dane, ścieżki i linki pochodzą wyłącznie z oficjalnych rejestrów UE i RP.</p></div>
+      <div class="page-head" style="padding-top:16px"><h1>Źródła danych, metodologia i prywatność</h1><p class="subtitle small">Wszystkie dane, ścieżki i linki pochodzą wyłącznie z oficjalnych rejestrów UE i RP. Stan rejestrów: <b>${fmtFreshness()}</b>.</p></div>
       <div class="radar-stats-bar mb-3" style="margin-top:0">
         <span class="rstat"><b>${s.euTotal.toLocaleString('pl-PL')}</b> procedur UE</span>
         <span class="rstat-sep"></span>
-        <span class="rstat"><b>${s.secTotal || 0}</b> aktów Poziomu 2</span>
+        <span class="rstat"><b>${secAllTotal.toLocaleString('pl-PL')}</b> aktów Poziomu 2</span>
         <span class="rstat-sep"></span>
         <span class="rstat"><b>${s.wplipTotal.toLocaleString('pl-PL')}</b> spraw w Wykazie RM</span>
         <span class="rstat-sep"></span>
         <span class="rstat"><b>${s.sejmTotal.toLocaleString('pl-PL')}</b> druków Sejmu</span>
       </div>
       <div class="list-panel tablewrap mb-3"><table class="ed"><thead><tr><th>Źródło</th><th>Zakres</th><th>Licencja</th></tr></thead><tbody>
-        <tr><td><a class="ext-link" href="https://op.europa.eu/en/web/eu-vocabularies/cellar" target="_blank" rel="noopener"><b>Urząd Publikacji UE · CELLAR / EUR-Lex</b> ${ICO_EXT}</a></td><td class="small">Procedury UE 2021–2026 (COD, CNS, APP, NLE, BUD), oficjalne tytuły PL i EN, akty delegowane i wykonawcze, terminy transpozycji, NIM, skargi TSUE</td><td class="small">CC0 / CC BY 4.0</td></tr>
+        <tr><td><a class="ext-link" href="https://op.europa.eu/en/web/eu-vocabularies/cellar" target="_blank" rel="noopener"><b>Urząd Publikacji UE · CELLAR / EUR-Lex</b> ${ICO_EXT}</a></td><td class="small">Procedury UE 2020–2026 (COD, CNS, APP, NLE, BUD), oficjalne tytuły PL i EN, akty delegowane i wykonawcze (w tym REACH/CLP), terminy transpozycji, NIM, skargi TSUE</td><td class="small">CC0 / CC BY 4.0</td></tr>
         <tr><td><a class="ext-link" href="https://law-tracker.europa.eu/homepage?lang=pl" target="_blank" rel="noopener"><b>EU Law Tracker</b> ${ICO_EXT}</a></td><td class="small">Szybki międzyinstytucjonalny podgląd bieżącego etapu procedur zwykłych (COD) i dokumentów przejściowych</td><td class="small">Instytucje UE</td></tr>
         <tr><td><a class="ext-link" href="https://oeil.europarl.europa.eu/oeil/en" target="_blank" rel="noopener"><b>Parlament Europejski · OEIL</b> ${ICO_EXT}</a></td><td class="small">Karty procedur w Obserwatorium Legislacyjnym PE (komisje, mandaty, głosowania plenarne; serwis dostępny w EN/FR)</td><td class="small">Parlament Europejski</td></tr>
         <tr><td><a class="ext-link" href="https://data.consilium.europa.eu/" target="_blank" rel="noopener"><b>Rada UE · data.consilium.europa.eu</b> ${ICO_EXT}</a></td><td class="small">Publiczne pliki PDF Rady UE (noty legislacyjne, indywidualne mandaty i porozumienia wstępne oraz porządki obrad COREPER)</td><td class="small">Otwarty rejestr Rady UE</td></tr>
@@ -4225,8 +4425,8 @@ window.__BOOT_APP__ = function () {
         <tr><td><a class="ext-link" href="https://ec.europa.eu/transparency/comitology-register/screen/home?lang=en" target="_blank" rel="noopener"><b>Rejestr Komitologii (KE)</b> ${ICO_EXT}</a></td><td class="small">Projekty aktów wykonawczych Komisji (art. 291 TFUE, rozp. 182/2011) i wyniki głosowań komitetów państw członkowskich</td><td class="small">Decyzja 2011/833/UE</td></tr>
         <tr><td><a class="ext-link" href="https://ec.europa.eu/info/law/better-regulation/have-your-say_pl" target="_blank" rel="noopener"><b>Komisja Europejska · Have Your Say</b> ${ICO_EXT}</a></td><td class="small">Deterministyczne mapowanie COM → inicjatywa (ID, DG, pełne streszczenie PL, liczba opinii), otwarte konsultacje i głosy polskich organizacji</td><td class="small">Decyzja 2011/833/UE</td></tr>
         <tr><td><a class="ext-link" href="https://howtheyvote.eu/" target="_blank" rel="noopener"><b>HowTheyVote.eu (dane PE)</b> ${ICO_EXT}</a></td><td class="small">Głosowania imienne w Parlamencie Europejskim: rozkład 27 państw UE, frakcje oraz polscy europosłowie według partii (ładowane na żywo)</td><td class="small">Otwarta licencja</td></tr>
-        <tr><td><a class="ext-link" href="https://www.gov.pl/web/premier/wplip-rm" target="_blank" rel="noopener"><b>KPRM · Wykaz prac legislacyjnych RM</b> ${ICO_EXT}</a></td><td class="small">Wszystkie ${s.wplipTotal} wpisów (ustawy U*, rozporządzenia R*, uchwały/dokumenty I*) z oficjalnego pliku CSV oraz bezpośrednie linki <a class="ext-link" href="https://legislacja.rcl.gov.pl/lista" target="_blank" rel="noopener">RCL ${ICO_EXT}</a>.</td><td class="small">Informacja publiczna</td></tr>
-        <tr><td><a class="ext-link" href="https://api.sejm.gov.pl/eli" target="_blank" rel="noopener"><b>Rozporządzenia MKiŚ i MC (ELI API · gov.pl · BIP)</b> ${ICO_EXT}</a></td><td class="small">Opublikowane rozporządzenia Ministra Klimatu i Środowiska oraz Ministra Cyfryzacji (2025–2026), projekty aktów MC (<a class="ext-link" href="https://www.gov.pl/web/cyfryzacja/projekty-aktow-prawnych" target="_blank" rel="noopener">gov.pl ${ICO_EXT}</a>) oraz <a class="ext-link" href="https://bip.mos.gov.pl/prawo/wykaz-prac-legislacyjnych-ministra-klimatu-i-srodowiska/index.html" target="_blank" rel="noopener">Wykaz BIP MKiŚ ${ICO_EXT}</a> (${(D.ministerial || []).length} pozycji sektorowych).</td><td class="small">Informacja publiczna</td></tr>
+        <tr><td><a class="ext-link" href="https://www.gov.pl/web/premier/wplip-rm" target="_blank" rel="noopener"><b>KPRM · Wykaz prac legislacyjnych RM</b> ${ICO_EXT}</a></td><td class="small">Wszystkie ${s.wplipTotal} wpisów (ustawy U*, rozporządzenia R*, uchwały/dokumenty I*) z oficjalnego pliku CSV oraz zweryfikowane bezpośrednie linki <a class="ext-link" href="https://legislacja.rcl.gov.pl/lista" target="_blank" rel="noopener">RCL ${ICO_EXT}</a>.</td><td class="small">Informacja publiczna</td></tr>
+        <tr><td><a class="ext-link" href="https://api.sejm.gov.pl/eli" target="_blank" rel="noopener"><b>Rozporządzenia MKiŚ i MC (ELI API · gov.pl)</b> ${ICO_EXT}</a></td><td class="small">Opublikowane rozporządzenia Ministra Klimatu i Środowiska oraz Ministra Cyfryzacji (2025–2026), projekty aktów MC (<a class="ext-link" href="https://www.gov.pl/web/cyfryzacja/projekty-aktow-prawnych" target="_blank" rel="noopener">gov.pl/cyfryzacja ${ICO_EXT}</a>) oraz dział prawny MKiŚ (<a class="ext-link" href="https://www.gov.pl/web/klimat/prawo" target="_blank" rel="noopener">gov.pl/klimat ${ICO_EXT}</a>; ${(D.ministerial || []).length} pozycji sektorowych).</td><td class="small">Informacja publiczna</td></tr>
         <tr><td><a class="ext-link" href="https://www.enisa.europa.eu/publications" target="_blank" rel="noopener"><b>ENISA · EU AI Office · Wytyczne KE</b> ${ICO_EXT}</a></td><td class="small">Oficjalne wytyczne techniczne i doradztwa wdrożeniowe dla CRA (SBOM, aktualizacje, moduły B/H), NIS2, AI Act (GPAI) oraz portale CBAM/PPWR/ESPR (${(D.guidance || []).length} dokumentów).</td><td class="small">Instytucje UE</td></tr>
         <tr><td><a class="ext-link" href="https://www.sejm.gov.pl/Sejm10.nsf/proces.xsp" target="_blank" rel="noopener"><b>Sejm RP · Dziennik Ustaw · Monitor Polski</b> ${ICO_EXT}</a></td><td class="small">Wszystkie ${s.sejmTotal} procesów X kadencji (API Sejmu), druki i uchwały Senatu, teksty po III czytaniu, <a class="ext-link" href="https://dziennikustaw.gov.pl/DU" target="_blank" rel="noopener">Dziennik Ustaw ${ICO_EXT}</a> oraz <a class="ext-link" href="https://monitorpolski.gov.pl/MP" target="_blank" rel="noopener">Monitor Polski ${ICO_EXT}</a></td><td class="small">Art. 4 pr. aut.</td></tr>
       </tbody></table></div>
@@ -4248,9 +4448,11 @@ window.__BOOT_APP__ = function () {
         </div>
       </details>
 
-      <div class="box small">
+      <div id="rodo" class="box small" style="scroll-margin-top:76px">
         <p style="margin-top:0"><b>Zastrzeżenie prawne:</b> ${esc(CFG.brand)} ma charakter wyłącznie informacyjny i nie stanowi porady prawnej. Wiążące są wyłącznie akty opublikowane w Dzienniku Urzędowym UE, Dzienniku Ustaw RP oraz Monitorze Polskim.</p>
-        <p style="margin-bottom:0"><b>Prywatność i RODO:</b> ${esc(opName)}${opEmail ? ' · ' + esc(opEmail) : ''}. Serwis nie używa ciasteczek śledzących, pikseli reklamowych ani zewnętrznych czcionek CDN; lista „Obserwowane” zapisuje się wyłącznie lokalnie w przeglądarce użytkownika.</p>
+        <p><b>Administrator danych i kontakt (art. 13 RODO / art. 5 UŚUDE):</b> Administratorem danych osobowych oraz operatorem serwisu <b>${esc(CFG.brand)}</b> (<code>signaradar.pl</code>) jest <b>${esc(opName)}</b>, adres: ${esc(opAddress)}, e-mail: <a class="ext-link" href="mailto:${esc(opEmail)}">${esc(opEmail)}</a>.</p>
+        <p><b>Alerty e-mail (art. 6 ust. 1 lit. a RODO i art. 398 PKE):</b> Podanie adresu e-mail w formularzu pilotażu alertów jest dobrowolne. Dane (adres e-mail, wybrany sektor/lista spraw, czas wyrażenia zgody) przetwarzane są wyłącznie w celu realizacji kontaktu i wysyłki powiadomień regulacyjnych Signa — do momentu wycofania zgody lub rezygnacji z pilotażu. Zgodę można wycofać w każdej chwili, pisząc na <a class="ext-link" href="mailto:${esc(opEmail)}">${esc(opEmail)}</a> (bez wpływu na zgodność wcześniejszego przetwarzania). Przysługuje Ci prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia oraz wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych (UODO).</p>
+        <p style="margin-bottom:0"><b>Brak ciasteczek śledzących i odbiorcy techniczni:</b> Serwis nie używa plików cookies marketingowych, pikseli reklamowych ani zewnętrznych czcionek CDN; lista „Obserwowane” zapisywana jest lokalnie w <code>localStorage</code> przeglądarki. Serwis hostowany jest na infrastrukturze GitHub Pages (standardowe logi techniczne połączeń HTTP), formularz alertów przekazuje zgłoszenie przez bramkę FormSubmit, a na wybranych kartach szczegółowych przeglądarka pobiera aktualne głosowania i etapy bezpośrednio z otwartych API publicznych <code>api.sejm.gov.pl</code> oraz <code>howtheyvote.eu</code>.</p>
       </div>
     </div></div>`;
   }
@@ -4266,21 +4468,22 @@ window.__BOOT_APP__ = function () {
       subtitle: 'Przepisy UE i Polski dla produktów i przemysłu: CBAM, PPWR/ROP, ESPR, EUDR, REACH i Baterie.',
       tags: [
         { id: 'all', label: 'Wszystkie' },
-        { id: 'PPWR / ROP', label: 'PPWR / ROP', rx: /\bppwr\b|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|2026\/0399|52026PC1162|circular economy|gospodarce o obiegu zamkniętym|\buc100\b|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/i },
-        { id: 'CBAM', label: 'CBAM', rx: /\bcbam\b|2023\/956|32023R0956|2025\/2083|dostosowywania cen na granicach/i },
-        { id: 'ESPR', label: 'ESPR', rx: /\bespr\b|2024\/1781|32024R1781|ecodesign for sustainable|ekoprojekt/i },
-        { id: 'EUDR', label: 'EUDR', rx: /\beudr\b|2023\/1115|32023R1115|deforestation|wylesian/i },
-        { id: 'REACH / CLP', label: 'REACH / CLP', rx: /\breach\b|1907\/2006|1272\/2008|\bclp\b|chemikali|substancj.*chemiczn/i },
-        { id: 'Baterie', label: 'Baterie', rx: /2023\/1542|32023R1542|batteries and waste batteries|baterii i zużytych baterii/i },
+        { id: 'PPWR / ROP', label: 'PPWR / ROP', rx: /(?<![\p{L}\p{N}])ppwr(?![\p{L}\p{N}])|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|2026\/0399|52026PC1162|circular economy|gospodarce o obiegu zamkniętym|(?<![\p{L}\p{N}])uc100(?![\p{L}\p{N}])|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/iu },
+        { id: 'CBAM', label: 'CBAM', rx: /(?<![\p{L}\p{N}])cbam(?![\p{L}\p{N}])|2023\/956|32023R0956|2025\/2083|dostosowywania cen na granicach/iu },
+        { id: 'ESPR', label: 'ESPR', rx: /(?<![\p{L}\p{N}])espr(?![\p{L}\p{N}])|2024\/1781|32024R1781|ecodesign for sustainable|ekoprojekt/iu },
+        { id: 'EUDR', label: 'EUDR', rx: /(?<![\p{L}\p{N}])eudr(?![\p{L}\p{N}])|2023\/1115|32023R1115|deforestation|wylesian/iu },
+        { id: 'REACH / CLP', label: 'REACH / CLP', rx: /(?<![\p{L}\p{N}])reach(?![\p{L}\p{N}])|1907\/2006|32006R1907|1272\/2008|32008R1272|(?<![\p{L}\p{N}])clp(?![\p{L}\p{N}])|chemikali|substancj.*chemiczn/iu },
+        { id: 'Baterie', label: 'Baterie', rx: /2023\/1542|32023R1542|2020\/0353|batteries and waste batteries|baterii i zużytych baterii|(?<![\p{L}\p{N}])uc107(?![\p{L}\p{N}])/iu },
       ],
-      presetUids: ['eu:2022/0396/COD', 'eu:2026/0399/COD', 'wp:UC100', 'eu:2025/0395/COD', 'eu:2021/0214/COD', 'eu:2022/0095/COD', 'eu:2021/0366/COD'],
+      presetUids: ['eu:2022/0396/COD', 'eu:2026/0399/COD', 'wp:UC100', 'eu:2025/0395/COD', 'eu:2021/0214/COD', 'eu:2022/0095/COD', 'eu:2021/0366/COD', 'eu:2020/0353/COD'],
       deadlines2027: [
         { d: '2027-01-06', tag: 'PPWR / ROP', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: Zwolnienie z ROP w odniesieniu do oczyszczania i opakowań', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/17993_pl' },
         { d: '2027-01-14', tag: 'PPWR / ROP', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: Wytyczne dot. ograniczeń formatów opakowań (Zał. V PPWR)', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/20156_pl' },
+        { d: '2027-02-01', tag: 'CBAM', kind: 'Termin CBAM', t: 'Start sprzedaży certyfikatów CBAM za emisje z 2026 r. (rozp. 2025/2083: próg 50 t i 50% kwartalnie)', u: 'https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism_en' },
         { d: '2027-02-12', tag: 'PPWR / ROP', kind: 'Termin ustawowy UE', t: 'Art. 68 PPWR: termin dla Polski na ustanowienie kar administracyjnych i organu nadzoru (po wstrzymaniu UC100)', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R0040' },
         { d: '2027-02-19', tag: 'PPWR / ROP', kind: 'Konsultacje KE', t: 'Koniec konsultacji KE: Opakowania z tworzyw sztucznych z surowców biopochodnych (art. 8 PPWR)', u: 'https://ec.europa.eu/info/law/better-regulation/have-your-say/initiatives/19498_pl' },
         { d: '2027-03-15', tag: 'PPWR / ROP', kind: 'Termin krajowy PL', t: 'Roczne sprawozdanie BDO o produktach, opakowaniach i opłacie produktowej za 2026 r.', u: 'https://bdo.mos.gov.pl/' },
-        { d: '2027-05-31', tag: 'CBAM', kind: 'Termin CBAM', t: 'Pierwszy rok okresu docelowego CBAM: zakupy certyfikatów i obowiązek kwartalny 50% (od 2027 r., próg 50 t po Omnibus)', u: 'https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism_en' },
+        { d: '2027-09-30', tag: 'CBAM', kind: 'Termin CBAM', t: 'Pierwsza roczna deklaracja CBAM i umorzenie certyfikatów za 2026 r. (termin zmieniony rozp. 2025/2083)', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32025R2083' },
       ],
     },
     cyber: {
@@ -4292,15 +4495,15 @@ window.__BOOT_APP__ = function () {
       subtitle: 'Przepisy UE i Polski dla sprzętu, IoT i software’u: CRA, AI Act, NIS2/KSC, DORA i wytyczne ENISA.',
       tags: [
         { id: 'all', label: 'Wszystkie' },
-        { id: 'CRA', label: 'CRA', rx: /cyber resilience|2024\/2847|32024R2847|odporności cybernetyczn|important and critical products with digital elements|technical description.*digital elements|\bcra\b.*(?:module|sbom|secure update|manufacturer|guidance)/i },
-        { id: 'AI Act', label: 'AI Act', rx: /2024\/1689|32024R1689|artificial intelligence|sztucznej inteligencji|\buc71\b|\bgpai\b|ai office/i },
-        { id: 'NIS2 / KSC', label: 'NIS2 / KSC', rx: /2022\/2555|32022L2555|\bnis\s?2\b|krajow.*system.*cyberbezpieczeństw|\buc32\b|\bksc\b/i },
-        { id: 'DORA', label: 'DORA', rx: /\bdora\b|2022\/2554|32022R2554|operacyjnej odporności cyfrowej/i },
+        { id: 'CRA', label: 'CRA', rx: /cyber resilience|2024\/2847|32024R2847|odporności cybernetyczn|important and critical products with digital elements|technical description.*digital elements|(?<![\p{L}\p{N}])cra(?![\p{L}\p{N}]).*(?:module|sbom|secure update|manufacturer|guidance)/iu },
+        { id: 'AI Act', label: 'AI Act', rx: /2024\/1689|32024R1689|artificial intelligence|sztucznej inteligencji|(?<![\p{L}\p{N}])uc71(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])gpai(?![\p{L}\p{N}])|ai office/iu },
+        { id: 'NIS2 / KSC', label: 'NIS2 / KSC', rx: /2022\/2555|32022L2555|2020\/0359|(?<![\p{L}\p{N}])nis\s?2(?![\p{L}\p{N}])|krajow.*system.*cyberbezpieczeństw|(?<![\p{L}\p{N}])uc32(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])ksc(?![\p{L}\p{N}])/iu },
+        { id: 'DORA', label: 'DORA', rx: /(?<![\p{L}\p{N}])dora(?![\p{L}\p{N}])|2022\/2554|32022R2554|2020\/0266|operacyjnej odporności cyfrowej/iu },
       ],
-      presetUids: ['eu:2022/0272/COD', 'eu:2021/0106/COD', 'wp:UC71', 'sec:comit-D110695-02', 'sec:32025R2392', 'sec:32026R0881'],
+      presetUids: ['eu:2022/0272/COD', 'eu:2021/0106/COD', 'eu:2020/0359/COD', 'eu:2020/0266/COD', 'wp:UC71', 'sejm:1955'],
       deadlines2027: [
         { d: '2027-04-03', tag: 'NIS2 / KSC', kind: 'Termin krajowy PL', t: 'KSC (wdrożenie NIS2): twardy termin wdrożenia zabezpieczeń, procedur i kontroli dostępu dla >70,5 tys. podmiotów w Wykazie KSC', u: 'https://www.biznes.gov.pl/pl/portal/005120' },
-        { d: '2027-08-02', tag: 'AI Act', kind: 'Termin ustawowy UE', t: 'AI Act: termin pełnej zgodności dla modeli GPAI wprowadzonych na rynek przed 2.08.2025 oraz kolejna fala wymogów dla systemów wysokiego ryzyka', u: 'https://digital-strategy.ec.europa.eu/en/policies/guidelines-gpai-providers' },
+        { d: '2027-08-02', tag: 'AI Act', kind: 'Termin ustawowy UE', t: 'AI Act: pełna zgodność modeli GPAI wprowadzonych przed 2.08.2025 oraz obowiązki dla systemów wysokiego ryzyka z Zał. I (z zastrzeżeniem ew. korekt harmonogramu)', u: 'https://digital-strategy.ec.europa.eu/en/policies/guidelines-gpai-providers' },
         { d: '2027-12-11', tag: 'CRA', kind: 'Termin ustawowy UE', t: 'Cyber Resilience Act (2024/2847): pełne stosowanie wymagań cyberbezpieczeństwa, SBOM i oceny zgodności CE dla produktów z elementami cyfrowymi', u: 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32024R2847' },
       ],
     },
@@ -4317,11 +4520,15 @@ window.__BOOT_APP__ = function () {
 
     const items = [];
     for (const it of ALL) {
+      const isPl = it.kind === 'wp' || it.kind === 'sejm';
       const blob = it.kind === 'sec'
         ? `${it.code} ${it.raw.cm || ''} ${it.title} ${it.titleEn || ''} ${it.raw.base || ''} ${it.raw.bTitle || ''}`
-        : `${it.code} ${it.raw.com || ''} ${it.title} ${it.titleEn || ''} ${it.raw.g || ''} ${it.raw.es || ''} ${(it.raw.eu || []).join(' ')}`;
-      // Exclude horizontal Public Procurement Act (2026/0265/COD) — false positive via incidental cross-amendments
+        : (isPl
+          ? `${it.code} ${it.title} ${(it.raw.eu || []).join(' ')}`
+          : `${it.code} ${it.raw.com || ''} ${it.title} ${it.titleEn || ''}`);
+      // Exclude horizontal Public Procurement Act (2026/0265/COD) & known Polish false positives
       if (/\b2026\/0265\/COD\b|Public Procurement Act|on public contracts and concessions/i.test(blob)) continue;
+      if (isPl && PL_SECTOR_EXCL.test(blob)) continue;
       // Unconditionally exclude EHDS (Reg. 2025/327, Committee C131500) from Cyber radar
       if (cfg.slug === 'cyber' && /2025\/327|32025R0327|2022\/0140\/COD|\bC131500\b|HealthData@EU|MyHealth@EU|European Health Data Space|europejskiej przestrzeni danych dotyczących zdrowia/i.test(blob)) continue;
       const rTags = matchTags(blob);
@@ -4342,7 +4549,7 @@ window.__BOOT_APP__ = function () {
     const guidance = (D.guidance || []).filter(g => g.sector === cfg.sector);
     const signals = (D.signals || []).filter(s => s.sector === cfg.sector);
     const changelog = (D.changelog || [])
-      .filter(c => c.sector === cfg.sector && !/\b2026\/0265\/COD\b/i.test(`${c.code} ${c.t}`))
+      .filter(c => c.sector === cfg.sector && !/\b2026\/0265\/COD\b/i.test(`${c.code} ${c.t}`) && !((c.uid?.startsWith('wp:') || c.uid?.startsWith('sejm:')) && PL_SECTOR_EXCL.test(`${c.code} ${c.t}`)))
       .map(c => {
         const cleanT = cleanWorkTitle(c.t);
         const derivedTags = Array.isArray(c.tags) && c.tags.length ? c.tags : (c.tag ? [c.tag] : []);
@@ -4350,22 +4557,27 @@ window.__BOOT_APP__ = function () {
         return { ...c, t: cleanT, tags: derivedTags, tag: derivedTags[0] || c.tag, noise };
       });
 
-    // Merge open HYS consultations matching this sector with curated verified 2027 deadlines
+    // Merge strictly OPEN (>= TODAY) HYS consultations matching this sector with curated verified 2027 deadlines
     const openCons = (D.openConsultations || [])
+      .filter(o => o.end && o.end >= TODAY)
       .map(o => { const ts = matchTags(`${o.t} ${o.dg || ''}`); return { ...o, rTag: ts[0] || '', rTags: ts }; })
       .filter(o => o.rTag);
     const seenDl = new Set();
     const deadlines = [
       ...cfg.deadlines2027,
       ...openCons.map(o => ({ d: o.end, tag: o.rTag, kind: 'Konsultacje KE', t: `Koniec konsultacji KE: ${o.t}`, u: o.u })),
-    ].filter(x => { const k = `${x.d}|${x.u}`; return !seenDl.has(k) && seenDl.add(k); })
-      .sort((a, b) => a.d.localeCompare(b.d));
+    ].filter(x => {
+      if (!x.d || x.d < TODAY) return false;
+      const k = `${x.d}|${x.u}`;
+      return !seenDl.has(k) && seenDl.add(k);
+    }).sort((a, b) => a.d.localeCompare(b.d));
 
     return { cfg, items, euTech, plBills, ministerial, guidance, signals, changelog, deadlines, openCons };
   }
 
   function renderAlertFormHTML(scopeLabel, formId) {
     const inpId = `${formId}-email`;
+    const opName = CFG.operator?.name || 'Jakub Kaczmara (Signa)';
     return `<div class="alert-card">
       <h3>Alerty e-mail (pilotaż)</h3>
       <p class="xs muted" style="margin:0 0 10px;line-height:1.45">Powiadomienia o nowych wersjach i terminach dla: <b>${esc(scopeLabel)}</b>.</p>
@@ -4374,7 +4586,7 @@ window.__BOOT_APP__ = function () {
         <input id="${esc(inpId)}" class="field-input" type="email" required placeholder="imie@firma.pl" autocomplete="email">
         <label class="alert-check">
           <input type="checkbox" required>
-          <span>Wyrażam zgodę na kontakt e-mail z Signa w sprawie pilotażu alertów regulacyjnych (zgoda dobrowolna, art. 398 PKE / RODO).</span>
+          <span>Wyrażam zgodę na otrzymywanie alertów i kontakt e-mail od ${esc(opName)} (zgoda dobrowolna, art. 398 PKE · <a class="ext-link" href="#/zrodla?sekcja=rodo">Klauzula RODO</a>).</span>
         </label>
         <button type="submit" class="btn dark sm" style="width:100%">Zapisz na alerty</button>
         <p class="alert-msg xs mt-2 hide" style="margin-bottom:0;line-height:1.45"></p>
@@ -4382,8 +4594,9 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
-  function vRadar(slugRaw) {
+  function vRadar(slugRaw, qStr) {
     const slug = slugRaw === 'cyber' ? 'cyber' : 'przemysl';
+    const openSigId = new URLSearchParams(qStr || '').get('sig') || '';
     const rd = getRadarData(slug);
     const { cfg, euTech, plBills, ministerial, guidance, signals, changelog, deadlines } = rd;
     const isCyber = slug === 'cyber';
@@ -4396,7 +4609,12 @@ window.__BOOT_APP__ = function () {
     window.__radarICS = deadlines.map(x => ({ d: x.d, t: `[${x.tag}] ${x.t}`, u: x.u }));
     window.__radarPreset = cfg.presetUids;
 
-    const cleanChangesCount = changelog.filter(c => !c.noise).length;
+    const daysAgo = iso => {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return 9999;
+      return Math.round((new Date(TODAY + 'T00:00:00Z') - new Date(iso.slice(0, 10) + 'T00:00:00Z')) / 86400000);
+    };
+
+    const cleanChangesCount = changelog.filter(c => !c.noise && daysAgo(c.d) <= 90).length;
     const cleanEuCount = euTech.filter(x => !x.isNoise).length;
 
     function filterTag(list, getTags, getText) {
@@ -4421,22 +4639,37 @@ window.__BOOT_APP__ = function () {
     }
 
     function syncCounters() {
-      const visChanges = showNoise ? changelog.length : cleanChangesCount;
-      const visEuActs = showNoise ? euTech.length : cleanEuCount;
-      const visEuTotal = visEuActs + guidance.length;
+      const chScoped = filterTag(changelog, c => c.tags || [c.tag], c => `${(c.tags || []).join(' ')} ${c.code} ${c.t} ${c.changeLabel}`)
+        .filter(c => daysAgo(c.d) <= activeDays);
+      const visChanges = showNoise ? chScoped.length : chScoped.filter(c => !c.noise).length;
+      const dlScoped = filterTag(deadlines, x => [x.tag], x => `${x.tag} ${x.t}`);
+      const euScoped = filterTag(euTech, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title} ${x.raw.base || ''}`);
+      const visEuActs = showNoise ? euScoped.length : euScoped.filter(x => !x.isNoise).length;
+      const guidScoped = filterTag(guidance, g => [g.tag], g => `${g.tag} ${g.org} ${g.t}`);
+      const visEuTotal = visEuActs + guidScoped.length;
+      const plBillsScoped = filterTag(plBills, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title}`);
+      const minsScoped = activeTag === 'all' ? ministerial : filterTag(ministerial, m => [m.org], m => `${m.org} ${m.code} ${m.t}`);
+      const visPlTotal = plBillsScoped.length + minsScoped.length;
+
       const tabCh = $('#radar-tabs [data-tab="changes"]');
+      const tabDl = $('#radar-tabs [data-tab="deadlines"]');
       const tabEu = $('#radar-tabs [data-tab="eu"]');
+      const tabPl = $('#radar-tabs [data-tab="pl"]');
       const statEu = $('#rstat-eu');
       const statCh = $('#rstat-ch');
       if (tabCh) tabCh.textContent = `Ostatnie zmiany (${visChanges})`;
+      if (tabDl) tabDl.textContent = `Terminy 2027 (${dlScoped.length})`;
       if (tabEu) tabEu.textContent = `Bruksela (${visEuTotal})`;
+      if (tabPl) tabPl.textContent = `Polska (${visPlTotal})`;
       if (statEu) {
-        const actWord = plPlural(visEuActs, 'akt', 'akty', 'aktów');
+        const allEuActs = showNoise ? euTech.length : cleanEuCount;
+        const actWord = plPlural(allEuActs, 'akt', 'akty', 'aktów');
         const guidPart = guidance.length ? ` + ${plPlural(guidance.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : '';
-        statEu.innerHTML = `<b>${visEuTotal}</b> w Brukseli (${actWord}${guidPart})`;
+        statEu.innerHTML = `<b>${allEuActs + guidance.length}</b> w Brukseli (${actWord}${guidPart})`;
       }
       if (statCh) {
-        statCh.innerHTML = `<b>${visChanges}</b> ${plPlural(visChanges, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)`;
+        const allCh90 = showNoise ? changelog.filter(c => daysAgo(c.d) <= 90).length : cleanChangesCount;
+        statCh.innerHTML = `<b>${allCh90}</b> ${plPlural(allCh90, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)`;
       }
     }
 
@@ -4444,11 +4677,13 @@ window.__BOOT_APP__ = function () {
       $$('#radar-pills .rpill').forEach(b => b.addEventListener('click', () => {
         activeTag = b.dataset.tag;
         limits.changes = 12; limits.eu = 12; limits.pl = 12; limits.min = 10;
+        syncCounters();
         renderTabBody();
       }));
       $$('#radar-body [data-days]').forEach(b => b.addEventListener('click', () => {
         activeDays = Number(b.dataset.days);
         limits.changes = 12;
+        syncCounters();
         renderTabBody();
       }));
       const nt = $('#radar-noise-toggle');
@@ -4468,10 +4703,6 @@ window.__BOOT_APP__ = function () {
     function renderTabBody() {
       const host = $('#radar-body');
       if (!host) return;
-      const daysAgo = iso => {
-        if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return 9999;
-        return Math.round((new Date(TODAY + 'T00:00:00Z') - new Date(iso.slice(0, 10) + 'T00:00:00Z')) / 86400000);
-      };
 
       if (activeTab === 'changes') {
         const scoped = filterTag(changelog, c => c.tags || [c.tag], c => `${(c.tags || []).join(' ')} ${c.code} ${c.t} ${c.changeLabel}`)
@@ -4523,9 +4754,9 @@ window.__BOOT_APP__ = function () {
         </div>
         <div class="list-panel">${list.map(dl => {
           const left = diffDays(TODAY, dl.d);
-          const badge = left >= 0 ? (left <= 45 ? `za ${left} dni` : `za ${Math.round(left / 30)} mies.`) : 'minął';
-          const dlCls = left < 0 ? 'urgent' : (left <= 30 ? 'warn' : 'ok');
-          const tagCls = left < 0 ? 'red' : (left <= 30 ? 'rev' : (isCyber ? 'eu' : ''));
+          const badge = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : (left <= 45 ? `za ${left} dni` : `za ${Math.round(left / 30)} mies.`));
+          const dlCls = left <= 14 ? 'urgent' : (left <= 30 ? 'warn' : 'ok');
+          const tagCls = left <= 14 ? 'red' : (left <= 30 ? 'rev' : (isCyber ? 'eu' : ''));
           return `<div class="lrow">
             <div class="lrow-main">
               <a class="lrow-title" href="${esc(dl.u)}" title="${esc(dl.t)}" target="_blank" rel="noopener">${esc(dl.t)} ${ICO_EXT}</a>
@@ -4656,7 +4887,12 @@ window.__BOOT_APP__ = function () {
         $$('#radar-tabs .dtab').forEach(x => x.classList.toggle('on', x.dataset.tab === activeTab));
         renderTabBody();
       }));
+      syncCounters();
       renderTabBody();
+      if (openSigId) {
+        const targetSig = $(`[data-sig-id="${CSS.escape(openSigId)}"]`);
+        if (targetSig) targetSig.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     }, 0);
 
     const topDeadlines = deadlines.slice(0, 3);
@@ -4690,10 +4926,12 @@ window.__BOOT_APP__ = function () {
           <span class="rstat" id="rstat-ch"><b>${cleanChangesCount}</b> ${plPlural(cleanChangesCount, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)</span>
           <span class="rstat-sep"></span>
           <span class="rstat"><b>${deadlines.length}</b> ${plPlural(deadlines.length, 'termin', 'terminy', 'terminów').replace(/^\d+\s+/, '')} 2027</span>
+          <span class="rstat-sep"></span>
+          <span class="rstat muted">Stan rejestrów: ${fmtFreshness()}</span>
         </div>
       </div>
 
-      ${signals.length ? renderSignalCards(signals, { expanded: false }) : ''}
+      ${signals.length ? renderSignalCards(signals, { expanded: false, openId: openSigId }) : ''}
 
       <div class="dtabs" id="radar-tabs" style="margin-top:6px">
         <button type="button" class="dtab on" data-tab="changes">Ostatnie zmiany (${cleanChangesCount})</button>
@@ -4712,7 +4950,7 @@ window.__BOOT_APP__ = function () {
             <div class="side-dl-list">
               ${topDeadlines.map(dl => {
                 const left = diffDays(TODAY, dl.d);
-                const dlCls = left < 0 ? 'urgent' : (left <= 30 ? 'warn' : '');
+                const dlCls = left <= 14 ? 'urgent' : (left <= 30 ? 'warn' : '');
                 return `<a class="side-dl-item" href="${esc(dl.u)}" title="${esc(dl.t)}" target="_blank" rel="noopener">
                   <div class="side-dl-date ${dlCls}">${fmt(dl.d)} · ${esc(dl.tag)}</div>
                   <div class="side-dl-text">${esc(dl.t)} ${ICO_EXT}</div>
@@ -4726,30 +4964,43 @@ window.__BOOT_APP__ = function () {
     </div></div>`;
   }
 
-  function vBrief(scopeRaw) {
+  function vBrief(scopeRaw, qStr) {
     const scope = (scopeRaw || 'watch').toLowerCase();
     const isRadar = scope === 'przemysl' || scope === 'cyber';
-    let title = 'Brief Regulacyjny — Moja Watchlista';
+    const mode = new URLSearchParams(qStr || '').get('mode') === 'full' ? 'full' : 'exec';
+    const isExec = mode === 'exec';
+    const baseDomain = CFG.domain || 'signaradar.pl';
+    const contactMail = CFG.contactEmail || 'kontakt@signaradar.pl';
+    let title = 'Executive Brief — Moja Watchlista';
     let sub = 'Zestawienie obserwowanych spraw UE i Polski z oficjalnych rejestrów';
     let backHref = '#/projekty';
     let backLabel = 'Wyszukiwarka';
     let signals = [];
     let deadlines = [];
     let rows = [];
+    let kpis = [];
 
     if (isRadar) {
       const rd = getRadarData(scope);
-      title = `Brief Regulacyjny — ${rd.cfg.shortTitle}`;
-      sub = rd.cfg.kicker;
+      const cleanEu = rd.euTech.filter(x => !x.isNoise).length;
+      const cleanCh = rd.changelog.filter(c => !c.noise);
+      title = `Executive Brief — ${rd.cfg.shortTitle}`;
+      sub = rd.cfg.subtitle;
       backHref = `#/radar/${scope}`;
       backLabel = `Radar: ${rd.cfg.shortTitle}`;
-      signals = rd.signals;
-      deadlines = rd.deadlines.slice(0, 8);
-      rows = rd.changelog.filter(c => !c.noise).slice(0, 14).map(c => ({
+      signals = isExec ? rd.signals.slice(0, 2) : rd.signals;
+      deadlines = rd.deadlines.slice(0, isExec ? 4 : 10);
+      rows = cleanCh.slice(0, isExec ? 6 : 16).map(c => ({
         tag: (c.tags && c.tags.length ? c.tags : [c.tag]).join(' · '),
-        code: c.code, d: c.d, t: c.t, st: c.changeLabel,
-        url: c.ext ? c.href : `${location.origin}${location.pathname}${c.href}`,
+        code: c.code, d: c.d, t: isExec ? trunc(c.t, 125) : c.t, st: c.changeLabel,
+        url: c.ext ? c.href : `https://${baseDomain}/${c.href}`,
       }));
+      kpis = [
+        { num: cleanEu + rd.guidance.length, lbl: `Bruksela (${cleanEu} aktów + ${rd.guidance.length} wytycznych)` },
+        { num: rd.plBills.length + rd.ministerial.length, lbl: 'Polska (ustawy, RM i rozp.)' },
+        { num: cleanCh.length, lbl: 'Ruchy regulacyjne (90 dni)' },
+        { num: rd.deadlines.length, lbl: 'Nadchodzące terminy 2027' },
+      ];
     } else {
       const watched = watchlist.map(uid => resolveWatchItem(uid)).filter(Boolean);
       const sigSet = new Set();
@@ -4758,69 +5009,118 @@ window.__BOOT_APP__ = function () {
           if (!sigSet.has(s.id)) { sigSet.add(s.id); signals.push(s); }
         }
       }
-      rows = watched.map(it => ({
+      if (isExec) signals = signals.slice(0, 2);
+      rows = watched.slice(0, isExec ? 10 : 40).map(it => ({
         tag: it.kind === 'eu' ? 'UE' : (it.kind === 'sec' ? 'UE Poziom 2' : (it.kind === 'wp' ? 'Wykaz RM' : (it.kind === 'min' ? `Rozp. ${it.org || 'PL'}` : 'Sejm RP'))),
-        code: it.code, d: it.date, t: it.title, st: it.stTxt,
-        url: it.ext ? it.href : `${location.origin}${location.pathname}${it.href}`,
+        code: it.code, d: it.date, t: isExec ? trunc(it.title, 130) : it.title, st: it.stTxt,
+        url: it.ext ? it.href : `https://${baseDomain}/${it.href}`,
       }));
+      const euCnt = watched.filter(i => i.kind === 'eu' || i.kind === 'sec').length;
+      const plCnt = watched.length - euCnt;
+      kpis = [
+        { num: watched.length, lbl: 'Obserwowanych spraw' },
+        { num: euCnt, lbl: 'Procedur i aktów UE' },
+        { num: plCnt, lbl: 'Spraw w Polsce (RM / Sejm)' },
+        { num: signals.length, lbl: 'Powiązanych sygnałów' },
+      ];
     }
 
+    const fmtCountdown = iso => {
+      const left = diffDays(TODAY, iso);
+      const cls = left <= 14 ? 'urgent' : (left <= 45 ? 'warn' : 'ok');
+      const txt = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : (left <= 45 ? `za ${left} dni` : `za ${Math.round(left / 30)} mies.`));
+      return `<span class="brief-cd ${cls}">${txt}</span>`;
+    };
+
+    let secNo = 1;
     return `<div class="view"><div class="wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: backLabel, href: backHref }, { label: 'Brief PDF' }])}
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: backLabel, href: backHref }, { label: 'Executive Brief PDF' }])}
       <div class="brief-bar no-print">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <a class="btn sm ${scope === 'przemysl' ? 'dark' : ''}" href="#/brief/przemysl">Przemysł</a>
-          <a class="btn sm ${scope === 'cyber' ? 'dark' : ''}" href="#/brief/cyber">Cyber</a>
-          <a class="btn sm ${scope === 'watch' ? 'dark' : ''}" href="#/brief/watch">Watchlista (${watchlist.length})</a>
+        <div class="brief-bar-left">
+          <a class="btn sm ${scope === 'przemysl' ? 'dark' : ''}" href="#/brief/przemysl${mode === 'full' ? '?mode=full' : ''}">Przemysł</a>
+          <a class="btn sm ${scope === 'cyber' ? 'dark' : ''}" href="#/brief/cyber${mode === 'full' ? '?mode=full' : ''}">Cyber</a>
+          <a class="btn sm ${scope === 'watch' ? 'dark' : ''}" href="#/brief/watch${mode === 'full' ? '?mode=full' : ''}">Watchlista (${watchlist.length})</a>
         </div>
-        <button type="button" class="btn dark sm" onclick="window.print()">Drukuj / Zapisz jako PDF</button>
+        <div class="brief-bar-right">
+          <div class="seg-group" role="group" aria-label="Format raportu">
+            <a class="seg-btn ${isExec ? 'on' : ''}" href="#/brief/${esc(scope)}">1 strona A4 (Executive)</a>
+            <a class="seg-btn ${!isExec ? 'on' : ''}" href="#/brief/${esc(scope)}?mode=full">Pełny raport</a>
+          </div>
+          <button type="button" class="btn dark sm" onclick="window.print()">Drukuj / Zapisz PDF</button>
+        </div>
       </div>
 
-      <article class="brief-sheet">
+      <article class="brief-sheet ${isExec ? 'compact' : ''}">
         <div class="brief-head">
           <div>
             <div class="brief-brand-row">
               ${SIGNA_LOGO_SVG}
               <div>
-                <div style="font-size:15px;font-weight:800;letter-spacing:-0.025em;color:var(--ink);line-height:1.1">${esc(CFG.brand || 'Signa')}</div>
-                <div class="mono xs" style="color:var(--brand);font-weight:700;letter-spacing:.02em">${esc(CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL')}</div>
+                <div class="brief-brand-name">${esc(CFG.brand || 'Signa')}</div>
+                <div class="brief-brand-sub">${esc(CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL')} · ${esc(baseDomain)}</div>
               </div>
             </div>
-            <h1 style="margin:2px 0 2px;font-size:21px;font-weight:800">${esc(title)}</h1>
-            <div class="xs muted">${esc(sub)}</div>
+            <h1 class="brief-doc-title">${esc(title)}</h1>
+            <div class="brief-doc-sub">${esc(sub)}</div>
           </div>
-          <div style="text-align:right">
-            <div class="mono xs muted">Stan prawny na dzień</div>
-            <div class="mono" style="font-weight:700;font-size:14px">${fmt(TODAY)}</div>
+          <div class="brief-meta-box">
+            <div class="brief-meta-k">Stan rejestrów</div>
+            <div class="brief-meta-v">${fmt(TODAY)}</div>
+            <div class="brief-meta-sub">${isExec ? 'Format: Executive 1-str. A4' : 'Format: Pełny raport A4'}</div>
           </div>
         </div>
 
+        ${kpis.length ? `<div class="brief-kpi-strip">
+          ${kpis.map(k => `<div class="brief-kpi"><div class="brief-kpi-num">${k.num}</div><div class="brief-kpi-lbl">${esc(k.lbl)}</div></div>`).join('')}
+        </div>` : ''}
+
         ${signals.length ? `<div class="brief-sec">
-          <h2>1. Sygnały krytyczne i weryfikacja redakcyjna</h2>
+          <div class="brief-sec-head">
+            <h2>${secNo++}. Sygnały krytyczne i ocena operacyjna</h2>
+            <span class="brief-sec-note">Weryfikacja redakcyjna + rejestry oficjalne</span>
+          </div>
           ${signals.map(s => `<div class="brief-sig-item ${esc(s.severity || 'info')}">
-            <div style="font-weight:800;font-size:13.5px">[${esc(s.tag)}] ${esc(s.title)} <span class="mono xs muted">(${fmt(s.date)})</span></div>
-            <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.45">${esc(s.summary)}</div>
-            ${s.action ? `<div style="font-size:12px;margin-top:4px"><b>Rekomendowany krok:</b> ${esc(s.action)}</div>` : ''}
+            <div class="brief-sig-top">
+              <div class="brief-sig-title"><span class="brief-sig-tag">${esc(s.tag)}</span>${esc(s.title)}</div>
+              <span class="brief-sig-date">${fmt(s.date)}</span>
+            </div>
+            <div class="brief-sig-sum">${esc(isExec ? trunc(s.summary, 285) : s.summary)}</div>
+            ${s.action ? `<div class="brief-sig-act"><b>Rekomendowane działanie:</b> ${esc(s.action)}</div>` : ''}
           </div>`).join('')}
         </div>` : ''}
 
         ${deadlines.length ? `<div class="brief-sec">
-          <h2>${signals.length ? '2.' : '1.'} Najbliższe twarde terminy i konsultacje (2027)</h2>
-          <table class="brief-tbl"><thead><tr><th style="width:92px">Termin</th><th style="width:95px">Obszar</th><th>Obowiązek / konsultacja</th><th style="width:120px">Typ</th></tr></thead><tbody>
-            ${deadlines.map(dl => `<tr><td class="mono">${fmt(dl.d)}</td><td><b>${esc(dl.tag)}</b></td><td><a href="${esc(dl.u)}" target="_blank" rel="noopener">${esc(dl.t)}</a></td><td class="xs muted">${esc(dl.kind)}</td></tr>`).join('')}
+          <div class="brief-sec-head">
+            <h2>${secNo++}. Najbliższe twarde terminy i konsultacje</h2>
+            <span class="brief-sec-note">Horyzont 2027 · kalendarz .ics w serwisie</span>
+          </div>
+          <table class="brief-tbl"><thead><tr><th style="width:84px">Termin</th><th style="width:94px">Obszar</th><th>Obowiązek / okno konsultacji</th><th style="width:78px;text-align:right">Pozostało</th></tr></thead><tbody>
+            ${deadlines.map(dl => `<tr>
+              <td class="mono" style="font-weight:700;white-space:nowrap">${fmt(dl.d)}</td>
+              <td><b>${esc(dl.tag)}</b><div class="brief-sub">${esc(dl.kind)}</div></td>
+              <td><a href="${esc(dl.u)}" target="_blank" rel="noopener">${esc(dl.t)}</a></td>
+              <td style="text-align:right">${fmtCountdown(dl.d)}</td>
+            </tr>`).join('')}
           </tbody></table>
         </div>` : ''}
 
         <div class="brief-sec">
-          <h2>${isRadar ? '3. Ostatnie zweryfikowane ruchy w rejestrach UE i PL' : 'Obserwowane sprawy na Twojej liście'}</h2>
-          ${rows.length ? `<table class="brief-tbl"><thead><tr><th style="width:86px">Data</th><th style="width:105px">Obszar</th><th style="width:110px">Sygnatura</th><th>Sprawa i aktualna zmiana</th></tr></thead><tbody>
-            ${rows.map(r => `<tr><td class="mono">${fmt(r.d)}</td><td><b>${esc(r.tag)}</b></td><td class="mono xs">${esc(r.code)}</td><td><a href="${esc(r.url)}" target="_blank" rel="noopener" style="font-weight:700">${esc(r.t)}</a><div class="xs muted">${esc(r.st)}</div></td></tr>`).join('')}
-          </tbody></table>` : `<p class="small muted">Twoja watchlista jest obecnie pusta. Dodaj sprawy przyciskiem „+ Obserwuj” lub wygeneruj gotowy <a class="ext-link" href="#/brief/przemysl">Brief: Przemysł</a> albo <a class="ext-link" href="#/brief/cyber">Brief: Cyber</a>.</p>`}
+          <div class="brief-sec-head">
+            <h2>${secNo++}. ${isRadar ? 'Najważniejsze zweryfikowane ruchy w rejestrach UE ↔ PL' : 'Obserwowane sprawy na Twojej liście'}</h2>
+            <span class="brief-sec-note">${isExec ? 'Wybrane kluczowe zmiany (bez decyzji indywidualnych)' : 'Pełna lista zweryfikowanych zmian'}</span>
+          </div>
+          ${rows.length ? `<table class="brief-tbl"><thead><tr><th style="width:80px">Data</th><th style="width:128px">Obszar i sygnatura</th><th>Akt / procedura i najnowsza zmiana</th></tr></thead><tbody>
+            ${rows.map(r => `<tr>
+              <td class="mono" style="white-space:nowrap">${fmt(r.d)}</td>
+              <td><div style="font-weight:700">${esc(r.tag)}</div><span class="brief-code">${esc(r.code)}</span></td>
+              <td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.t)}</a><div class="brief-sub">${esc(r.st)}</div></td>
+            </tr>`).join('')}
+          </tbody></table>` : `<p class="small muted">Twoja watchlista jest obecnie pusta. Dodaj sprawy przyciskiem „+ Obserwuj” lub wygeneruj gotowy <a class="ext-link" href="#/brief/przemysl">Executive Brief: Przemysł</a> albo <a class="ext-link" href="#/brief/cyber">Executive Brief: Cyber</a>.</p>`}
         </div>
 
-        <div style="margin-top:20px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <span>Signa · Źródła: EUR-Lex / CELLAR, Rejestr Komitologii KE, RegDel, Have Your Say, ENISA, EU AI Office, KPRM (WPLiP), RCL, Sejm RP, ELI (Dz.U./M.P.).</span>
-          <span>Dokument informacyjny — nie stanowi porady prawnej.</span>
+        <div class="brief-foot">
+          <span><b>${esc(CFG.brand || 'Signa')}</b> (${esc(baseDomain)}) · Źródła: EUR-Lex / CELLAR, Komitologia KE, RegDel, Have Your Say, ENISA, EU AI Office, KPRM (WPLiP), RCL, Sejm RP, ELI.</span>
+          <span>Kontakt: ${esc(contactMail)} · Materiał informacyjny, nie stanowi porady prawnej.</span>
         </div>
       </article>
     </div></div>`;
@@ -4844,7 +5144,7 @@ window.__BOOT_APP__ = function () {
       <p class="small muted" style="margin:0 0 10px">Kliknij „+ Obserwuj” na dowolnej sprawie albo dodaj gotowy pakiet:</p>
       <div style="display:flex;flex-direction:column;gap:6px">
         <button type="button" class="btn sm" onclick="window.__watchPreset('przemysl')">+ Pakiet Przemysł (PPWR · CBAM · ESPR · EUDR)</button>
-        <button type="button" class="btn sm" onclick="window.__watchPreset('cyber')">+ Pakiet Cyber (CRA · AI Act · KSC)</button>
+        <button type="button" class="btn sm" onclick="window.__watchPreset('cyber')">+ Pakiet Cyber (CRA · AI Act · NIS2 · DORA)</button>
       </div>
     </div>`}
     <hr class="side-divider">
@@ -4860,9 +5160,9 @@ window.__BOOT_APP__ = function () {
   window.__closeDrawer = () => { $('#overlay').classList.remove('open'); $('#drawer').classList.remove('open'); };
   window.__dlDocICS = () => downloadICS(window.__docICS || [], 'signa-terminy.ics');
   window.__dlRadarICS = () => downloadICS(window.__radarICS || [], 'signa-radar-2027.ics');
-  window.__dlOpenICS = () => downloadICS(D.openConsultations.map(o => ({ d: o.end, t: 'Koniec konsultacji KE: ' + o.t, u: o.u })), 'signa-konsultacje-ke.ics');
+  window.__dlOpenICS = () => downloadICS((D.openConsultations || []).filter(o => o.end && o.end >= TODAY).map(o => ({ d: o.end, t: 'Koniec konsultacji KE: ' + o.t, u: o.u })), 'signa-konsultacje-ke.ics');
   window.__dlCalOne = i => { const e = (window.__calList || D.calendar)[i]; if (e) downloadICS([e], `signa-termin-${e.d}.ics`); };
-  window.__dlCalAll = () => downloadICS(window.__calList || D.calendar, 'signa-kalendarz.ics');
+  window.__dlCalAll = () => downloadICS((window.__calList || D.calendar).filter(e => e.d && e.d >= TODAY), 'signa-kalendarz.ics');
 
   function route() {
     routeSeq++;
@@ -4871,21 +5171,52 @@ window.__BOOT_APP__ = function () {
     const [path, q] = h.split('?');
     const parts = path.split('/');
     const r = parts[0] || '';
+    const brand = CFG.brand || 'Signa';
+    let pageTitle = `${brand} · ${CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL'}`;
     let html = '';
     if (r === '') html = vLanding();
-    else if (r === 'radar') html = vRadar(parts[1] || 'przemysl');
-    else if (r === 'brief') html = vBrief(parts[1] || 'watch');
-    else if (r === 'projekty') html = vSearch(q);
-    else if (r === 'eu') html = vEU(parts.slice(1).join('/'));
-    else if (r === 'akt') html = vSecondaryAct(parts.slice(1).join('/'));
-    else if (r === 'wp') html = vWplip(parts.slice(1).join('/'));
-    else if (r === 'sejm') html = vSejm(parts.slice(1).join('/'));
-    else if (r === 'opoznienia') html = vOverdue(q);
-    else if (r === 'konsultacje') html = vConsult();
-    else if (r === 'kalendarz') html = vCalendar();
-    else if (r === 'zrodla') html = vSources();
-    else html = vLanding();
+    else if (r === 'radar') {
+      const slug = parts[1] === 'cyber' ? 'cyber' : 'przemysl';
+      pageTitle = `Radar: ${slug === 'cyber' ? 'Cyber & Produkty Cyfrowe' : 'Przemysł & Produkt'} · ${brand}`;
+      html = vRadar(slug, q);
+    } else if (r === 'brief') {
+      const sc = (parts[1] || 'watch').toLowerCase();
+      pageTitle = `Executive Brief PDF (${sc === 'przemysl' ? 'Przemysł' : (sc === 'cyber' ? 'Cyber' : 'Watchlista')}) · ${brand}`;
+      html = vBrief(sc, q);
+    } else if (r === 'projekty') {
+      pageTitle = `Wyszukiwarka spraw UE i PL · ${brand}`;
+      html = vSearch(q);
+    } else if (r === 'eu') {
+      const pid = decodeURIComponent(parts.slice(1).join('/'));
+      pageTitle = `${pid} · Procedura UE · ${brand}`;
+      html = vEU(parts.slice(1).join('/'));
+    } else if (r === 'akt') {
+      const aid = decodeURIComponent(parts.slice(1).join('/'));
+      pageTitle = `${aid} · Akt Poziomu 2 UE · ${brand}`;
+      html = vSecondaryAct(parts.slice(1).join('/'));
+    } else if (r === 'wp') {
+      const wid = decodeURIComponent(parts.slice(1).join('/'));
+      pageTitle = `${wid} · Wykaz prac RM · ${brand}`;
+      html = vWplip(parts.slice(1).join('/'));
+    } else if (r === 'sejm') {
+      const sid = decodeURIComponent(parts.slice(1).join('/'));
+      pageTitle = `Druk ${sid} · Sejm RP · ${brand}`;
+      html = vSejm(parts.slice(1).join('/'));
+    } else if (r === 'opoznienia') {
+      pageTitle = `Opóźnienia transpozycji i TSUE · ${brand}`;
+      html = vOverdue(q);
+    } else if (r === 'konsultacje') {
+      pageTitle = `Konsultacje KE i Komitologia · ${brand}`;
+      html = vConsult();
+    } else if (r === 'kalendarz') {
+      pageTitle = `Kalendarz terminów (.ics) · ${brand}`;
+      html = vCalendar();
+    } else if (r === 'zrodla') {
+      pageTitle = `Źródła danych, metodologia i RODO · ${brand}`;
+      html = vSources(q);
+    } else html = vLanding();
 
+    document.title = pageTitle;
     $('#app').innerHTML = html;
     window.scrollTo(0, 0);
     const navKey = r === 'radar'

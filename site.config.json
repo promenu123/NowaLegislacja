@@ -2,16 +2,17 @@
   "brand": "Signa",
   "tagline": "Radar regulacji technicznych · UE ↔ PL",
   "domain": "signaradar.pl",
-  "contactEmail": "",
+  "contactEmail": "kontakt@signaradar.pl",
   "operator": {
-    "name": "Signa (serwis otwartych danych legislacyjnych UE i RP)",
-    "address": "",
+    "name": "Jakub Kaczmara (Signa)",
+    "address": "ul. Skwerowa 38/4, 30-348 Kraków",
+    "email": "kontakt@signaradar.pl",
     "nip": ""
   },
   "alertsProvider": {
-    "status": "pilot_optin",
-    "webhookUrl": "",
-    "note": "Opcjonalnie wklej tutaj URL webhooka (np. Formspree / Tally / Google Apps Script), aby zapisy na alerty trafiały od razu do arkusza/CRM."
+    "status": "live_pilot",
+    "webhookUrl": "https://formsubmit.co/ajax/j.kaczmara@gmail.com",
+    "note": "Aktywny webhook FormSubmit (AJAX JSON) — zgłoszenia alertów z formularza na signaradar.pl trafiają bezpośrednio na e-mail operatora."
   },
   "aiProvider": {
     "enabled": false,

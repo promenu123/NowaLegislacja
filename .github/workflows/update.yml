@@ -28,20 +28,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Przywróć trwały cache (RCL / HYS) i poprzedni snapshot diffów
-        if: github.event_name != 'push'
+      - name: Przywróć trwały cache (RCL / HYS / najnowszy dataset) i poprzedni snapshot diffów
         uses: actions/cache@v4
         with:
           path: |
             data/rcl-id-cache.json
             data/hys-com-cache-v5.json
             data/snapshot-prev.json
-          key: legispulse-state-${{ github.run_id }}
+            data/dataset-latest.json
+          key: signa-state-${{ github.run_id }}
           restore-keys: |
+            signa-state-
             legispulse-state-
       - name: Pobierz świeże dane z oficjalnych API UE i RP (harmonogram / ręcznie)
         if: github.event_name != 'push'
-        run: node scripts/fetch-data.mjs
+        run: |
+          node scripts/fetch-data.mjs
+          cp data/dataset.json data/dataset-latest.json
+      - name: Użyj świeższego datasetu z harmonogramu przy szybkim pushu kodu
+        if: github.event_name == 'push'
+        run: |
+          node -e "
+            const fs = require('fs');
+            if (!fs.existsSync('data/dataset-latest.json')) process.exit(0);
+            const a = JSON.parse(fs.readFileSync('data/dataset.json','utf8')).generated || '';
+            const b = JSON.parse(fs.readFileSync('data/dataset-latest.json','utf8')).generated || '';
+            if (b > a) { fs.copyFileSync('data/dataset-latest.json','data/dataset.json'); console.log('Restored newer cron dataset:', b, '>', a); }
+          "
       - name: Zbuduj serwis statyczny
         run: node scripts/build.mjs
       - uses: actions/configure-pages@v5

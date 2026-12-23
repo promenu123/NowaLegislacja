@@ -145,7 +145,8 @@ function renderShell({ standalone }) {
         <div class="footer-col-h">Radary sektorowe</div>
         <a href="#/radar/przemysl">Przemysł &amp; Produkt</a>
         <a href="#/radar/cyber">Cyber &amp; Produkty Cyfrowe</a>
-        <a href="#/brief/watch">Brief PDF (Watchlista)</a>
+        <a href="#/brief/przemysl">Brief PDF: Przemysł</a>
+        <a href="#/brief/cyber">Brief PDF: Cyber</a>
       </div>
       <div class="footer-col">
         <div class="footer-col-h">Narzędzia i terminy</div>
@@ -155,9 +156,10 @@ function renderShell({ standalone }) {
         <a href="#/opoznienia">Opóźnienia i TSUE</a>
       </div>
       <div class="footer-col">
-        <div class="footer-col-h">Informacje</div>
+        <div class="footer-col-h">Informacje i kontakt</div>
         <a href="#/zrodla">Źródła i metodologia</a>
-        <a href="#/zrodla">Prywatność i RODO</a>
+        <a href="#/zrodla?sekcja=rodo">Prywatność i RODO</a>
+        ${config.contactEmail ? `<a href="mailto:${config.contactEmail}">${config.contactEmail}</a>` : ''}
       </div>
     </div>
   </footer>
@@ -209,6 +211,14 @@ const customDomain = String(config.domain || '').replace(/^https?:\/\//, '').rep
 if (customDomain && !customDomain.endsWith('.github.io')) {
   fs.writeFileSync(path.join(PUB, 'CNAME'), `${customDomain}\n`, 'utf8');
 }
+const baseOrigin = customDomain ? `https://${customDomain}` : 'https://signaradar.pl';
+const lastMod = (dataset.generated || new Date().toISOString()).slice(0, 10);
+fs.writeFileSync(path.join(PUB, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${baseOrigin}/sitemap.xml\n`, 'utf8');
+fs.writeFileSync(
+  path.join(PUB, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${baseOrigin}/</loc><lastmod>${lastMod}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n</urlset>\n`,
+  'utf8',
+);
 console.log('Built production site in', PUB);
 
 const idx = process.argv.indexOf('--standalone');
