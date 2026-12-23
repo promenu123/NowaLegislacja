@@ -1394,29 +1394,62 @@ window.__BOOT_APP__ = function () {
     if (msgEl) { msgEl.classList.remove('hide'); msgEl.style.color = 'var(--muted)'; msgEl.textContent = 'Przekazuję zgłoszenie do systemu alertów Signa…'; }
 
     let remoteOk = false;
-    const webhook = CFG.alertsProvider?.webhookUrl;
+    let timedOut = false;
+    const provider = CFG.alertsProvider || {};
+    const webhook = provider.webhookUrl;
     if (webhook) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => { timedOut = true; ctrl.abort(); }, 10000) : null;
       try {
+        const watchedTxt = watchlist.length ? watchlist.slice(0, 20).join(', ') : '(domyślny pakiet sektora)';
+        const isWeb3 = provider.type === 'web3forms' || /web3forms\.com/i.test(webhook);
+        const isFormspree = provider.type === 'formspree' || /formspree\.io/i.test(webhook);
+        const bodyObj = isWeb3 ? {
+          access_key: provider.accessKey || '',
+          subject: `Signa — nowe zgłoszenie alertów (${scope})`,
+          from_name: 'Signa Alerty',
+          replyto: email,
+          email,
+          zakres: scope,
+          czestotliwosc: payload.freq,
+          obserwowane: watchedTxt,
+          zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
+          zrodlo: location.href,
+          data_zgloszenia: payload.createdAt,
+        } : (isFormspree ? {
+          email,
+          _subject: `Signa — nowe zgłoszenie alertów (${scope})`,
+          zakres: scope,
+          czestotliwosc: payload.freq,
+          obserwowane: watchedTxt,
+          zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
+          zrodlo: location.href,
+          data_zgloszenia: payload.createdAt,
+        } : {
+          email,
+          _replyto: email,
+          _subject: `Signa — nowe zgłoszenie alertów (${scope})`,
+          _template: 'table',
+          _captcha: 'false',
+          zakres: scope,
+          czestotliwosc: payload.freq,
+          obserwowane: watchedTxt,
+          zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
+          zrodlo: location.href,
+          data_zgloszenia: payload.createdAt,
+        });
         const res = await fetch(webhook, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            email,
-            _replyto: email,
-            _subject: `Signa — nowe zgłoszenie alertów (${scope})`,
-            _template: 'table',
-            _captcha: 'false',
-            zakres: scope,
-            czestotliwosc: payload.freq,
-            obserwowane: watchlist.length ? watchlist.slice(0, 20).join(', ') : '(domyślny pakiet sektora)',
-            zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
-            zrodlo: location.href,
-            data_zgloszenia: payload.createdAt,
-          }),
+          signal: ctrl?.signal,
+          body: JSON.stringify(bodyObj),
         });
         const j = await res.json().catch(() => null);
         remoteOk = res.ok && (!j || j.success === true || j.success === 'true' || j.ok === true);
       } catch {}
+      finally {
+        if (timer) clearTimeout(timer);
+      }
     }
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = remoteOk ? 'Zapisano ✓' : origBtnText; }
     if (msgEl) {
@@ -1426,7 +1459,8 @@ window.__BOOT_APP__ = function () {
         msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}${freq ? ', ' + esc(freq.toLowerCase()) : ''}). Pierwsze podsumowanie wyślemy po weryfikacji zakresu — możesz też od razu pobrać <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">Brief PDF →</a>`;
       } else {
         msgEl.style.color = '#B45309';
-        msgEl.innerHTML = `Nie udało się teraz połączyć z serwerem wysyłki (zapisaliśmy kopię lokalnie w tej przeglądarce). Spróbuj ponownie albo napisz bezpośrednio na <a class="ext-link" href="mailto:${esc(contactMail)}?subject=${encodeURIComponent('Alerty Signa: ' + scope)}">${esc(contactMail)}</a>.`;
+        const reason = timedOut ? 'Bramka wysyłki nie odpowiedziała w 10 s' : 'Nie udało się teraz połączyć z serwerem wysyłki';
+        msgEl.innerHTML = `${reason} (kopia zgłoszenia została zapisana w przeglądarce). Spróbuj ponownie za chwilę albo wyślij zgłoszenie na <a class="ext-link" href="mailto:${esc(contactMail)}?subject=${encodeURIComponent('Alerty Signa: ' + scope)}&body=${encodeURIComponent('Proszę o włączenie alertów Signa dla zakresu: ' + scope + ' (' + payload.freq + ').\nMój adres: ' + email)}">${esc(contactMail)}</a>.`;
       }
     }
   }
