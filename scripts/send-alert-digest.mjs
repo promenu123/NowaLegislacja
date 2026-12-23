@@ -116,22 +116,23 @@ for (const c of allChg.sort((a, b) => String(b.d || '').localeCompare(String(a.d
   if (topMovements.length >= 5) break;
   if (!c.t || seenUid.has(c.uid || c.href)) continue;
   seenUid.add(c.uid || c.href);
-  let route = c.href ? (c.href.startsWith('#') ? '/' + c.href : c.href) : meta.radarPath;
+  let route = c.href ? (/^https?:\/\//i.test(c.href) ? c.href : (c.href.startsWith('#') ? '/' + c.href : c.href)) : meta.radarPath;
   if (!c.href && c.uid) {
     if (c.uid.startsWith('eu:')) route = `/#/eu/${encodeURIComponent(c.uid.slice(3))}`;
     else if (c.uid.startsWith('sec:')) route = `/#/akt/${encodeURIComponent(c.uid.slice(4))}`;
     else if (c.uid.startsWith('comit:')) route = `/#/akt/${encodeURIComponent(c.uid.slice(6))}`;
     else if (c.uid.startsWith('wp:')) route = `/#/wp/${encodeURIComponent(c.uid.slice(3))}`;
-    else if (c.uid.startsWith('sj:')) route = `/#/sejm/${encodeURIComponent(c.uid.slice(3))}`;
+    else if (c.uid.startsWith('sejm:')) route = `/#/sejm/${encodeURIComponent(c.uid.slice(5))}`;
   }
   const rawKind = c.changeLabel || ST_PL[c.st] || c.st || 'Aktualizacja rejestru';
+  const fullUrl = /^https?:\/\//i.test(route) ? route : `${SITE_URL}${route}`;
   topMovements.push({
     date: c.d,
     tag: (c.tags && c.tags[0]) || c.tag || 'UE / PL',
     code: c.code || '',
     title: c.t.length > 135 ? c.t.slice(0, 132).replace(/\s+\S*$/, '') + '…' : c.t,
     kind: rawKind,
-    url: `${SITE_URL}${route}`,
+    url: fullUrl,
   });
 }
 

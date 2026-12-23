@@ -14,6 +14,7 @@
  * 6. ALL Polish Sejm X kadencja processes + ELI links + pre-hydrated snapshot for 2026 & UE bills (0ms load, zero stuck spinners)
  * 7. Open Have Your Say consultations (with RODO-safe Polish org voices) & recent Comitology drafts
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -525,12 +526,16 @@ async function collectMinisterialAndGuidance() {
         if (seenMin.has(url) || seenMcNorm.has(normKey)) continue;
         seenMin.add(url);
         seenMcNorm.add(normKey);
+        const slugTail = rel.split('/').pop() || '';
+        const symMatch = title.match(/\(([A-Z]{1,4}\d+)\)\s*$/);
+        const slugHash = crypto.createHash('sha1').update(rel).digest('hex').slice(0, 8);
+        const uniqId = symMatch ? `mc-draft-${symMatch[1].toLowerCase()}-${slugHash}` : `mc-draft-${slugTail.slice(0, 20)}-${slugHash}`;
         ministerial.push({
-          id: 'mc-draft-' + rel.split('/').pop().slice(0, 40),
+          id: uniqId,
           sector: 'cyber',
           org: 'MC',
           kind: 'draft',
-          code: 'Projekt MC',
+          code: symMatch ? `Projekt MC (${symMatch[1]})` : 'Projekt MC',
           eli: '',
           t: title,
           d: '',
@@ -982,7 +987,8 @@ function buildSnapshotAndChangelog(dataset) {
   }
 
   const seenCh = new Set();
-  const deduped = [...liveDiffs, ...recentMoves]
+  const recentLiveDiffs = liveDiffs.filter(c => c.d && c.d >= cutoff90);
+  const deduped = [...recentLiveDiffs, ...recentMoves]
     .filter(c => { const k = `${c.sector}|${c.uid}|${c.d}|${c.changeType}`; return !seenCh.has(k) && seenCh.add(k); })
     .sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
@@ -1657,7 +1663,22 @@ async function main() {
       if (!s.proc && s.base && procByAct.has(s.base)) s.proc = procByAct.get(s.base);
     });
     dataset.secondaryActs = [...secMap.values()].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-    console.error(`  Secondary acts: +${addedSec} REACH/CLP/2020 (total ${dataset.secondaryActs.length}), refreshed CET dates on ${regToFix.length} RegDel items`);
+    // Ensure every parent EU procedure (including 2020 DORA, NIS2, Batteries, DSA, DMA, CER) has all matching secondaryActs in x.sec
+    let syncedSecLinks = 0;
+    for (const s of dataset.secondaryActs) {
+      const pid = s.proc || (s.base ? procByAct.get(s.base) : '');
+      if (pid && !s.proc) s.proc = pid;
+      if (pid && euMap.has(pid)) {
+        const euRec = euMap.get(pid);
+        if (!Array.isArray(euRec.sec)) euRec.sec = [];
+        const sid = s.id || s.c;
+        if (!euRec.sec.some(x => (x.id || x.c) === sid || (s.c && x.c === s.c))) {
+          euRec.sec.push({ id: sid, c: s.c, k: s.k, d: s.d || '', t: s.t || s.te || sid, te: s.te || '', st: s.st || '', ph: s.ph || '' });
+          syncedSecLinks++;
+        }
+      }
+    }
+    console.error(`  Secondary acts: +${addedSec} REACH/CLP/2020 (total ${dataset.secondaryActs.length}), synced ${syncedSecLinks} EU<->Sec links, refreshed CET dates on ${regToFix.length} RegDel items`);
 
     // 3. Refresh WPLiP CSV (strip POPRZEDNI TYTUŁ, decode HTML entities)
     console.error('[patch] 3/7 Refreshing WPLiP CSV...');

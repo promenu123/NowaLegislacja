@@ -102,17 +102,37 @@ window.__BOOT_APP__ = function () {
     const cut = str.slice(0, n - 1).replace(/\s+\S*$/, '').replace(/\s+(?:i|a|w|z|o|u|do|od|na|po|za|ze|we|dla|lub|oraz|czy|że|by|się)$/i, '').replace(/[,;:\-–]+$/, '').trimEnd();
     return (cut || str.slice(0, n - 1).trimEnd()) + '…';
   }
+  function splitSentencesPl(str) {
+    const out = [];
+    let start = 0;
+    const rx = /([.!?][”"')]*)\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ„"(])/g;
+    let m;
+    while ((m = rx.exec(str)) !== null) {
+      const endDot = m.index + 1;
+      const before = str.slice(Math.max(0, endDot - 12), endDot);
+      // Skip Polish abbreviations (r., art., ust., poz., nr., np., m.in., zał., rozp., dyr.) and numeric dates/ordinals unless closing quote follows
+      const hasCloseQuote = /[”"')]$/.test(m[1]);
+      if (!hasCloseQuote && /(?:\b(?:r|art|ust|poz|nr|np|pkt|lit|dn|ok|tzw|tj|ws|ds|dr|prof|gen|m\.in|dot|zm|zał|rozp|dyr|wyd|tys|mln|mld)\.|(?:^|[\s(„])\d{1,2}\.)$/i.test(before)) {
+        continue;
+      }
+      out.push(str.slice(start, m.index + m[1].length).trim());
+      start = m.index + m[0].length;
+    }
+    const tail = str.slice(start).trim();
+    if (tail) out.push(tail);
+    return out;
+  }
   function truncSentences(s, maxLen) {
     const str = String(s || '').trim();
     if (str.length <= maxLen) return str;
-    const sentences = str.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) || [str];
+    const sentences = splitSentencesPl(str);
     let acc = '';
     for (const sent of sentences) {
-      const next = (acc ? acc + ' ' : '') + sent.trim();
+      const next = (acc ? acc + ' ' : '') + sent;
       if (next.length <= maxLen || !acc) acc = next;
       else break;
     }
-    return acc.length <= maxLen + 60 ? acc : trunc(str, maxLen);
+    return acc.length <= maxLen + 80 ? acc : trunc(str, maxLen);
   }
   function norm(s) {
     return String(s || '').toLowerCase()
@@ -835,7 +855,7 @@ window.__BOOT_APP__ = function () {
           return { txt: `Opublikowane · wejście ${fmt(eifDates[0])}`, dot: 'blue', open: true };
         }
         if (futureApp.length) {
-          return { txt: `${pastApp.length ? 'Obowiązuje etapowo · od ' : 'Opublikowane · stosowanie od '}${fmt(futureApp[0])}`, dot: 'blue', open: true };
+          return { txt: pastApp.length ? `Obowiązuje (kolejny etap ${fmt(futureApp[0])})` : `Opublikowane · stosowanie od ${fmt(futureApp[0])}`, dot: pastApp.length ? 'green' : 'blue', open: true };
         }
         if (futureEif.length && !pastApp.length) {
           return { txt: `Opublikowane · stosowanie od ${fmt(futureEif[0])}`, dot: 'blue', open: true };
@@ -1347,8 +1367,11 @@ window.__BOOT_APP__ = function () {
   async function handleAlertSubmit(form, scopeLabel) {
     const email = (form.querySelector('input[type="email"]')?.value || '').trim();
     const consent = !!form.querySelector('input[type="checkbox"]')?.checked;
+    const freq = (form.querySelector('select[name="freq"]')?.value || '').trim();
     const msgEl = form.querySelector('.alert-msg');
     const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn && !submitBtn.dataset.orig) submitBtn.dataset.orig = submitBtn.textContent.trim();
+    const origBtnText = submitBtn?.dataset.orig || 'Zapisz na alerty';
     if (!email || !consent) {
       if (msgEl) { msgEl.classList.remove('hide'); msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Podaj służbowy adres e-mail i zaznacz zgodę na kontakt.'; }
       return;
@@ -1359,6 +1382,7 @@ window.__BOOT_APP__ = function () {
     const payload = {
       email,
       scope,
+      freq: freq || 'Raz w tygodniu',
       watched: watchlist.slice(0, 20),
       consentPkeRodo: true,
       createdAt: new Date().toISOString(),
@@ -1366,7 +1390,7 @@ window.__BOOT_APP__ = function () {
     alertSubs = [payload, ...alertSubs.filter(x => !(x.email === email && x.scope === scope))].slice(0, 15);
     try { localStorage.setItem(ALERT_STORE_KEY, JSON.stringify(alertSubs)); } catch {}
 
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Wysyłanie zgłoszenia…'; }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Wysyłanie…'; }
     if (msgEl) { msgEl.classList.remove('hide'); msgEl.style.color = 'var(--muted)'; msgEl.textContent = 'Przekazuję zgłoszenie do systemu alertów Signa…'; }
 
     let remoteOk = false;
@@ -1383,6 +1407,7 @@ window.__BOOT_APP__ = function () {
             _template: 'table',
             _captcha: 'false',
             zakres: scope,
+            czestotliwosc: payload.freq,
             obserwowane: watchlist.length ? watchlist.slice(0, 20).join(', ') : '(domyślny pakiet sektora)',
             zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
             zrodlo: location.href,
@@ -1393,12 +1418,12 @@ window.__BOOT_APP__ = function () {
         remoteOk = res.ok && (!j || j.success === true || j.success === 'true' || j.ok === true);
       } catch {}
     }
-    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = remoteOk ? 'Zapisano ✓' : 'Zapisz na alerty'; }
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = remoteOk ? 'Zapisano ✓' : origBtnText; }
     if (msgEl) {
       msgEl.classList.remove('hide');
       if (remoteOk) {
         msgEl.style.color = 'var(--green)';
-        msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}). Pierwsze podsumowanie wyślemy po weryfikacji zakresu — możesz też od razu pobrać <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">Brief PDF →</a>`;
+        msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}${freq ? ', ' + esc(freq.toLowerCase()) : ''}). Pierwsze podsumowanie wyślemy po weryfikacji zakresu — możesz też od razu pobrać <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">Brief PDF →</a>`;
       } else {
         msgEl.style.color = '#B45309';
         msgEl.innerHTML = `Nie udało się teraz połączyć z serwerem wysyłki (zapisaliśmy kopię lokalnie w tej przeglądarce). Spróbuj ponownie albo napisz bezpośrednio na <a class="ext-link" href="mailto:${esc(contactMail)}?subject=${encodeURIComponent('Alerty Signa: ' + scope)}">${esc(contactMail)}</a>.`;
@@ -1602,6 +1627,125 @@ window.__BOOT_APP__ = function () {
         ${dtText ? `<div class="pdt">${esc(dtText)}</div>` : ''}
         ${linkHtml}
       </div>`;
+    }).join('')}</div>`;
+  }
+
+  function renderStepTrackVertical(steps) {
+    return `<div class="vpath" role="list" aria-label="Ścieżka legislacyjna — oś pionowa">${steps.map(s => {
+      const node = s.s === 'done' ? '✓'
+        : (s.s === 'sen-back' ? '↩'
+        : (s.s === 'amend' ? '!'
+        : (s.s === 'late' ? '!'
+        : (s.s === 'na' ? '–' : s.idx))));
+      const dtText = /^\d{4}-\d{2}-\d{2}$/.test(s.d || '') ? fmt(s.d) : (s.d || '');
+      const linkHtml = s.url
+        ? `<a class="vstep-link" href="${esc(s.url)}" ${s.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(s.linkLabel || 'Dokument')} ${s.ext ? '↗' : '→'}</a>`
+        : '';
+      return `<div class="vstep ${s.s}" role="listitem">
+        <div class="vnode" aria-hidden="true">${node}</div>
+        <div class="vstep-body">
+          <div class="vstep-main">
+            <div class="vstep-head">
+              <span class="vstep-nm">${esc(s.n)}</span>
+              ${dtText ? `<span class="vstep-dt">${esc(dtText)}</span>` : ''}
+            </div>
+            ${s.meta ? `<div class="vstep-meta">${esc(s.meta)}</div>` : ''}
+          </div>
+          ${linkHtml}
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  let pathModePref = 'horizontal';
+  try { pathModePref = localStorage.getItem('signa_path_mode') || 'horizontal'; } catch {}
+  window.__setPathMode = (btn, mode) => {
+    pathModePref = mode === 'vertical' ? 'vertical' : 'horizontal';
+    try { localStorage.setItem('signa_path_mode', pathModePref); } catch {}
+    const sec = btn.closest('.ed-sec');
+    if (!sec) return;
+    sec.querySelectorAll('.path-mode-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === pathModePref));
+    sec.querySelectorAll('.track-horiz').forEach(el => el.classList.toggle('hide', pathModePref !== 'horizontal'));
+    sec.querySelectorAll('.track-vert').forEach(el => el.classList.toggle('hide', pathModePref !== 'vertical'));
+  };
+
+  function renderPathSection({ num = '01', title = 'Ścieżka legislacyjna', regBarHtml = '', tracks = [], footHtml = '', pipeId = '' }) {
+    const mode = pathModePref === 'vertical' ? 'vertical' : 'horizontal';
+    return `<section class="ed-sec">
+      <div class="ed-sec-head">
+        <div class="ed-sec-title"><span class="ed-num">${esc(num)}</span><h2>${esc(title)}</h2></div>
+        <div class="seg-group no-print" role="group" aria-label="Układ ścieżki">
+          <button type="button" class="seg-btn path-mode-btn ${mode === 'horizontal' ? 'on' : ''}" data-mode="horizontal" onclick="window.__setPathMode(this,'horizontal')">Ścieżka pozioma</button>
+          <button type="button" class="seg-btn path-mode-btn ${mode === 'vertical' ? 'on' : ''}" data-mode="vertical" onclick="window.__setPathMode(this,'vertical')">Oś pionowa</button>
+        </div>
+      </div>
+      <div class="atoz-card" style="margin-top:0">
+        ${regBarHtml}
+        ${tracks.map((tr, i) => `<div class="track-block" ${i === 0 ? 'style="margin-top:0;padding-top:0;border-top:0"' : ''}>
+          ${tr.title || tr.note ? `<div class="track-head">
+            <span class="track-title ${tr.eu ? 'eu' : ''}">${esc(tr.title || '')}</span>
+            ${tr.note ? `<span class="track-note">${esc(tr.note)}</span>` : ''}
+          </div>` : ''}
+          <div ${pipeId && i === 0 ? `id="${esc(pipeId)}"` : ''}>
+            <div class="track-horiz ${mode === 'horizontal' ? '' : 'hide'}">${renderStepTrack(tr.steps)}</div>
+            <div class="track-vert ${mode === 'vertical' ? '' : 'hide'}">${renderStepTrackVertical(tr.steps)}</div>
+          </div>
+        </div>`).join('')}
+        ${footHtml ? `<div class="atoz-foot">${footHtml}</div>` : ''}
+      </div>
+    </section>`;
+  }
+
+  function renderVerdictCard({ tone = '', status = '', statusId = '', sub = '', subId = '', facts = [] }) {
+    return `<div class="verdict-card">
+      <div class="verdict-top">
+        <div>
+          <div class="verdict-k ${esc(tone)}"><span class="verdict-dot" aria-hidden="true"></span>Etap bieżący</div>
+          <div class="verdict-v" ${statusId ? `id="${esc(statusId)}"` : ''}>${esc(status)}</div>
+        </div>
+        ${sub ? `<div class="verdict-sub" ${subId ? `id="${esc(subId)}"` : ''}>${esc(sub)}</div>` : ''}
+      </div>
+      ${facts.length ? `<div class="verdict-facts">
+        ${facts.map(f => `<div class="verdict-fact">
+          <div class="verdict-fk">${esc(f.k)}</div>
+          <div class="verdict-fv" ${f.vid ? `id="${esc(f.vid)}"` : ''} title="${esc(f.v)}">${esc(f.v)}</div>
+          <div class="verdict-fs" ${f.sid ? `id="${esc(f.sid)}"` : ''}>${f.sHtml != null ? f.sHtml : esc(f.s || '')}</div>
+        </div>`).join('')}
+      </div>` : ''}
+    </div>`;
+  }
+
+  function renderRadarSignalsV2(list, openId = '') {
+    if (!list || !list.length) return '';
+    return `<div class="ed-sig-list">${list.map(sig => {
+      const sev = sig.severity || 'info';
+      const sevLbl = sev === 'critical' ? 'Pilne' : (sev === 'warn' ? 'Termin' : 'Nowe');
+      const isOpen = !!(openId && sig.id === openId);
+      const shortSum = truncSentences(sig.summary || '', 190);
+      const hasMoreSum = shortSum.length < String(sig.summary || '').trim().length;
+      return `<article class="ed-sig ${esc(sev)}" data-sig-id="${esc(sig.id || '')}">
+        <div class="ed-sig-meta">
+          <div class="ed-sig-meta-l">
+            <span class="ed-sev"><span class="ed-sev-dot" aria-hidden="true"></span>${sevLbl}</span>
+            <span class="muted">·</span>
+            <span class="ed-sig-tag">${esc(sig.tag || 'Sygnał')}</span>
+          </div>
+          <span class="mono xs muted">${fmt(sig.date)}</span>
+        </div>
+        <h3 class="ed-sig-title">${esc(sig.title)}</h3>
+        <p class="ed-sig-sum">${esc(shortSum)}</p>
+        ${sig.action ? `<div class="ed-sig-act"><b>Zalecenie:</b> ${esc(sig.action)}</div>` : ''}
+        <details class="ed-sig-more" ${isOpen ? 'open' : ''}>
+          <summary>Szczegóły i źródła (${(sig.sources || []).length})</summary>
+          <div class="ed-sig-more-body">
+            ${hasMoreSum ? `<p>${esc(sig.summary)}</p>` : ''}
+            <div class="sig-links">
+              ${(sig.sources || []).map(src => `<a class="ext-link" href="${esc(src.url)}" target="_blank" rel="noopener">${esc(src.label)} ${ICO_EXT}</a>`).join('')}
+              ${sig.checked ? `<span class="mono xs muted">Zweryfikowano: ${fmt(sig.checked)}</span>` : ''}
+            </div>
+          </div>
+        </details>
+      </article>`;
     }).join('')}</div>`;
   }
 
@@ -1878,17 +2022,20 @@ window.__BOOT_APP__ = function () {
   /* ---------- VIEW 2: FULL BILINGUAL SEARCH (#/projekty) — UNIFIED DROPDOWN FILTERS ---------- */
   function vSearch(qStr) {
     const params = new URLSearchParams(qStr || '');
-    if (params.has('q')) searchState.q = params.get('q') || '';
-    if (params.has('scope')) searchState.scope = params.get('scope') || 'all';
-    if (params.has('stage')) searchState.stage = params.get('stage') || '';
-    else if (params.get('open') === '1') searchState.stage = 'open';
-    else if (qStr) searchState.stage = '';
-    if (params.has('type')) searchState.actType = params.get('type') || '';
-    if (params.has('year')) searchState.year = params.get('year') || '';
-    if (params.has('sort')) searchState.sort = params.get('sort') || 'newest';
-    else if (params.get('q')) searchState.sort = 'relevance';
-    searchState.org = params.get('org') || '';
-    searchState.dg = params.get('dg') || '';
+    if (qStr) {
+      searchState.q = params.get('q') || '';
+      searchState.scope = params.get('scope') || 'all';
+      searchState.stage = params.get('stage') || (params.get('open') === '1' ? 'open' : '');
+      searchState.actType = params.get('type') || '';
+      searchState.year = params.get('year') || '';
+      searchState.sort = params.get('sort') || (searchState.q ? 'relevance' : 'newest');
+      searchState.org = params.get('org') || '';
+      searchState.dg = params.get('dg') || '';
+      searchState.limit = 25;
+    } else {
+      searchState.org = '';
+      searchState.dg = '';
+    }
 
     const secTotal = (D.secondaryActs || []).length + comitNormalized.length;
     const totalAll = ALL.length;
@@ -2156,7 +2303,15 @@ window.__BOOT_APP__ = function () {
     const linkedCj = (x.cj || []).map(i => D.infringements[i]).filter(Boolean);
     const actNum = x.act ? actHuman(x.act).split(' ').pop() : null;
     const linkedComit = comitNormalized.filter(c => c.proc === x.id || (actNum && c.base.includes(actNum)));
-    const secActs = x.sec || [];
+    const secSeen = new Set();
+    const secActs = [];
+    for (const sa of [...(x.sec || []), ...(D.secondaryActs || []).filter(s => (x.act && s.base === x.act) || s.proc === x.id)]) {
+      const k = sa.id || sa.c;
+      if (!k || secSeen.has(k)) continue;
+      secSeen.add(k);
+      secActs.push(sa);
+    }
+    secActs.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
     // P0-1: Pair Polish WPLiP and Sejm records ONLY via authoritative links (wp.sj === sj.n, sj.wp === wp.n, or identical direct RCL URL).
     // Never stitch unrelated WPLiP and Sejm records into one linear Franken-track — render unlinked processes as parallel sub-tracks!
@@ -2251,7 +2406,7 @@ window.__BOOT_APP__ = function () {
         } else if (hasFutureApp) {
           s = 'cur';
           meta = pastAppDates.length
-            ? `Weszło w życie · stosowanie etapowe od ${fmt(nextFutureApp)}`
+            ? `Stosowane od ${fmt(pastAppDates[0])} · kolejny etap ${fmt(nextFutureApp)}`
             : `Weszło w życie · stosowanie od ${fmt(nextFutureApp)}`;
           d = nextFutureApp;
         } else if (appVerified) {
@@ -2674,88 +2829,122 @@ window.__BOOT_APP__ = function () {
       (isDir && x.act && eurlexNimUrl) ? { url: eurlexNimUrl, label: 'EUR-Lex NIM (PL)' } : null,
     ]);
 
-    return `<div class="view"><div class="wrap">
+    const euVerdictTone = (isLate || linkedCj.length) ? 'critical' : (isPartialLate ? 'warn' : (st.dot === 'green' ? 'ok' : ''));
+    const euTracks = [
+      { title: trackEuTitle, note: `Procedura ${x.id}`, eu: true, steps: trackEu },
+      ...plBlocks.map(blk => ({ title: blk.title, note: blk.note, eu: false, steps: blk.steps })),
+    ];
+    const euFootHtml = `<span><b>Ostatni krok:</b> ${esc(lastSummary)}${isWithdrawn ? ` Wniosek wycofany przez KE${wdwEv?.[0] ? ' (' + fmt(wdwEv[0]) + ')' : ''}.` : (isRejected ? ' Procedura zakończona bez przyjęcia.' : (directRegNoPl ? (hasOJ ? (eifFuture ? ` Wejście w życie ${fmt(eifFirst)} (vacatio legis).` : (hasFutureApp ? (pastAppDates.length ? ` Stosowane od ${fmt(pastAppDates[0])}; kolejny etap: ${fmt(nextFutureApp)}.` : ` Weszło w życie (${fmt(eifFirst)}); stosowanie od ${fmt(nextFutureApp)}.`) : (appVerified ? ` Stosowanie bezpośrednie od ${fmt(appDates[appDates.length - 1])}.` : ' Sprawdź datę stosowania w EUR-Lex.'))) : ' Po Dz.Urz. UE obowiązuje bezpośrednio w Polsce.') : ''))}${inSecondReading && !hasOJ && !isWithdrawn && !isRejected ? ' <span class="muted">(II czytanie · art. 294 ust. 7 TFUE: 3+1 mies., w PE wymagane 361 z 720 głosów.)</span>' : ''}${isLate ? ` <span style="color:var(--red);font-weight:700">Brak zgłoszeń NIM po terminie ${fmt(dl)} (${diffDays(dl, TODAY)} dni temu).</span>` : (isPartialLate ? ` <span style="color:#8A530B;font-weight:700">Minął termin częściowy (${fmt(dli.dlFirstPast)}); kolejny: ${fmt(dli.dlNextFuture)}.</span>` : '')}</span>${anyPingPong ? '<span class="pingpong-note">↩ Wróciła z Senatu do Sejmu z uwagami</span>' : ''}`;
+
+    const euDocsPrimary = [
+      eurlexAct ? { t: `Opublikowany tekst aktu (${actHuman(x.act)})`, m: 'EUR-Lex · Dz.Urz. UE (wersja PL)', u: eurlexAct, b: 'EUR-Lex' } : null,
+      { t: `Wniosek Komisji Europejskiej (${comHuman(x.com)})`, m: 'EUR-Lex · tekst wniosku', u: eurlexProp, b: 'EUR-Lex' },
+      hasUniqueCouncilPdf ? { t: `${councilDocLabel} — ${x.cdoc}`, m: 'Rada UE · plik PDF', u: consiliumPdfUrl(x.cdoc), b: 'PDF' } : null,
+      hasUniqueTriPdf && (!hasUniqueCouncilPdf || x.tdoc !== x.cdoc) ? { t: `Tekst porozumienia — ${x.tdoc}`, m: 'Rada UE · plik PDF', u: consiliumPdfUrl(x.tdoc), b: 'PDF' } : null,
+      hys ? { t: `Konsultacje publiczne #${hys.id} (${hys.fb ? hys.fb.toLocaleString('pl-PL') + ' opinii' : 'Have Your Say'})`, m: hys.t, u: hysUrl(hys.id, L_LO), b: 'HYS' } : null,
+      ltUrl ? { t: `Karta procedury ${x.id} w EU Law Tracker`, m: 'Oficjalny rejestr międzyinstytucjonalny UE', u: ltUrl, b: 'Rejestr' } : null,
+      oeil ? { t: `Karta procedury ${x.id} w OEIL (Parlament UE)`, m: 'Posiedzenia komisji, poprawki i głosowania PE', u: oeil, b: 'OEIL' } : null,
+    ].filter(Boolean);
+
+    const secTotalCnt = secActs.length + linkedComit.length;
+    let euSecNo = 1;
+    const nextSec = () => String(euSecNo++).padStart(2, '0');
+
+    return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: x.id }])}
-      <div class="doc-head" style="padding-top:14px">
-        <div class="doc-top-bar" style="margin-top:0">
-          <div class="doc-ids">UNIA EUROPEJSKA · ${esc(x.id)} · ${esc(comHuman(x.com))}${x.act ? ' · ' + esc(actHuman(x.act)) : ''}</div>
-          <div class="filter-group">
-            ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Terminy (.ics)</button>` : ''}
-            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
-          </div>
-        </div>
-        ${renderDocTitle(x.t, 'Tytuł oryginalny (EN)', altTitle)}
-
-        <!-- 4 ALIGNED SUMMARY CARDS -->
-        <div class="sum-cards">
-          <div class="scard ${hys ? 'accent' : ''}">
-            <div class="scard-k">Konsultacje KE (Have Your Say)</div>
-            <div class="scard-v">${hys ? (hys.st === 'OPEN' ? `Otwarte do ${fmt(hys.ce)}` : `${hys.fb ? hys.fb.toLocaleString('pl-PL') + ' opinii' : 'Zarejestrowana inicjatywa'}`) : 'Brak w Have Your Say'}</div>
-            <div class="scard-s">${hys ? `<a href="${esc(hysUrl(hys.id, L_LO))}" target="_blank" rel="noopener">Karta konsultacji #${hys.id} ${ICO_EXT}</a>` : 'Brak osobnych konsultacji dla tego wniosku.'}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">Charakter i procedura</div>
-            <div class="scard-v">${esc(nature.label)}</div>
-            <div class="scard-s">${esc(pm.short)}</div>
-          </div>
-          <div class="scard ${isLate || isPartialLate || linkedCj.length ? 'warn' : ''}">
-            <div class="scard-k">Etap bieżący</div>
-            <div class="scard-v">${esc(st.txt)}</div>
-            <div class="scard-s">Ostatni ruch: ${fmt(latestDate)}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">Kto prowadzi</div>
-            <div class="scard-v">${esc(hys?.dg ? dgName(hys.dg) : (pm.tp === 'NLE' && !lastEP ? 'Komisja i Rada UE' : 'Komisja, PE i Rada UE'))}</div>
-            <div class="scard-s">${secActs.length + linkedComit.length ? `<a href="javascript:void(0)" onclick="document.getElementById('eu-sec')?.scrollIntoView({behavior:'smooth'})">Akty delegowane i wykonawcze (${secActs.length + linkedComit.length}) ↓</a>` : `Procedura ${esc(x.id)}`}</div>
-          </div>
-        </div>
-
-        ${renderSignalsForUid(uid)}
-
-        <!-- TREATY-ACCURATE ADAPTIVE STEPPER -->
-        <div class="atoz-card">
-          ${euRegBarHtml}
-          <div class="track-block">
-            <div class="track-head">
-              <span class="track-title eu">${esc(trackEuTitle)}</span>
-              <span class="track-note">Procedura ${esc(x.id)}</span>
+      <div class="ed-stack">
+        <section class="ed-hero">
+          <div class="doc-top-bar" style="margin-top:0">
+            <div class="doc-ids">UE · ${esc(x.id)} · ${esc(comHuman(x.com))}${x.act ? ' · ' + esc(actHuman(x.act)) : ''}</div>
+            <div class="filter-group">
+              ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Terminy .ics</button>` : ''}
+              <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
             </div>
-            ${renderStepTrack(trackEu)}
           </div>
+          ${renderDocTitle(x.t, 'Tytuł oryginalny (EN)', altTitle)}
 
-          ${plBlocks.map(blk => `<div class="track-block">
-            <div class="track-head">
-              <span class="track-title">${esc(blk.title)}</span>
-              <span class="track-note">${esc(blk.note)}</span>
-            </div>
-            ${renderStepTrack(blk.steps)}
-          </div>`).join('')}
+          ${renderVerdictCard({
+            tone: euVerdictTone,
+            status: st.txt,
+            sub: `Ostatni ruch: ${fmt(latestDate)}`,
+            facts: [
+              { k: 'Forma aktu', v: nature.label, s: isReg ? 'stosowanie bezpośrednie' : (isDir ? 'wymaga polskiej ustawy' : 'akt UE') },
+              { k: 'Procedura', v: pm.short, s: pm.tp === 'COD' ? 'art. 294 TFUE' : (pm.tp === 'BUD' ? 'art. 314 TFUE' : pm.tp) },
+              {
+                k: 'Prowadzący',
+                v: hys?.dg ? dgName(hys.dg) : (pm.tp === 'NLE' && !lastEP ? 'Komisja i Rada UE' : 'Komisja, PE i Rada UE'),
+                sHtml: hys ? `<a href="${esc(hysUrl(hys.id, L_LO))}" target="_blank" rel="noopener">${hys.st === 'OPEN' ? `Konsultacje do ${fmt(hys.ce)}` : (hys.fb ? hys.fb.toLocaleString('pl-PL') + ' opinii HYS' : `Have Your Say #${hys.id}`)} ↗</a>` : (secTotalCnt ? `<a href="javascript:void(0)" onclick="document.getElementById('eu-sec')?.scrollIntoView({behavior:'smooth'})">${plPlural(secTotalCnt, 'akt wykonawczy', 'akty wykonawcze', 'aktów wykonawczych')} ↓</a>` : `Procedura ${esc(x.id)}`),
+              },
+            ],
+          })}
+          ${renderSignalsForUid(uid)}
+        </section>
 
-          <div class="atoz-foot">
-            <span><b>Ostatni krok:</b> ${esc(lastSummary)}${isWithdrawn ? ` Wniosek wycofany przez Komisję Europejską${wdwEv?.[0] ? ' (' + fmt(wdwEv[0]) + ')' : ''} — dalsze etapy nie dotyczą.` : (isRejected ? ' Procedura zakończona bez przyjęcia aktu.' : (directRegNoPl ? (hasOJ ? (eifFuture ? ` Rozporządzenie opublikowane w Dz.Urz. UE — wejdzie w życie ${fmt(eifFirst)} (vacatio legis).` : (hasFutureApp ? ` Rozporządzenie weszło w życie (${fmt(eifFirst)}), lecz pełne stosowanie następuje etapowo (kolejny termin: ${fmt(nextFutureApp)}).` : (appVerified ? ` Rozporządzenie weszło w życie i stosuje się bezpośrednio w całej UE (data stosowania: ${fmt(appDates[appDates.length - 1])}).` : ' Rozporządzenie weszło w życie (sprawdź datę stosowania poszczególnych przepisów w tekście aktu w EUR-Lex).'))) : ' Po publikacji w Dz.Urz. UE rozporządzenie będzie obowiązywać w Polsce bezpośrednio.') : ''))}${inSecondReading && !hasOJ && !isWithdrawn && !isRejected ? ' <span class="muted">(II czytanie · art. 294 ust. 7 TFUE: termin 3+1 mies., w PE wymagana bezwzględna większość 361 z 720 posłów do poprawek lub odrzucenia.)</span>' : ''}${isLate ? ` <span style="color:var(--red);font-weight:700">Brak zgłoszeń NIM po terminie ${fmt(dl)} (${diffDays(dl, TODAY)} dni temu).</span>` : (isPartialLate ? ` <span style="color:#8A530B;font-weight:700">Minął wcześniejszy termin częściowy (${fmt(dli.dlFirstPast)}) przy braku zgłoszeń NIM; kolejny termin: ${fmt(dli.dlNextFuture)}.</span>` : '')}</span>
-            ${anyPingPong ? '<span class="pingpong-note">↩ Ustawa była w Senacie i wróciła do Sejmu z uwagami</span>' : ''}
+        ${linkedCj.length ? `<div class="box alert small"><b>Skarga Komisji Europejskiej przeciwko Polsce w TSUE:</b> ${linkedCj.map(c => `<a class="ext-link" href="${esc(c.url)}" target="_blank" rel="noopener"><b>${esc(c.caseNo)}</b> (${fmt(c.date)}) ${ICO_EXT}</a>`).join(', ')}</div>` : ''}
+
+        ${renderPathSection({
+          num: nextSec(),
+          title: 'Ścieżka legislacyjna',
+          regBarHtml: euRegBarHtml,
+          tracks: euTracks,
+          footHtml: euFootHtml,
+        })}
+
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>W skrócie</h2></div>
+            ${hys ? '<span class="xs muted">Have Your Say · KE</span>' : '<span class="xs muted">EUR-Lex</span>'}
           </div>
-        </div>
-      </div>
-
-      ${linkedCj.length ? `<div class="box alert mb-2 small"><b>Skarga Komisji Europejskiej przeciwko Polsce w TSUE:</b> ${linkedCj.map(c => `<a class="ext-link" href="${esc(c.url)}" target="_blank" rel="noopener"><b>${esc(c.caseNo)}</b> (${fmt(c.date)}) ${ICO_EXT}</a>`).join(', ')}</div>` : ''}
-
-      <div class="detail-grid">
-        <div>
-          <section class="dsec">
-            <div class="dsec-head"><h2>Opis projektu</h2>${hys ? '<span class="xs muted">Oficjalne streszczenie KE (Have Your Say)</span>' : ''}</div>
+          <div class="ed-prose">
             ${hys?.sum
               ? renderDescription(hys.sum, hysUrl(hys.id, L_LO), 'Pełny opis w Have Your Say')
-              : renderDescription(`Akt w procedurze ${x.id} (${pm.label}, ${comHuman(x.com)}, złożony ${fmt(propDate)}). ${nature.note}. Pełny tekst oraz uzasadnienie dostępne są w oficjalnym rejestrze EUR-Lex.`, eurlexAct || eurlexProp, 'Otwórz pełny tekst w EUR-Lex')}
-            ${hys ? `<p class="xs muted mt-1" style="margin-bottom:0">Pakiet konsultacyjny Have Your Say: <b>${esc(hys.t)}</b> (#${hys.id}).</p>` : ''}
-          </section>
+              : renderDescription(`Akt w procedurze ${x.id} (${pm.label}, ${comHuman(x.com)}, złożony ${fmt(propDate)}). ${nature.note}.`, eurlexAct || eurlexProp, 'Otwórz tekst w EUR-Lex')}
+          </div>
+        </section>
 
-          <section class="dsec" id="eu-sec">
-            <div class="dsec-head">
-              <h2>Akty delegowane (art. 290) i wykonawcze (art. 291 TFUE)</h2>
-              <span class="mono xs muted">${secActs.length + linkedComit.length} powiązanych</span>
-            </div>
-            ${(secActs.length || linkedComit.length) ? `<div class="doc-list">
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Terminy i wpływ</h2></div>
+            ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Kalendarz .ics</button>` : ''}
+          </div>
+          <div class="ed-kv">
+            <div class="ed-kv-row"><div class="ed-kv-k">Zastosowanie w Polsce</div><div class="ed-kv-v" style="color:${isLate ? 'var(--red)' : (isPartialLate ? '#8A530B' : 'inherit')}">${x.dl?.length ? 'Termin wdrożenia dyrektywy: <b>' + x.dl.map(fmt).join(', ') + '</b>' : (isReg ? 'Stosowanie bezpośrednie (bez polskiej ustawy)' : (showPlTrack ? 'Termin transpozycji zostanie ustalony po przyjęciu' : 'Nie wymaga transpozycji'))}</div></div>
+            ${isDir || x.nim != null ? `<div class="ed-kv-row"><div class="ed-kv-k">Zgłoszenia Polski (NIM)</div><div class="ed-kv-v">${x.nim == null ? 'Brak danych w EUR-Lex' : (x.nim > 0 ? plPlural(x.nim, 'zgłoszony akt', 'zgłoszone akty', 'zgłoszonych aktów') : 'Brak zgłoszeń (0 aktów)')}</div></div>` : ''}
+            <div class="ed-kv-row"><div class="ed-kv-k">Wejście w życie</div><div class="ed-kv-v mono-v">${x.eif?.length ? x.eif.map(fmt).join(', ') : (x.act ? '20. dzień po publikacji (art. 297 TFUE)' : 'Po publikacji w Dz.Urz. UE')}</div></div>
+            ${appDates.length ? `<div class="ed-kv-row"><div class="ed-kv-k">Data stosowania (EUR-Lex)</div><div class="ed-kv-v mono-v" style="color:${hasFutureApp && !pastAppDates.length ? '#8A530B' : 'var(--green)'}">${appDates.map(fmt).join(', ')}</div></div>` : ''}
+            ${pm.tp === 'COD' && D.stats.epCodDur ? `<div class="ed-kv-row"><div class="ed-kv-k">Czas prac w UE (mediana)</div><div class="ed-kv-v">ok. ${plPlural(Math.round(D.stats.epCodDur.median / 30), 'miesiąc', 'miesiące', 'miesięcy')}</div></div>` : ''}
+            ${showPlTrack ? `<div class="ed-kv-row"><div class="ed-kv-k">Czas w Sejmie RP (mediana)</div><div class="ed-kv-v">${plPlural(D.stats.sejmUeDur?.median || 44, 'dzień', 'dni', 'dni')} (ustawy wdrażające prawo UE)</div></div>` : ''}
+          </div>
+          ${(showPlTrack || linkedSj.length || linkedWp.length) ? `<div style="margin-top:14px">
+            <div class="xs muted" style="font-weight:700;margin-bottom:8px">Powiązane projekty w Polsce (${linkedWp.length + linkedSj.length})</div>
+            ${(linkedSj.length || linkedWp.length) ? `<div class="doc-list">
+              ${linkedSj.map(s => `<a class="doc-item" href="#/sejm/${encodeURIComponent(s.n)}">
+                <div><div class="doc-item-t"><b>Sejm · Druk ${esc(s.n)}</b>${s.du ? ' · ' + esc(s.du) : ''}</div><div class="doc-item-m">${esc(trunc(s.t, 95))}</div></div>
+                <span class="muted">→</span>
+              </a>`).join('')}
+              ${linkedWp.map(w => `<a class="doc-item" href="#/wp/${encodeURIComponent(w.n)}">
+                <div><div class="doc-item-t"><b>Wykaz RM · ${esc(w.n)}</b></div><div class="doc-item-m">${esc(w.org)}${w.pl ? ' · ' + esc(w.pl) : ''}</div></div>
+                <span class="muted">→</span>
+              </a>`).join('')}
+            </div>` : `<p class="xs muted" style="margin:0">Brak jeszcze projektu ustawy wdrażającej w Wykazie RM i Sejmie RP.</p>`}
+          </div>` : ''}
+          <div id="eu-side-vote" style="margin-top:14px"></div>
+        </section>
+
+        <section class="ed-sec" id="eu-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Dokumenty${secTotalCnt ? ` i akty wykonawcze (${secTotalCnt})` : ''}</h2></div>
+          </div>
+          <div class="doc-list">
+            ${euDocsPrimary.map(doc => `<a class="doc-item" href="${esc(doc.u)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">${esc(doc.t)}</div><div class="doc-item-m">${esc(doc.m)}</div></div>
+              <span class="doc-ext-tag">${esc(doc.b)} ${ICO_EXT}</span>
+            </a>`).join('')}
+          </div>
+
+          ${(secActs.length || linkedComit.length) ? `<div style="margin-top:18px">
+            <div class="xs muted" style="font-weight:700;margin-bottom:8px">Akty delegowane (art. 290) i wykonawcze (art. 291 TFUE) · ${secTotalCnt}</div>
+            <div class="doc-list">
               ${secActs.map((sa, idx) => {
                 const sid = sa.id || sa.c;
                 const fullSec = secById.get(sid) || sa;
@@ -2768,7 +2957,7 @@ window.__BOOT_APP__ = function () {
                     <div class="doc-item-t">${esc(sa.t)}</div>
                     <div class="doc-item-m">${fmt(sa.d)} · ${esc(fullSec.cc || sa.c)} · ${esc(sst.txt)}</div>
                   </div>
-                  <span class="sec-tag ${sa.k}">${isRts ? 'ESA · Standard RTS' : (isIts ? 'ESA · Standard ITS' : (sa.k === 'del' ? 'Art. 290 · Delegowany' : (isCImpl ? 'Art. 291(2) · Rada UE' : 'Art. 291 · Wykonawczy')))} →</span>
+                  <span class="sec-tag ${sa.k}">${isRts ? 'RTS' : (isIts ? 'ITS' : (sa.k === 'del' ? 'Delegowany' : (isCImpl ? 'Rada UE' : 'Wykonawczy')))} →</span>
                 </a>`;
               }).join('')}
               ${linkedComit.slice(0, 5).map(c => `<a class="doc-item" href="#/akt/${encodeURIComponent(c.id)}">
@@ -2776,62 +2965,24 @@ window.__BOOT_APP__ = function () {
                   <div class="doc-item-t">${esc(c.t)}</div>
                   <div class="doc-item-m">${fmt(c.d)} · Komitologia (${esc(c.cm)}${c.pt ? ' · ' + esc(c.pt) : ''}) · ${esc(comitOpPl(c.op, c.pt))}</div>
                 </div>
-                <span class="sec-tag impl">Art. 291 · Projekt →</span>
+                <span class="sec-tag impl">Komitologia →</span>
               </a>`).join('')}
             </div>
-            ${secActs.length > 6 ? `<button type="button" class="btn sm mt-2" onclick="this.remove();document.querySelectorAll('.sec-more').forEach(el=>el.classList.remove('hide'))">Pokaż wszystkie akty delegowane i wykonawcze (${secActs.length})</button>` : ''}`
-            : `<p class="small muted" style="margin:0">${x.act ? 'Dla tego aktu nie opublikowano jeszcze powiązanych aktów delegowanych ani wykonawczych w EUR-Lex / RegDel.' : 'Akty delegowane (art. 290 TFUE) i wykonawcze (art. 291 TFUE) pojawiają się po przyjęciu aktu podstawowego.'} <a class="ext-link" href="#/projekty?scope=sec">Zobacz akty delegowane i komitologię →</a></p>`}
-          </section>
-        </div>
+            ${secActs.length > 6 ? `<button type="button" class="btn sm mt-2" onclick="this.remove();document.querySelectorAll('.sec-more').forEach(el=>el.classList.remove('hide'))">Pokaż wszystkie akty Poziomu 2 (${secActs.length})</button>` : ''}
+          </div>` : `<p class="xs muted mt-2" style="margin-bottom:0">Brak opublikowanych aktów delegowanych ani wykonawczych dla tego aktu. <a class="ext-link" href="#/projekty?scope=sec">Przeglądaj wszystkie akty Poziomu 2 →</a></p>`}
 
-        <aside>
-          <div class="side-card">
-            <h3>Terminy i tempo prac</h3>
-            <div class="kv-list">
-              <div class="kv-row full"><span class="k">Procedura unijna</span><span class="v">${esc(pm.label)}</span></div>
-              <div class="kv-row full"><span class="k">Termin transpozycji w Polsce</span><span class="v ${x.dl?.length ? 'mono-v' : ''}" style="color:${isLate ? 'var(--red)' : (isPartialLate ? '#8A530B' : 'inherit')}">${x.dl?.length ? x.dl.map(fmt).join(', ') : (isReg ? 'Stosowanie bezpośrednie (bez transpozycji)' : (showPlTrack ? 'Zostanie ustalony po przyjęciu aktu' : 'Nie dotyczy tego rodzaju aktu'))}</span></div>
-              ${isDir || x.nim != null ? `<div class="kv-row full"><span class="k">Zgłoszenia wdrożenia Polski (NIM)</span><span class="v">${x.nim == null ? 'Brak danych w EUR-Lex' : (x.nim > 0 ? plPlural(x.nim, 'zgłoszony akt', 'zgłoszone akty', 'zgłoszonych aktów') : 'Brak zgłoszeń (0 aktów)')}</span></div>` : ''}
-              <div class="kv-row full"><span class="k">Wejście w życie (EUR-Lex)</span><span class="v ${x.eif?.length ? 'mono-v' : ''}">${x.eif?.length ? x.eif.map(fmt).join(', ') : (x.act ? '20. dzień po publikacji (art. 297 TFUE)' : 'Po publikacji w Dz.Urz. UE')}</span></div>
-              ${appDates.length ? `<div class="kv-row full"><span class="k">Data stosowania (EUR-Lex)</span><span class="v mono-v" style="color:${hasFutureApp ? '#8A530B' : 'var(--green)'}">${appDates.map(fmt).join(', ')}</span></div>` : ''}
-              ${isReg && x.act && !appDates.length ? `<div class="xs muted" style="line-height:1.4;margin-top:-2px">Brak odrębnej daty stosowania w metadanych CELLAR — sprawdź przepisy końcowe aktu w EUR-Lex.</div>` : ''}
-              ${pm.tp === 'COD' && D.stats.epCodDur ? `<div class="kv-row full"><span class="k">Typowy czas przyjęcia w UE (mediana)</span><span class="v">około ${plPlural(Math.round(D.stats.epCodDur.median / 30), 'miesiąc', 'miesiące', 'miesięcy')}</span></div>` : ''}
-              ${showPlTrack ? `<div class="kv-row full"><span class="k">Typowy czas prac w Sejmie RP (mediana)</span><span class="v">${plPlural(D.stats.sejmUeDur?.median || 44, 'dzień', 'dni', 'dni')} (ustawy wdrażające prawo UE)</span></div>` : ''}
+          <details class="ed-tech-details">
+            <summary>Oznaczenia w rejestrach</summary>
+            <div class="ed-tech-grid">
+              <div><span>Procedura:</span>${esc(x.id)}</div>
+              <div><span>Wniosek:</span>${esc(x.com)} (${esc(comHuman(x.com))})</div>
+              ${x.act ? `<div><span>CELEX aktu:</span>${esc(x.act)}</div>` : ''}
+              ${x.cdoc ? `<div><span>Rada UE:</span>${esc(x.cdoc)}</div>` : ''}
+              ${x.tdoc ? `<div><span>Porozumienie:</span>${esc(x.tdoc)}${triShared ? ` (wspólny: ${triShareCount})` : ''}</div>` : ''}
+              ${hys ? `<div><span>Have Your Say:</span>#${hys.id}</div>` : ''}
             </div>
-            ${icsEvents.length ? `<button type="button" class="btn sm mt-2" style="width:100%" onclick="window.__dlDocICS()">${ICO_CAL} Eksportuj terminy (.ics)</button>` : ''}
-          </div>
-
-          ${(showPlTrack || linkedSj.length || linkedWp.length) ? `<div class="side-card">
-            <h3>Wdrożenie w Polsce (${linkedWp.length + linkedSj.length})</h3>
-            ${(linkedSj.length || linkedWp.length) ? `<div class="doc-list">
-              ${linkedSj.map(s => `<a class="doc-item" style="padding:10px 12px" href="#/sejm/${encodeURIComponent(s.n)}">
-                <div><div class="doc-item-t xs"><b>Sejm · Druk ${esc(s.n)}</b>${s.du ? ' · ' + esc(s.du) : ''}</div><div class="doc-item-m">${esc(trunc(s.t, 70))}</div></div>
-                <span class="muted">→</span>
-              </a>`).join('')}
-              ${linkedWp.map(w => `<a class="doc-item" style="padding:10px 12px" href="#/wp/${encodeURIComponent(w.n)}">
-                <div><div class="doc-item-t xs"><b>Wykaz RM · ${esc(w.n)}</b></div><div class="doc-item-m">${esc(w.org)}${w.pl ? ' · ' + esc(w.pl) : ''}</div></div>
-                <span class="muted">→</span>
-              </a>`).join('')}
-            </div>` : `<p class="xs muted" style="margin:0">Nie znaleziono jeszcze w Wykazie prac RM ani w Sejmie RP projektu ustawy wdrażającej tę dyrektywę.</p>`}
-          </div>` : ''}
-
-          <div class="side-card subtle">
-            <h3>Oznaczenia w rejestrach</h3>
-            <div class="kv-list">
-              <div class="kv-row"><span class="k">Procedura UE</span><span class="v">${esc(x.id)}</span></div>
-              <div class="kv-row"><span class="k">Wniosek COM</span><span class="v">${esc(comHuman(x.com))}</span></div>
-              <div class="kv-row"><span class="k">CELEX wniosku</span><span class="v">${esc(x.com)}</span></div>
-              ${x.act ? `<div class="kv-row"><span class="k">CELEX aktu</span><span class="v">${esc(x.act)}</span></div>` : ''}
-              ${x.tdoc ? (hasUniqueTriPdf
-                ? `<div class="kv-row"><span class="k">Dokument porozumienia</span><span class="v"><a class="ext-link" href="${esc(consiliumPdfUrl(x.tdoc))}" target="_blank" rel="noopener">${esc(x.tdoc)} (PDF) ${ICO_EXT}</a></span></div>`
-                : (x.tpdf
-                  ? `<div class="kv-row"><span class="k">Porządek COREPER</span><span class="v"><a class="ext-link" href="${esc(consiliumPdfUrl(x.tdoc))}" target="_blank" rel="noopener">${esc(x.tdoc)} (PDF) ${ICO_EXT}</a>${triShared ? ` <span class="muted">(wspólny dla ${triShareCount} spraw)</span>` : ''}</span></div>`
-                  : `<div class="kv-row"><span class="k">Dokument Rady</span><span class="v">${esc(x.tdoc)} <span class="muted">(niepubliczny)</span></span></div>`)) : ''}
-              ${hys ? `<div class="kv-row"><span class="k">Have Your Say</span><span class="v">#${hys.id}</span></div>` : ''}
-            </div>
-          </div>
-
-          <div id="eu-side-vote"></div>
-        </aside>
+          </details>
+        </section>
       </div>
     </div></div>`;
   }
@@ -3079,12 +3230,16 @@ window.__BOOT_APP__ = function () {
       const committeeDone = isPublished || favVote || noOpinion || (negVote && !pi.binding) || adoptedByKe;
       const keActive = !isPublished && !adoptedByKe && (favVote || noOpinion || (negVote && !pi.binding));
 
+      const firstRevDate = (s.revs && s.revs.length && s.revs[0].d && s.revs[0].d <= TODAY) ? s.revs[0].d : '';
+      const prevRevDate = (s.revs && s.revs.length > 1 && s.revs[s.revs.length - 2].d && s.revs[s.revs.length - 2].d <= TODAY) ? s.revs[s.revs.length - 2].d : '';
+      const isRpsAdopted = pi.kind === 'rps' && adoptedByKe && !isPublished;
+
       let idx = 1;
       steps.push({
         idx: idx++, n: 'Projekt KE',
         s: 'done',
         meta: isComit ? s.c : 'Inicjatywa KE',
-        d: isComit ? pastDate : '',
+        d: isComit ? (firstRevDate || (isRpsAdopted ? '' : pastDate)) : '',
         url: safeBaseCelexUrl,
         linkLabel: safeBaseCelexUrl ? 'Akt bazowy' : '',
         ext: true,
@@ -3092,8 +3247,8 @@ window.__BOOT_APP__ = function () {
       steps.push({
         idx: idx++, n: 'Komitet komitologiczny',
         s: (negVote && pi.binding) ? 'late' : (committeeDone ? 'done' : 'cur'),
-        meta: isComit ? `${s.cm ? 'Komitet ' + s.cm + ' · ' : ''}${comitOpPl(s.op, s.pt)}` : 'Głosowanie państw UE (27)',
-        d: isComit ? pastDate : '',
+        meta: isComit ? `${s.cm ? 'Komitet ' + s.cm + ' · ' : ''}${comitOpPl(s.op, s.pt, s.stTxt)}` : 'Głosowanie państw UE (27)',
+        d: isComit ? (isRpsAdopted ? prevRevDate : pastDate) : '',
         url: s.u || '',
         linkLabel: s.u ? 'Karta w Rejestrze' : '',
         ext: true,
@@ -3121,7 +3276,7 @@ window.__BOOT_APP__ = function () {
             : (noOpinion
               ? 'KE może przyjąć (wyj. art. 5 ust. 4 → Komitet Odwoławczy)'
               : (negVote && pi.binding ? 'Wymaga zmiany lub Komitetu Odwoławczego (art. 6)' : (negVote && !pi.binding ? 'Opinia doradcza niewiążąca (art. 4)' : 'Po opinii komitetu')))),
-        d: isPublished ? pastDate : '',
+        d: (isPublished || adoptedByKe) ? pastDate : '',
         url: '',
         linkLabel: '',
       });
@@ -3162,164 +3317,149 @@ window.__BOOT_APP__ = function () {
     const docIdPart = s.cc || s.c;
     const regSuffix = (s.regId && !new RegExp(`regdel\\s*#?${s.regId}`, 'i').test(docIdPart || '')) ? ` · REGDEL #${s.regId}` : '';
 
-    return `<div class="view"><div class="wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Akty delegowane i wykonawcze', href: '#/projekty?scope=sec' }, { label: docIdPart }])}
-      <div class="doc-head" style="padding-top:14px">
-        <div class="doc-top-bar" style="margin-top:0">
-          <div class="doc-ids">${headerKindLabel} · ${esc(docIdPart)}${regSuffix}</div>
-          <div class="filter-group">
+    let sNo = 1;
+    const nextSec = () => String(sNo++).padStart(2, '0');
+    const revs = s.revs || [];
+    const annexes = s.annexes || [];
+    const siblings = (s.isComit && s.base && s.base.length > 25)
+      ? comitNormalized.filter(o => o.id !== s.id && o.cm === s.cm && o.base.slice(0, 60) === s.base.slice(0, 60)).slice(0, 5)
+      : [];
+
+    return `<div class="view"><div class="ed-wrap">
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Akty Poziomu 2', href: '#/projekty?scope=sec' }, { label: docIdPart }])}
+      <div class="ed-stack">
+        <section class="ed-hero">
+          <div class="doc-top-bar" style="margin-top:0">
+            <div class="doc-ids">${headerKindLabel} · ${esc(docIdPart)}${regSuffix}</div>
             <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
           </div>
-        </div>
-        ${renderDocTitle(s.t, s.te && s.te !== s.t ? 'EN' : '', s.te && s.te !== s.t ? s.te : '')}
+          ${renderDocTitle(s.t, s.te && s.te !== s.t ? 'Tytuł oryginalny (EN)' : '', s.te && s.te !== s.t ? s.te : '')}
 
-        <div class="sum-cards">
-          <div class="scard ${isObjected ? 'warn' : 'accent'}">
-            <div class="scard-k">Podstawa w Traktacie</div>
-            <div class="scard-v">${isRts ? 'RTS · art. 10–14 rozp. ESA' : (isIts ? 'ITS · art. 15 rozp. ESA' : (isDel ? 'Art. 290 TFUE (delegowany)' : (isCouncilImpl ? 'Art. 291 ust. 2 TFUE (Rada)' : (isRpsAct ? 'Art. 5a dec. 1999/468/WE (RPS)' : 'Art. 291 TFUE (wykonawczy KE)'))))}</div>
-            <div class="scard-s">${isRts ? 'Projekt ESA (EBA/ESMA/EIOPA) · sprzeciw PE/Rady 1+1 lub 3+3 mies.' : (isIts ? 'Projekt ESA (EBA/ESMA/EIOPA) · bez komitologii i bez weta PE/Rady' : (isDel ? 'Prawo sprzeciwu (weta) PE i Rady, bez poprawek' : (isCouncilImpl ? 'Przyjmuje Rada UE — bez komitologii (rozp. 182/2011)' : (isRpsAct ? 'Komitet 27 państw + kontrola PE i Rady (3 mies.)' : 'Komitet 27 państw (komitologia), bez weta PE/Rady'))))}</div>
-          </div>
-          <div class="scard ${isObjected ? 'warn' : ''}">
-            <div class="scard-k">Etap bieżący</div>
-            <div class="scard-v">${esc(st.txt)}</div>
-            <div class="scard-s">${pastDate ? 'Data etapu: ' + fmt(pastDate) : (planDate ? 'Planowane przyjęcie: ' + fmt(planDate) : 'Rejestr UE')}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">${isRts ? 'Okres kontroli PE i Rady' : (isIts ? 'Autor projektu technicznego' : (isDel ? 'Okres kontroli PE i Rady' : (isCouncilImpl ? 'Organ przyjmujący' : 'Komitet / organ')))}</div>
-            <div class="scard-v">${isRts ? esc(s.sc || '1/3 mies.') : (isIts ? 'ESA (EBA / ESMA / EIOPA)' : (isDel ? esc(s.sc || '2 mies.') : (isCouncilImpl ? 'Rada Unii Europejskiej' : esc(s.cm ? 'Komitet ' + s.cm : 'Komitet komitologiczny'))))}</div>
-            <div class="scard-s">${isRts ? 'Projekt i konsultacje publiczne ESA (proces Lamfalussy’ego)' : (isIts ? 'Przyjęcie przez KE (3+1 mies.) bez rozp. 182/2011' : (isDel ? (s.eg ? `<a href="${esc(egUrl)}" target="_blank" rel="noopener">Grupa ekspertów ${esc(s.eg)} ${ICO_EXT}</a>` : 'Konsultacje z ekspertami krajowymi') : (isCouncilImpl ? 'Uprawnienia wykonawcze Rady (m.in. WPZiB / sankcje)' : (s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener">Rejestr Komitologii ${ICO_EXT}</a>` : 'Rozporządzenie (UE) nr 182/2011'))))}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">${isCouncilImpl ? 'Instytucja / akt bazowy' : 'Jednostka KE / akt bazowy'}</div>
-            <div class="scard-v">${isCouncilImpl ? 'Rada Unii Europejskiej' : esc(s.dg ? dgName(s.dg) : 'Komisja Europejska')}</div>
-            <div class="scard-s">${parentEu ? `<a href="#/eu/${encodeURIComponent(parentEu.id)}">Akt podstawowy ${esc(parentEu.id)} →</a>` : (baseCelexUrl ? `<a href="${esc(baseCelexUrl)}" target="_blank" rel="noopener">Akt bazowy ${esc(s.base)} ${ICO_EXT}</a>` : esc(s.bCode || s.base || 'Akt podstawowy UE'))}</div>
-          </div>
-        </div>
+          ${renderVerdictCard({
+            tone: isObjected ? 'critical' : (isPublished ? 'ok' : ''),
+            status: st.txt,
+            sub: pastDate ? `Data etapu: ${fmt(pastDate)}` : (planDate ? `Plan: ${fmt(planDate)}` : 'Rejestr UE'),
+            facts: [
+              {
+                k: 'Podstawa prawna',
+                v: isRts ? 'RTS · art. 10–14 ESA' : (isIts ? 'ITS · art. 15 ESA' : (isDel ? 'Art. 290 TFUE' : (isCouncilImpl ? 'Art. 291 ust. 2 TFUE' : (isRpsAct ? 'Art. 5a RPS' : 'Art. 291 TFUE')))),
+                s: isDel || isRts ? 'sprzeciw PE i Rady' : (isCouncilImpl ? 'Rada UE · bez komitologii' : (isIts ? 'ESA · bez komitologii' : 'komitet 27 państw')),
+              },
+              {
+                k: isDel || isRts ? 'Kontrola PE i Rady' : (isCouncilImpl ? 'Organ przyjmujący' : 'Komitet / organ'),
+                v: isDel || isRts ? (s.sc || '2 mies.') : (isCouncilImpl ? 'Rada Unii Europejskiej' : (isIts ? 'ESA (EBA/ESMA/EIOPA)' : (s.cm ? 'Komitet ' + s.cm : 'Komitet komitologiczny'))),
+                sHtml: isDel && s.eg ? `<a href="${esc(egUrl)}" target="_blank" rel="noopener">Grupa ekspertów ${esc(s.eg)} ↗</a>` : (s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener">Rejestr Komitologii ↗</a>` : esc(isCouncilImpl ? 'WPZiB / uprawnienia Rady' : 'rozp. (UE) 182/2011')),
+              },
+              {
+                k: 'Akt podstawowy',
+                v: isCouncilImpl ? 'Rada UE' : (s.dg ? dgName(s.dg) : 'Komisja Europejska'),
+                sHtml: parentEu ? `<a href="#/eu/${encodeURIComponent(parentEu.id)}">Procedura ${esc(parentEu.id)} →</a>` : (baseCelexUrl ? `<a href="${esc(baseCelexUrl)}" target="_blank" rel="noopener">Akt bazowy ${esc(s.base)} ↗</a>` : esc(s.bCode || s.base || 'Akt podstawowy UE')),
+              },
+            ],
+          })}
+        </section>
 
-        <div class="atoz-card">
-          ${secRegBarHtml}
-          <div class="track-head">
-            <span class="track-title eu">${esc(trackTitle)}</span>
-            <span class="track-note">${isRts ? 'ESA (EBA/ESMA/EIOPA) · RegDel / EUR-Lex' : (isIts ? 'ESA (EBA/ESMA/EIOPA) · EUR-Lex' : (isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'Dziennik Urzędowy UE · EUR-Lex' : 'Rejestr Komitologii / EUR-Lex')))}</span>
-          </div>
-          ${renderStepTrack(steps)}
-          <div class="atoz-foot">
-            <span><b>Zasada procedury:</b> ${esc(legalNote)}</span>
-          </div>
-        </div>
-      </div>
+        ${renderPathSection({
+          num: nextSec(),
+          title: 'Ścieżka legislacyjna',
+          regBarHtml: secRegBarHtml,
+          tracks: [{ title: trackTitle, note: isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'EUR-Lex' : 'Komitologia / EUR-Lex'), eu: true, steps }],
+          footHtml: `<span><b>Zasada trybu:</b> ${esc(legalNote)}</span>`,
+        })}
 
-      <div class="detail-grid">
-        <div>
-          <section class="dsec">
-            <div class="dsec-head"><h2>Przedmiot i kontekst prawny</h2><span class="xs muted">${isRts ? 'ESA / RegDel / EUR-Lex' : (isIts ? 'ESA / EUR-Lex' : (isDel ? 'RegDel / EUR-Lex' : (isCouncilImpl ? 'Rada UE / EUR-Lex' : 'Komitologia / EUR-Lex')))}</span></div>
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>W skrócie</h2></div>
+          </div>
+          <div class="ed-prose">
             ${s.sum
-              ? renderDescription(s.sum, regUrl || eurlexUrl, regUrl ? 'Pełna karta w rejestrze RegDel' : 'Tekst w EUR-Lex')
-              : renderDescription(`${isRts ? 'Regulacyjny standard techniczny (RTS) opracowany i skonsultowany przez właściwy europejski urząd nadzoru (EBA, EIOPA lub ESMA) oraz przyjęty przez Komisję Europejską jako akt delegowany z prawem sprzeciwu PE i Rady (art. 10–14 rozporządzeń ESA, art. 290 TFUE).' : (isIts ? 'Wykonawczy standard techniczny (ITS) opracowany i skonsultowany przez właściwy europejski urząd nadzoru (EBA, EIOPA lub ESMA) oraz przyjęty przez Komisję Europejską bez procedury komitologicznej (art. 15 rozporządzeń ESA, art. 291 TFUE).' : (isDel ? 'Akt delegowany Komisji Europejskiej wydawany na podstawie upoważnienia zawartego w akcie podstawowym (art. 290 TFUE).' : (isCouncilImpl ? 'Akt wykonawczy Rady Unii Europejskiej przyjmowany bezpośrednio przez Radę na podstawie art. 291 ust. 2 TFUE (bez procedury komitologicznej).' : 'Akt wykonawczy Komisji Europejskiej przyjmowany w trybie komitologii (art. 291 TFUE, rozp. 182/2011).')))} ${s.bTitle ? 'Akt podstawowy: ' + s.bTitle + '.' : ''}`, regUrl || s.u || eurlexUrl, regUrl ? 'Otwórz w rejestrze RegDel' : (s.u ? 'Otwórz w Rejestrze Komitologii' : 'Otwórz w EUR-Lex'))}
-          </section>
+              ? renderDescription(s.sum, regUrl || eurlexUrl, regUrl ? 'Pełna karta w RegDel' : 'Tekst w EUR-Lex')
+              : renderDescription(`${isRts ? 'Regulacyjny standard techniczny (RTS) opracowany przez europejski urząd nadzoru (EBA/EIOPA/ESMA) i przyjęty przez KE jako akt delegowany.' : (isIts ? 'Wykonawczy standard techniczny (ITS) przyjęty przez KE bez procedury komitologicznej (art. 15 rozp. ESA).' : (isDel ? 'Akt delegowany Komisji Europejskiej wydawany na podstawie upoważnienia w akcie podstawowym (art. 290 TFUE).' : (isCouncilImpl ? 'Akt wykonawczy Rady UE przyjmowany bezpośrednio przez Radę (art. 291 ust. 2 TFUE).' : 'Akt wykonawczy Komisji Europejskiej procedowany w trybie komitologii (rozp. 182/2011).')))} ${s.bTitle ? 'Akt podstawowy: ' + s.bTitle + '.' : ''}`, regUrl || s.u || eurlexUrl, regUrl ? 'Otwórz w RegDel' : (s.u ? 'Otwórz w Rejestrze Komitologii' : 'Otwórz w EUR-Lex'))}
+          </div>
+          ${parentEu ? `<div class="doc-list mt-2"><a class="doc-item" href="#/eu/${encodeURIComponent(parentEu.id)}">
+            <div><div class="doc-item-t"><b style="color:var(--brand)">Akt podstawowy: ${esc(parentEu.id)}</b>${parentEu.act ? ' · ' + esc(parentEu.act) : ''}</div><div class="doc-item-m">${esc(trunc(parentEu.t, 110))}</div></div>
+            <span class="muted">→</span>
+          </a></div>` : ''}
+        </section>
 
-          ${ev.length ? `<section class="dsec">
-            <div class="dsec-head"><h2>Kluczowe kamienie milowe (RegDel)</h2><span class="mono xs muted">${ev.length} zdarzeń</span></div>
-            <div class="doc-list">
-              ${ev.map(([dt, tp, , inst]) => `<div class="doc-item" style="cursor:default">
-                <div>
-                  <div class="doc-item-t">${esc(REGDEL_EV_PL[tp] || tp)}</div>
-                  <div class="doc-item-m">${fmt(dt)}${inst ? ' · ' + esc(inst) : ''}</div>
-                </div>
-                <span class="doc-ext-tag">${esc(tp.replace(/^DA_/, ''))}</span>
-              </div>`).join('')}
-            </div>
-          </section>` : ''}
-
-          ${(() => {
-            const revs = s.revs || [];
-            const annexes = s.annexes || [];
-            const siblings = (s.isComit && s.base && s.base.length > 25)
-              ? comitNormalized.filter(o => o.id !== s.id && o.cm === s.cm && o.base.slice(0, 60) === s.base.slice(0, 60)).slice(0, 5)
-              : [];
-            if (revs.length <= 1 && !annexes.length && !siblings.length) return '';
-            const revHtml = revs.length > 1 ? `<div class="rev-timeline mb-2">${revs.map((rv, idx) => {
-              const prev = idx > 0 ? revs[idx - 1] : null;
-              const isLatest = idx === revs.length - 1;
-              const prevOp = prev ? comitOpPl(prev.op) : '';
-              const curOp = comitOpPl(rv.op);
-              const delta = prev
-                ? (prevOp !== curOp ? `Zmiana opinii: ${prevOp} → ${curOp}` : (rv.t !== prev.t ? 'Zmiana tytułu / zakresu projektu' : `Nowa rewizja projektu (${prev.doc} → ${rv.doc})`))
-                : 'Pierwsza wersja złożona do komitetu';
-              return `<div class="rev-item ${isLatest ? 'latest' : ''}">
-                <div>
-                  <div style="font-weight:700;font-size:14px">${esc(rv.doc)} ${isLatest ? '<span class="ltag">Najnowsza</span>' : ''}</div>
-                  <div class="xs muted mt-1">${fmt(rv.d)} · ${esc(curOp)}</div>
-                  <div class="rev-delta">${esc(delta)}</div>
-                </div>
-                ${rv.u ? `<a class="ext-link mono xs" style="flex-shrink:0" href="${esc(rv.u)}" target="_blank" rel="noopener">Otwórz ${ICO_EXT}</a>` : ''}
-              </div>`;
-            }).join('')}</div>` : '';
-            const annexHtml = annexes.length ? `<div style="margin-top:12px">
-              <div class="xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Załączniki techniczne (${annexes.length})</div>
-              <div class="doc-list">${annexes.map(a => `<a class="doc-item" href="${esc(a.u || s.u)}" target="_blank" rel="noopener">
-                <div><div class="doc-item-t">${esc(a.doc)} · ${esc(a.t)}</div><div class="doc-item-m">${fmt(a.d)} · Rejestr Komitologii (załącznik do projektu)</div></div>
-                <span class="doc-ext-tag">Załącznik ${ICO_EXT}</span>
-              </a>`).join('')}</div>
-            </div>` : '';
-            const sibHtml = siblings.length ? `<div style="margin-top:14px">
-              <div class="xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Powiązane projekty w tym samym komitecie i akcie bazowym (${siblings.length})</div>
-              <div class="doc-list">${siblings.map(o => `<a class="doc-item" href="#/akt/${encodeURIComponent(o.id)}">
-                <div><div class="doc-item-t">${esc(o.c)} · ${esc(trunc(o.t, 110))}</div><div class="doc-item-m">${fmt(o.d)} · ${esc(comitOpPl(o.op))}${o.revs?.length > 1 ? ` · ${o.revs.length} wersji` : ''}${o.annexes?.length ? ` · ${o.annexes.length} zał.` : ''}</div></div>
-                <span class="muted">→</span>
-              </a>`).join('')}</div>
-            </div>` : '';
-            return `<section class="dsec">
-              <div class="dsec-head"><h2>Historia wersji i załączników (Komitologia)</h2><span class="mono xs muted">${plPlural(revs.length, 'rewizja', 'rewizje', 'rewizji')}${annexes.length ? ` · ${annexes.length} zał.` : ''}</span></div>
-              ${revHtml}${annexHtml}${sibHtml}
-            </section>`;
-          })()}
-
-          <section class="dsec">
-            <div class="dsec-head"><h2>Oficjalne dokumenty i rejestry</h2></div>
-            <div class="doc-list">
-              ${regUrl ? `<a class="doc-item" href="${esc(regUrl)}" target="_blank" rel="noopener">
-                <div><div class="doc-item-t">Międzyinstytucjonalny Rejestr Aktów Delegowanych (RegDel #${s.regId})</div><div class="doc-item-m">Komisja Europejska · Parlament Europejski · Rada UE</div></div>
-                <span class="doc-ext-tag">RegDel ${ICO_EXT}</span>
-              </a>` : ''}
-              ${s.u ? `<a class="doc-item" href="${esc(s.u)}" target="_blank" rel="noopener">
-                <div><div class="doc-item-t">Dokument ${esc(s.c)} w Rejestrze Komitologii</div><div class="doc-item-m">Komitet ${esc(s.cm || 'KE')} · ${esc(comitOpPl(s.op))}</div></div>
-                <span class="doc-ext-tag">Komitologia ${ICO_EXT}</span>
-              </a>` : ''}
-              ${eurlexUrl ? `<a class="doc-item" href="${esc(eurlexUrl)}" target="_blank" rel="noopener">
-                <div><div class="doc-item-t">Opublikowany tekst w Dzienniku Urzędowym UE (${esc(s.c)})</div><div class="doc-item-m">EUR-Lex · wersja polska</div></div>
-                <span class="doc-ext-tag">EUR-Lex ${ICO_EXT}</span>
-              </a>` : ''}
-              ${egUrl ? `<a class="doc-item" href="${esc(egUrl)}" target="_blank" rel="noopener">
-                <div><div class="doc-item-t">Grupa ekspertów Komisji (${esc(s.eg)})</div><div class="doc-item-m">Rejestr grup ekspertów KE · konsultacje przed przyjęciem</div></div>
-                <span class="doc-ext-tag">Eksperci ${ICO_EXT}</span>
-              </a>` : ''}
-            </div>
-          </section>
-        </div>
-
-        <aside>
-          <div class="side-card">
-            <h3>Akt podstawowy (delegacja uprawnień)</h3>
-            ${parentEu ? `<div class="doc-list"><a class="doc-item" style="padding:10px 12px" href="#/eu/${encodeURIComponent(parentEu.id)}">
-              <div><div class="doc-item-t xs"><b style="color:var(--brand)">UE · ${esc(parentEu.id)}</b>${parentEu.act ? ' · ' + esc(parentEu.act) : ''}</div><div class="doc-item-m">${esc(trunc(parentEu.t, 90))}</div></div>
+        ${(ev.length || revs.length > 1 || annexes.length || siblings.length) ? `<section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Historia zmian i załączniki</h2></div>
+            <span class="mono xs muted">${ev.length ? `${ev.length} zdarzeń` : `${plPlural(revs.length, 'rewizja', 'rewizje', 'rewizji')}${annexes.length ? ` · ${annexes.length} zał.` : ''}`}</span>
+          </div>
+          ${ev.length ? `<div class="doc-list">
+            ${ev.map(([dt, tp, , inst]) => `<div class="doc-item" style="cursor:default">
+              <div><div class="doc-item-t">${esc(REGDEL_EV_PL[tp] || tp)}</div><div class="doc-item-m">${fmt(dt)}${inst ? ' · ' + esc(inst) : ''}</div></div>
+              <span class="doc-ext-tag">${esc(tp.replace(/^DA_/, ''))}</span>
+            </div>`).join('')}
+          </div>` : ''}
+          ${revs.length > 1 ? `<div class="rev-timeline mb-2">${revs.map((rv, idx) => {
+            const prev = idx > 0 ? revs[idx - 1] : null;
+            const isLatest = idx === revs.length - 1;
+            const prevOp = prev ? comitOpPl(prev.op) : '';
+            const curOp = comitOpPl(rv.op);
+            const delta = prev
+              ? (prevOp !== curOp ? `Zmiana opinii: ${prevOp} → ${curOp}` : (rv.t !== prev.t ? 'Zmiana tytułu / zakresu' : `Nowa rewizja (${prev.doc} → ${rv.doc})`))
+              : 'Pierwsza wersja w komitecie';
+            return `<div class="rev-item ${isLatest ? 'latest' : ''}">
+              <div>
+                <div style="font-weight:700;font-size:14px">${esc(rv.doc)} ${isLatest ? '<span class="ltag">Najnowsza</span>' : ''}</div>
+                <div class="xs muted mt-1">${fmt(rv.d)} · ${esc(curOp)}</div>
+                <div class="rev-delta">${esc(delta)}</div>
+              </div>
+              ${rv.u ? `<a class="ext-link mono xs" style="flex-shrink:0" href="${esc(rv.u)}" target="_blank" rel="noopener">Otwórz ${ICO_EXT}</a>` : ''}
+            </div>`;
+          }).join('')}</div>` : ''}
+          ${annexes.length ? `<div style="margin-top:12px">
+            <div class="xs muted" style="font-weight:700;margin-bottom:6px">Załączniki techniczne (${annexes.length})</div>
+            <div class="doc-list">${annexes.map(a => `<a class="doc-item" href="${esc(a.u || s.u)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">${esc(a.doc)} · ${esc(a.t)}</div><div class="doc-item-m">${fmt(a.d)} · Rejestr Komitologii</div></div>
+              <span class="doc-ext-tag">Załącznik ${ICO_EXT}</span>
+            </a>`).join('')}</div>
+          </div>` : ''}
+          ${siblings.length ? `<div style="margin-top:14px">
+            <div class="xs muted" style="font-weight:700;margin-bottom:6px">Powiązane projekty w tym samym komitecie (${siblings.length})</div>
+            <div class="doc-list">${siblings.map(o => `<a class="doc-item" href="#/akt/${encodeURIComponent(o.id)}">
+              <div><div class="doc-item-t">${esc(o.c)} · ${esc(trunc(o.t, 110))}</div><div class="doc-item-m">${fmt(o.d)} · ${esc(comitOpPl(o.op))}</div></div>
               <span class="muted">→</span>
-            </a></div>`
-            : `<p class="xs muted" style="margin:0">${esc(s.bTitle || s.base || 'Akt podstawowy UE')}${baseCelexUrl ? ` <br><a class="ext-link" href="${esc(baseCelexUrl)}" target="_blank" rel="noopener">Otwórz akt bazowy w EUR-Lex ${ICO_EXT}</a>` : ''}</p>`}
-          </div>
+            </a>`).join('')}</div>
+          </div>` : ''}
+        </section>` : ''}
 
-          <div class="side-card subtle">
-            <h3>Oznaczenia w rejestrach</h3>
-            <div class="kv-list">
-              <div class="kv-row"><span class="k">Typ aktu</span><span class="v">${isDel ? 'Delegowany (art. 290)' : (isCouncilImpl ? 'Wykonawczy Rady (art. 291 ust. 2)' : 'Wykonawczy KE (art. 291)')}</span></div>
-              ${s.cc ? `<div class="kv-row"><span class="k">Sygnatura KE</span><span class="v">${esc(s.cc)}</span></div>` : ''}
-              ${/^3\d{4}[RLD]/.test(s.c || '') ? `<div class="kv-row"><span class="k">CELEX</span><span class="v">${esc(s.c)}</span></div>` : ''}
-              ${s.regId ? `<div class="kv-row"><span class="k">RegDel ID</span><span class="v">#${s.regId}</span></div>` : ''}
-              ${s.cm ? `<div class="kv-row"><span class="k">Kod komitetu</span><span class="v">${esc(s.cm)}</span></div>` : ''}
-              ${s.bCode ? `<div class="kv-row"><span class="k">Akt bazowy</span><span class="v">${esc(s.bCode)}</span></div>` : ''}
-            </div>
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Dokumenty</h2></div>
           </div>
-        </aside>
+          <div class="doc-list">
+            ${regUrl ? `<a class="doc-item" href="${esc(regUrl)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Rejestr Aktów Delegowanych (RegDel #${s.regId})</div><div class="doc-item-m">KE · PE · Rada UE</div></div>
+              <span class="doc-ext-tag">RegDel ${ICO_EXT}</span>
+            </a>` : ''}
+            ${s.u ? `<a class="doc-item" href="${esc(s.u)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Dokument ${esc(s.c)} w Rejestrze Komitologii</div><div class="doc-item-m">Komitet ${esc(s.cm || 'KE')} · ${esc(comitOpPl(s.op, s.pt, s.stTxt))}</div></div>
+              <span class="doc-ext-tag">Komitologia ${ICO_EXT}</span>
+            </a>` : ''}
+            ${eurlexUrl ? `<a class="doc-item" href="${esc(eurlexUrl)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Tekst opublikowany w Dz.Urz. UE (${esc(s.c)})</div><div class="doc-item-m">EUR-Lex · wersja polska</div></div>
+              <span class="doc-ext-tag">EUR-Lex ${ICO_EXT}</span>
+            </a>` : ''}
+            ${egUrl ? `<a class="doc-item" href="${esc(egUrl)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Grupa ekspertów KE (${esc(s.eg)})</div><div class="doc-item-m">Rejestr grup ekspertów</div></div>
+              <span class="doc-ext-tag">Eksperci ${ICO_EXT}</span>
+            </a>` : ''}
+          </div>
+          <details class="ed-tech-details">
+            <summary>Oznaczenia w rejestrach</summary>
+            <div class="ed-tech-grid">
+              <div><span>Typ aktu:</span>${isDel ? 'Delegowany (art. 290)' : (isCouncilImpl ? 'Wykonawczy Rady (art. 291 ust. 2)' : 'Wykonawczy KE (art. 291)')}</div>
+              ${s.cc ? `<div><span>Sygnatura KE:</span>${esc(s.cc)}</div>` : ''}
+              ${/^3\d{4}[RLD]/.test(s.c || '') ? `<div><span>CELEX:</span>${esc(s.c)}</div>` : ''}
+              ${s.regId ? `<div><span>RegDel ID:</span>#${s.regId}</div>` : ''}
+              ${s.cm ? `<div><span>Komitet:</span>${esc(s.cm)}</div>` : ''}
+              ${s.bCode || s.base ? `<div><span>Akt bazowy:</span>${esc(s.bCode || s.base)}</div>` : ''}
+            </div>
+          </details>
+        </section>
       </div>
     </div></div>`;
   }
@@ -3537,9 +3677,10 @@ window.__BOOT_APP__ = function () {
         ext: true,
       });
     } else {
+      const isArt34a = !!(pk.isBill && ['p', 'k', 'o'].includes(x.ini) && (x.d || '') >= '2024-10-31');
       steps.push({
         idx: 1, n: ini.step1, s: 'done',
-        meta: sn?.consult ? `Druk ${x.n} · konsultacje art. 34a` : (printUrl ? `Druk ${x.n}` : `Sprawa ${x.n}`),
+        meta: sn?.consult ? `Druk ${x.n} · konsultacje art. 34a (${fmt(sn.consult)})` : (isArt34a ? `Druk ${x.n} · tryb art. 34a (konsultacje)` : (printUrl ? `Druk ${x.n}` : `Sprawa ${x.n}`)),
         d: x.d,
         url: printUrl || '',
         linkLabel: printUrl ? `Druk ${x.n}` : '', ext: true,
@@ -3811,7 +3952,10 @@ window.__BOOT_APP__ = function () {
 
         const livePk = (liveSn.urgent && !pk.isUrgent) ? polishActKind({ ...x, sn: liveSn }) : pk;
         const built = buildPolishSteps({ x, sn: liveSn, isGov, pk: livePk, ini, linkedWp, sejmUrl });
-        if ($('#sejm-pipe')) $('#sejm-pipe').innerHTML = renderStepTrack(built.steps);
+        if ($('#sejm-pipe')) {
+          const mode = pathModePref === 'vertical' ? 'vertical' : 'horizontal';
+          $('#sejm-pipe').innerHTML = `<div class="track-horiz ${mode === 'horizontal' ? '' : 'hide'}">${renderStepTrack(built.steps)}</div><div class="track-vert ${mode === 'vertical' ? '' : 'hide'}">${renderStepTrackVertical(built.steps)}</div>`;
+        }
         const liveVetoTxt = sejmVetoSummary(x, liveSn);
         const curName = x.du
           ? (liveSn.tkPost ? `Ogłoszono · ${x.du} (TK następcza)` : `Ogłoszono · ${x.du}`)
@@ -3950,120 +4094,126 @@ window.__BOOT_APP__ = function () {
       tkPre ? 'Kontrola prewencyjna TK (art. 122 ust. 3–4 Konstytucji): przy zgodności Prezydent podpisuje ustawę; przy częściowej niezgodności (bez nierozerwalnego związku) podpisuje z pominięciem zakwestionowanych przepisów albo zwraca Sejmowi do usunięcia niezgodności (bez udziału Senatu).' : '',
     ].filter(Boolean).join(' ');
 
-    return `<div class="view"><div class="wrap">
+    const isArt34aBill = !!(pk.isBill && ['p', 'k', 'o'].includes(x.ini) && (x.d || '') >= '2024-10-31');
+    const sjTone = (sn?.veto || tkPre) ? 'critical' : (pingPong ? 'warn' : (x.du ? 'ok' : ''));
+    const sjRegBarHtml = renderRegistryBar([
+      { url: sejmUrl, label: 'Karta procesu (Sejm.gov.pl)' },
+      printUrl ? { url: printUrl, label: `Druk nr ${x.n}` } : null,
+      (sn?.rclU || linkedWp?.rclU) ? { url: sn?.rclU || linkedWp?.rclU, label: 'Karta RCL' } : null,
+      linkedWp?.u ? { url: linkedWp.u, label: `Wykaz RM (${linkedWp.n})` } : null,
+    ]);
+    const sjTrackTitle = pk.isBill
+      ? `Ścieżka legislacyjna w Polsce (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · ${pk.isBudget ? 'ustawa budżetowa' : (pk.isConstChange ? 'zmiana Konstytucji' : (pk.isUrgent ? 'tryb pilny' : (pk.isCode ? 'tryb kodeksowy' : (pk.isRatification ? 'ratyfikacja umowy' : ini.label))))})`
+      : `Przebieg sprawy w Sejmie RP (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · tryb nieustawodawczy)`;
+    const sjFootHtml = `<span id="sj-foot"><b>Aktualny stan:</b> ${esc(initCurName)}${(!vetoTxtInit && sn?.dec) ? ' · ' + esc(sn.dec) : ''}.${initExtraNote ? ` <span class="muted">${esc(initExtraNote)}</span>` : ''}${sn?.gap ? ' <span class="muted">(API Sejmu pominęło część etapów pośrednich — status uzupełniono z danych końcowych.)</span>' : ''}</span>${pingPong ? '<span class="pingpong-note">↩ Ustawa wróciła z Senatu do Sejmu z uwagami</span>' : (vetoActive ? '<span class="pingpong-note">↩ Weto Prezydenta — Sejm może je odrzucić większością 3/5</span>' : '')}`;
+
+    return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: `Sejm · ${printUrl ? 'Druk' : 'Sprawa'} ${x.n}` }])}
-      <div class="doc-head" style="padding-top:14px">
-        <div class="doc-top-bar" style="margin-top:0">
-          <div class="doc-ids">SEJM RP · X KADENCJA · ${printUrl ? 'DRUK' : 'SPRAWA'} NR ${esc(x.n)}${x.ue ? ' · WDRAŻA PRAWO UE' : ''}${x.du ? ' · ' + esc(x.du) : ''}</div>
-          <div class="filter-group">
-            ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Data wejścia (.ics)</button>` : ''}
-            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
-          </div>
-        </div>
-        ${renderDocTitle(x.t)}
-
-        <div class="sum-cards">
-          <div class="scard accent">
-            <div class="scard-k">Udział w pracach</div>
-            <div class="scard-v">${x.du ? (isMP ? 'Ogłoszono w Monitorze Polskim' : 'Ustawa ogłoszona (Dz.U.)') : (vetoFallen ? 'Weto · ustawa upadła' : (stoppedInit ? `${stoppedInit} w Sejmie` : (x.p && !pk.isBill ? 'Rozpatrzono w Sejmie' : 'Posiedzenia są jawne')))}</div>
-            <div class="scard-s" id="sj-part-s">${dzuPage ? `<a href="${esc(dzuPage)}" target="_blank" rel="noopener">Tekst ${esc(x.du)} ${ICO_EXT}</a>` : (initVetoPrUrl ? `<a href="${esc(initVetoPrUrl)}" target="_blank" rel="noopener">Wniosek o weto (Druk ${esc(sn.vetoPr)}) ${ICO_EXT}</a>` : (sn?.rclU ? `<a href="${esc(sn.rclU)}" target="_blank" rel="noopener">Konsultacje RCL ${ICO_EXT}</a>` : `<a href="javascript:void(0)" onclick="document.getElementById('sj-kontakt')?.scrollIntoView({behavior:'smooth'})">Komisje i kontakt ↓</a>`))}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">Charakter i wnioskodawca</div>
-            <div class="scard-v">${esc(pk.short)}</div>
-            <div class="scard-s">${esc(ini.who)} · ${esc(pk.isBill ? (pk.isConstChange ? 'art. 235 Konstytucji RP' : (pk.isBudget ? 'art. 223–224 Konstytucji RP' : (pk.isUrgent ? 'tryb pilny · art. 123' : (pk.isCode ? 'tryb kodeksowy · art. 87–95' : (pk.isRatification ? 'art. 89/90 Konstytucji RP' : (x.ue ? 'wdraża prawo UE · rozdz. 5a' : ini.label)))))) : (pk.needsSenConsent ? 'wymaga zgody Senatu' : 'bez Senatu i Prezydenta'))}</div>
-          </div>
-          <div class="scard ${sn?.veto || tkPre || pingPong ? 'warn' : ''}">
-            <div class="scard-k">Etap bieżący</div>
-            <div class="scard-v" id="sj-stage-v">${esc(initCurName)}</div>
-            <div class="scard-s" id="sj-stage-s">Ostatni ruch: ${fmt(sn?.ld || x.prom || x.cd || x.d)}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">Kto prowadzi</div>
-            <div class="scard-v" id="sj-who-v">${sn?.cmts?.length ? `Komisja ${esc(sn.cmts[0])}` : 'Sejm RP · X kadencja'}</div>
-            <div class="scard-s"><a href="javascript:void(0)" onclick="document.getElementById('sj-kontakt')?.scrollIntoView({behavior:'smooth'})">Skład i dokumenty ↓</a></div>
-          </div>
-        </div>
-
-        <div class="atoz-card">
-          ${renderRegistryBar([
-            { url: sejmUrl, label: 'Karta procesu (Sejm.gov.pl)' },
-            printUrl ? { url: printUrl, label: `Druk nr ${x.n}` } : null,
-            (sn?.rclU || linkedWp?.rclU) ? { url: sn?.rclU || linkedWp?.rclU, label: 'Karta RCL' } : null,
-            linkedWp?.u ? { url: linkedWp.u, label: `Wykaz RM (${linkedWp.n})` } : null,
-          ])}
-          <div class="track-head">
-            <span class="track-title">${pk.isBill ? `Ścieżka legislacyjna w Polsce (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · ${esc(pk.isBudget ? 'ustawa budżetowa' : (pk.isConstChange ? 'zmiana Konstytucji' : (pk.isUrgent ? 'tryb pilny' : (pk.isCode ? 'tryb kodeksowy' : (pk.isRatification ? 'ratyfikacja umowy' : ini.label)))))})` : `Przebieg sprawy w Sejmie RP (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · tryb nieustawodawczy)`}</span>
-            <span class="track-note">${linkedEu.length ? `Wdrażany akt UE: ${linkedEu.map(e => e.id).join(', ')}` : esc(pk.note)}</span>
-          </div>
-          <div id="sejm-pipe">${renderStepTrack(initSteps)}</div>
-          <div class="atoz-foot" id="sj-foot">
-            <span><b>Aktualny stan:</b> ${esc(initCurName)}${(!vetoTxtInit && sn?.dec) ? ' · ' + esc(sn.dec) : ''}.${initExtraNote ? ` <span class="muted">${esc(initExtraNote)}</span>` : ''}${sn?.gap ? ' <span class="muted">(Źródłowe API Sejmu pominęło część etapów pośrednich — status uzupełniono z danych końcowych procesu.)</span>' : ''}</span>
-            ${pingPong ? '<span class="pingpong-note">↩ Ustawa była w Senacie i wróciła do Sejmu z uwagami</span>' : (vetoActive ? '<span class="pingpong-note">↩ Weto Prezydenta — Sejm może je odrzucić większością 3/5</span>' : '')}
-          </div>
-        </div>
-      </div>
-
-      <div class="detail-grid">
-        <div>
-          <section class="dsec">
-            <div class="dsec-head"><h2>Opis projektu</h2><span class="xs muted">Sejm RP</span></div>
-            <div id="sj-desc">${initDesc}</div>
-          </section>
-
-          <section class="dsec" id="sj-kontakt">
-            <div class="dsec-head"><h2>Kto się tym zajmuje w Sejmie</h2><span class="xs muted">Komisje i sekretariaty</span></div>
-            <div id="sj-cmts"><p class="small muted" style="margin:0">${sn?.cmts?.length ? `Sprawdzanie składu komisji (${esc(sn.cmts.join(', '))})…` : (sn ? 'Projekt rozpatrywany bezpośrednio na posiedzeniu plenarnym Sejmu.' : 'Sprawdzanie danych komisji w API Sejmu…')}</p></div>
-          </section>
-
-          <section class="dsec">
-            <div class="dsec-head"><h2>Dokumenty do pobrania</h2><span class="xs muted">PDF · DOCX · ${esc(pubShort)}</span></div>
-            <div id="sj-docs">${initDocsHtml}</div>
-          </section>
-        </div>
-
-        <aside>
-          <div class="side-card">
-            <h3>Terminy i tempo prac</h3>
-            <div class="kv-list">
-              <div class="kv-row full"><span class="k">Wpływ projektu do Sejmu</span><span class="v mono-v">${fmt(x.d)}</span></div>
-              ${sn?.d3 ? `<div class="kv-row full"><span class="k">Uchwalenie w Sejmie (III czyt.)</span><span class="v mono-v">${fmt(sn.d3)}</span></div>` : ''}
-              ${sn?.veto ? `<div class="kv-row full"><span class="k">Weto Prezydenta RP</span><span class="v mono-v" style="color:var(--red)">${fmt(sn.veto)}</span></div>` : ''}
-              ${sn?.tk ? `<div class="kv-row full"><span class="k">Wniosek do TK (prewencyjny)</span><span class="v mono-v" style="color:#8A530B">${fmt(sn.tk)}</span></div>` : ''}
-              ${x.cd ? `<div class="kv-row full"><span class="k">Zakończenie prac w Sejmie</span><span class="v mono-v">${fmt(x.cd)}</span></div>` : ''}
-              ${x.prom ? `<div class="kv-row full"><span class="k">Ogłoszenie w ${esc(pubLoc)}</span><span class="v mono-v">${fmt(x.prom)}</span></div>` : ''}
-              ${x.eif ? `<div class="kv-row full"><span class="k">Wejście w życie</span><span class="v mono-v" style="color:${x.eif > TODAY ? '#8A530B' : 'var(--green)'}">${fmt(x.eif)}${x.eif > TODAY ? ' (vacatio legis)' : ''}</span></div>` : ''}
-              ${pk.isBill ? `<div class="kv-row full"><span class="k">Typowy czas prac w Sejmie RP (mediana)</span><span class="v">${x.ue ? plPlural(D.stats.sejmUeDur?.median || 44, 'dzień', 'dni', 'dni') + ' (ustawy wdrażające prawo UE)' : plPlural(D.stats.sejmPlDur?.median || 56, 'dzień', 'dni', 'dni') + ' (ustawy krajowe)'}</span></div>` : ''}
+      <div class="ed-stack">
+        <section class="ed-hero">
+          <div class="doc-top-bar" style="margin-top:0">
+            <div class="doc-ids">SEJM RP · X KADENCJA · ${printUrl ? 'DRUK' : 'SPRAWA'} NR ${esc(x.n)}${x.ue ? ' · WDRAŻA UE' : ''}${x.du ? ' · ' + esc(x.du) : ''}</div>
+            <div class="filter-group">
+              ${icsEvents.length ? `<button type="button" class="btn sm" onclick="window.__dlDocICS()">${ICO_CAL} Data wejścia .ics</button>` : ''}
+              <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
             </div>
           </div>
+          ${renderDocTitle(x.t)}
 
-          ${(linkedEu.length || linkedWp) ? `<div class="side-card">
-            <h3>Powiązane sprawy (UE ↔ Rząd)</h3>
+          ${renderVerdictCard({
+            tone: sjTone,
+            status: initCurName,
+            statusId: 'sj-stage-v',
+            sub: `Ostatni ruch: ${fmt(sn?.ld || x.prom || x.cd || x.d)}`,
+            subId: 'sj-stage-s',
+            facts: [
+              {
+                k: 'Charakter',
+                v: pk.short,
+                s: pk.isBill ? (pk.isConstChange ? 'art. 235 Konstytucji' : (pk.isBudget ? 'art. 223–224 Konstytucji' : (pk.isUrgent ? 'tryb pilny · art. 123' : (pk.isCode ? 'tryb kodeksowy' : (x.ue ? 'wdraża prawo UE' : ini.label))))) : (pk.needsSenConsent ? 'wymaga zgody Senatu' : 'bez Senatu i Prezydenta'),
+              },
+              {
+                k: 'Wnioskodawca',
+                v: ini.who,
+                sHtml: dzuPage ? `<a href="${esc(dzuPage)}" target="_blank" rel="noopener">Tekst ${esc(x.du)} ↗</a>` : (sn?.rclU ? `<a href="${esc(sn.rclU)}" target="_blank" rel="noopener">Konsultacje RCL ↗</a>` : `<a href="javascript:void(0)" onclick="document.getElementById('sj-kontakt')?.scrollIntoView({behavior:'smooth'})">Komisje i kontakt ↓</a>`),
+              },
+              {
+                k: 'Prowadzący',
+                v: sn?.cmts?.length ? `Komisja ${sn.cmts[0]}` : 'Sejm RP · X kadencja',
+                vid: 'sj-who-v',
+                sHtml: `<a href="javascript:void(0)" onclick="document.getElementById('sj-docs')?.scrollIntoView({behavior:'smooth'})">Dokumenty i druki ↓</a>`,
+              },
+            ],
+          })}
+          ${renderSignalsForUid(uid)}
+        </section>
+
+        ${renderPathSection({
+          num: '01',
+          title: 'Ścieżka legislacyjna',
+          regBarHtml: sjRegBarHtml,
+          tracks: [{ title: sjTrackTitle, note: linkedEu.length ? `Wdrażany akt UE: ${linkedEu.map(e => e.id).join(', ')}` : pk.note, eu: false, steps: initSteps }],
+          footHtml: sjFootHtml,
+          pipeId: 'sejm-pipe',
+        })}
+
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">02</span><h2>W skrócie</h2></div>
+            <span class="xs muted">Sejm RP</span>
+          </div>
+          <div class="ed-prose" id="sj-desc">${initDesc}</div>
+        </section>
+
+        <section class="ed-sec" id="sj-kontakt">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">03</span><h2>Terminy i komisje</h2></div>
+          </div>
+          <div class="ed-kv">
+            <div class="ed-kv-row"><div class="ed-kv-k">Wpływ do Sejmu</div><div class="ed-kv-v mono-v">${fmt(x.d)}</div></div>
+            ${isArt34aBill ? `<div class="ed-kv-row"><div class="ed-kv-k">Konsultacje (art. 34a)</div><div class="ed-kv-v">${sn?.consult ? fmt(sn.consult) : 'Projekt podlega 30-dniowym konsultacjom społecznym z art. 34a Reg. Sejmu (API Sejmu nie udostępnia ich daty — sprawdź w karcie procesu na sejm.gov.pl).'}</div></div>` : ''}
+            ${sn?.d3 ? `<div class="ed-kv-row"><div class="ed-kv-k">Uchwalenie (III czyt.)</div><div class="ed-kv-v mono-v">${fmt(sn.d3)}</div></div>` : ''}
+            ${sn?.veto ? `<div class="ed-kv-row"><div class="ed-kv-k">Weto Prezydenta RP</div><div class="ed-kv-v mono-v" style="color:var(--red)">${fmt(sn.veto)}</div></div>` : ''}
+            ${sn?.tk ? `<div class="ed-kv-row"><div class="ed-kv-k">Wniosek do TK</div><div class="ed-kv-v mono-v" style="color:#8A530B">${fmt(sn.tk)}</div></div>` : ''}
+            ${x.cd ? `<div class="ed-kv-row"><div class="ed-kv-k">Zakończenie prac w Sejmie</div><div class="ed-kv-v mono-v">${fmt(x.cd)}</div></div>` : ''}
+            ${x.prom ? `<div class="ed-kv-row"><div class="ed-kv-k">Ogłoszenie (${esc(pubShort)})</div><div class="ed-kv-v mono-v">${fmt(x.prom)}</div></div>` : ''}
+            ${x.eif ? `<div class="ed-kv-row"><div class="ed-kv-k">Wejście w życie</div><div class="ed-kv-v mono-v" style="color:${x.eif > TODAY ? '#8A530B' : 'var(--green)'}">${fmt(x.eif)}${x.eif > TODAY ? ' (vacatio legis)' : ''}</div></div>` : ''}
+            ${pk.isBill ? `<div class="ed-kv-row"><div class="ed-kv-k">Typowy czas prac (mediana)</div><div class="ed-kv-v">${x.ue ? plPlural(D.stats.sejmUeDur?.median || 44, 'dzień', 'dni', 'dni') + ' (ustawy UE)' : plPlural(D.stats.sejmPlDur?.median || 56, 'dzień', 'dni', 'dni') + ' (ustawy krajowe)'}</div></div>` : ''}
+          </div>
+          <div style="margin-top:14px" id="sj-cmts"><p class="small muted" style="margin:0">${sn?.cmts?.length ? `Sprawdzanie składu komisji (${esc(sn.cmts.join(', '))})…` : (sn ? 'Projekt rozpatrywany na posiedzeniu plenarnym Sejmu.' : 'Sprawdzanie danych komisji w API Sejmu…')}</p></div>
+          <div style="margin-top:14px" id="sj-side-vote">${initVoteHtml}</div>
+          ${(linkedEu.length || linkedWp) ? `<div style="margin-top:14px">
+            <div class="xs muted" style="font-weight:700;margin-bottom:8px">Powiązane sprawy (UE ↔ Rząd)</div>
             <div class="doc-list">
-              ${linkedEu.map(e => `<a class="doc-item" style="padding:10px 12px" href="#/eu/${encodeURIComponent(e.id)}">
-                <div><div class="doc-item-t xs"><b style="color:var(--brand)">UE · ${esc(e.id)}</b>${e.act ? ' · ' + esc(e.act) : ''}</div><div class="doc-item-m">${esc(trunc(e.t, 72))}</div></div>
+              ${linkedEu.map(e => `<a class="doc-item" href="#/eu/${encodeURIComponent(e.id)}">
+                <div><div class="doc-item-t"><b style="color:var(--brand)">UE · ${esc(e.id)}</b>${e.act ? ' · ' + esc(e.act) : ''}</div><div class="doc-item-m">${esc(trunc(e.t, 95))}</div></div>
                 <span class="muted">→</span>
               </a>`).join('')}
-              ${linkedWp ? `<a class="doc-item" style="padding:10px 12px" href="#/wp/${encodeURIComponent(linkedWp.n)}">
-                <div><div class="doc-item-t xs"><b>Wykaz prac RM · ${esc(linkedWp.n)}</b></div><div class="doc-item-m">${esc(linkedWp.org)}</div></div>
+              ${linkedWp ? `<a class="doc-item" href="#/wp/${encodeURIComponent(linkedWp.n)}">
+                <div><div class="doc-item-t"><b>Wykaz prac RM · ${esc(linkedWp.n)}</b></div><div class="doc-item-m">${esc(linkedWp.org)}</div></div>
                 <span class="muted">→</span>
               </a>` : ''}
             </div>
           </div>` : ''}
+        </section>
 
-          <div class="side-card subtle">
-            <h3>Oznaczenia w rejestrach</h3>
-            <div class="kv-list">
-              <div class="kv-row"><span class="k">${printUrl ? 'Druk sejmowy' : 'Sprawa sejmowa'}</span><span class="v">nr ${esc(x.n)} (X kad.)</span></div>
-              <div class="kv-row ${sn?.rcl ? '' : 'hide'}" id="sj-rcl-row"><span class="k">Numer RCL</span><span class="v" id="sj-rcl-v">${esc(sn?.rcl || '')}</span></div>
-              ${linkedWp ? `<div class="kv-row"><span class="k">Wykaz prac RM</span><span class="v">${esc(linkedWp.n)}</span></div>` : ''}
-              ${x.du ? `<div class="kv-row"><span class="k">${esc(pubName)}</span><span class="v">${dzuPage ? `<a class="ext-link" href="${esc(dzuPage)}" target="_blank" rel="noopener">${esc(x.du)} ${ICO_EXT}</a>` : esc(x.du)}</span></div>` : ''}
-              ${x.eli ? `<div class="kv-row"><span class="k">Identyfikator ELI</span><span class="v">${esc(x.eli)}</span></div>` : ''}
-            </div>
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">04</span><h2>Dokumenty</h2></div>
+            <span class="xs muted">PDF · DOCX · ${esc(pubShort)}</span>
           </div>
-
-          <div id="sj-side-vote">${initVoteHtml}</div>
-        </aside>
+          <div id="sj-docs">${initDocsHtml}</div>
+          <details class="ed-tech-details">
+            <summary>Oznaczenia w rejestrach</summary>
+            <div class="ed-tech-grid">
+              <div><span>${printUrl ? 'Druk sejmowy:' : 'Sprawa:'}</span>nr ${esc(x.n)} (X kad.)</div>
+              <div class="${sn?.rcl ? '' : 'hide'}" id="sj-rcl-row"><span>Numer RCL:</span><b id="sj-rcl-v" style="font-weight:500">${esc(sn?.rcl || '')}</b></div>
+              ${linkedWp ? `<div><span>Wykaz RM:</span>${esc(linkedWp.n)}</div>` : ''}
+              ${x.du ? `<div><span>${esc(pubName)}:</span>${esc(x.du)}</div>` : ''}
+              ${x.eli ? `<div><span>ELI:</span>${esc(x.eli)}</div>` : ''}
+            </div>
+          </details>
+        </section>
       </div>
     </div></div>`;
   }
@@ -4139,74 +4289,85 @@ window.__BOOT_APP__ = function () {
         ? 'Wydaje Rada Ministrów (bez Sejmu, Senatu i Prezydenta)'
         : (wk.kind === 'other' ? 'Dokument / uchwała RM (bez Sejmu i Senatu)' : 'Etap rządowy (KPRM / RCL)'));
 
-    return `<div class="view"><div class="wrap">
+    const wpStatusTxt = isWithdrawn ? 'Projekt wycofany' : (linkedSj ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : `W Sejmie · Druk ${linkedSj.n}`) : (isDone ? 'Przyjęty przez RM' : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM')));
+    const wpTone = isWithdrawn ? 'critical' : (linkedSj?.du || isDone ? 'ok' : '');
+    let wpSecNo = 1;
+    const nextSec = () => String(wpSecNo++).padStart(2, '0');
+
+    return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: `Wykaz RM · ${x.n}` }])}
-      <div class="doc-head" style="padding-top:14px">
-        <div class="doc-top-bar" style="margin-top:0">
-          <div class="doc-ids">RZĄD · WYKAZ PRAC RM · ${esc(x.n)} · ${esc(wk.badge.toUpperCase())} · ${esc(x.org)}</div>
-          <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
-        </div>
-        ${renderDocTitle(x.t)}
-
-        <div class="sum-cards">
-          <div class="scard accent">
-            <div class="scard-k">${wk.kind === 'other' ? 'Karta rządowa (KPRM)' : 'Konsultacje rządowe (RCL)'}</div>
-            <div class="scard-v">${isWithdrawn ? 'Projekt wycofany' : (isDone ? 'Zakończony etap RM' : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM'))}</div>
-            <div class="scard-s">${wpRclIsDirect ? `<a href="${esc(wpRclDirectUrl)}" target="_blank" rel="noopener">Projekt ${esc(sn?.rcl || x.n)} w RCL ${ICO_EXT}</a>` : (x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Wpis ${esc(x.n)} na gov.pl (brak jeszcze karty RCL) ${ICO_EXT}</a>` : 'Brak publikacji w portalu RCL')}</div>
+      <div class="ed-stack">
+        <section class="ed-hero">
+          <div class="doc-top-bar" style="margin-top:0">
+            <div class="doc-ids">RZĄD · WYKAZ PRAC RM · ${esc(x.n)} · ${esc(wk.badge.toUpperCase())}</div>
+            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
           </div>
-          <div class="scard">
-            <div class="scard-k">Charakter projektu</div>
-            <div class="scard-v">${esc(wk.short)}${x.typ === 'C' || linkedEu.length ? ' (UE)' : ''}</div>
-            <div class="scard-s">${esc(wk.kind === 'reg' ? 'Art. 92 Konstytucji RP · bez ścieżki sejmowej' : (wk.kind === 'other' ? 'Art. 93 Konstytucji RP · akt wewnętrzny RM' : `Symbol Wykazu RM: ${x.n}`))}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">Planowane przyjęcie RM</div>
-            <div class="scard-v">${esc(x.pl || 'nie podano')}</div>
-            <div class="scard-s">Status KPRM: ${esc(x.st || 'w toku prac rządowych')}</div>
-          </div>
-          <div class="scard">
-            <div class="scard-k">Organ odpowiedzialny</div>
-            <div class="scard-v">${esc(x.org)}</div>
-            <div class="scard-s">Wpis w wykazie: ${fmt(x.d)}</div>
-          </div>
-        </div>
+          ${renderDocTitle(x.t)}
 
-        ${renderSignalsForUid(uid)}
+          ${renderVerdictCard({
+            tone: wpTone,
+            status: wpStatusTxt,
+            sub: `Wpis w wykazie: ${fmt(x.d)}`,
+            facts: [
+              { k: 'Forma aktu', v: `${wk.short}${x.typ === 'C' || linkedEu.length ? ' (UE)' : ''}`, s: wk.kind === 'reg' ? 'art. 92 Konstytucji · bez Sejmu' : (wk.kind === 'other' ? 'art. 93 Konstytucji · uchwała RM' : `Symbol: ${x.n}`) },
+              { k: 'Planowane przyjęcie RM', v: x.pl || 'nie podano', s: x.st || 'w toku prac rządowych' },
+              { k: 'Organ odpowiedzialny', v: x.org, sHtml: wpRclIsDirect ? `<a href="${esc(wpRclDirectUrl)}" target="_blank" rel="noopener">Karta RCL (${esc(sn?.rcl || x.n)}) ↗</a>` : (x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Wpis ${esc(x.n)} na gov.pl ↗</a>` : 'Brak wpisu w RCL') },
+            ],
+          })}
+          ${renderSignalsForUid(uid)}
+        </section>
 
-        <div class="atoz-card">
-          ${wpRegBarHtml}
-          <div class="track-head">
-            <span class="track-title">Ścieżka projektu rządowego (${plPlural(steps.length, 'etap', 'etapy', 'etapów')} · ${esc(wk.short)})</span>
-            <span class="track-note">${esc(trackRightNote)}</span>
+        ${renderPathSection({
+          num: nextSec(),
+          title: 'Ścieżka legislacyjna',
+          regBarHtml: wpRegBarHtml,
+          tracks: [{ title: `Ścieżka projektu rządowego (${plPlural(steps.length, 'etap', 'etapy', 'etapów')} · ${wk.short})`, note: trackRightNote, eu: false, steps }],
+          footHtml: `<span><b>Podstawa trybu:</b> ${esc(wk.note)} · <b>Status KPRM:</b> ${esc(x.st || 'w toku prac rządowych')} (${esc((x.pl || 'nie podano').replace(/\.+$/, ''))}).</span>`,
+        })}
+
+        ${(x.g || x.es) ? `<section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>W skrócie</h2></div>
+            <span class="xs muted">KPRM</span>
           </div>
-          ${renderStepTrack(steps)}
-          <div class="atoz-foot"><span><b>Podstawa trybu:</b> ${esc(wk.note)} · <b>Status KPRM:</b> ${esc(x.st || 'w toku prac rządowych')} (${esc((x.pl || 'nie podano').replace(/\.+$/, ''))}).</span></div>
-        </div>
-      </div>
+          <div class="ed-prose">
+            ${x.g ? renderDescription(x.g, x.u, 'Pełny wpis w Wykazie prac RM (gov.pl)') : ''}
+            ${x.es ? `<div style="margin-top:12px">${renderDescription(x.es, '', '')}</div>` : ''}
+          </div>
+        </section>` : ''}
 
-      <div class="detail-grid">
-        <div>
-          ${x.g ? `<section class="dsec"><div class="dsec-head"><h2>Cel projektu i potrzeba zmian</h2><span class="xs muted">KPRM</span></div>${renderDescription(x.g, x.u, 'Pełny wpis w Wykazie prac RM (gov.pl)')}</section>` : ''}
-          ${x.es ? `<section class="dsec"><div class="dsec-head"><h2>Istota planowanych rozwiązań</h2></div>${renderDescription(x.es, '', '')}</section>` : ''}
-        </div>
-
-        <aside>
-          ${(linkedEu.length || linkedSj) ? `<div class="side-card">
-            <h3>Powiązane sprawy (UE ↔ Sejm)</h3>
-            <div class="doc-list">
-              ${linkedSj ? `<a class="doc-item" style="padding:10px 12px" href="#/sejm/${encodeURIComponent(linkedSj.n)}"><div><div class="doc-item-t xs"><b>Sejm · Druk ${esc(linkedSj.n)}</b></div><div class="doc-item-m">${esc(linkedSj.du || (linkedSj.p ? 'Uchwalona' : 'W Sejmie'))}</div></div><span class="muted">→</span></a>` : ''}
-              ${linkedEu.map(e => `<a class="doc-item" style="padding:10px 12px" href="#/eu/${encodeURIComponent(e.id)}"><div><div class="doc-item-t xs"><b style="color:var(--brand)">UE · ${esc(e.id)}</b></div><div class="doc-item-m">${esc(trunc(e.t, 72))}</div></div><span class="muted">→</span></a>`).join('')}
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">${nextSec()}</span><h2>Dokumenty i powiązania</h2></div>
+          </div>
+          <div class="doc-list">
+            ${x.u ? `<a class="doc-item" href="${esc(x.u)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Wpis ${esc(x.n)} w Wykazie prac RM</div><div class="doc-item-m">gov.pl · ${esc(x.org)}</div></div>
+              <span class="doc-ext-tag">KPRM ${ICO_EXT}</span>
+            </a>` : ''}
+            ${wpRclIsDirect ? `<a class="doc-item" href="${esc(wpRclDirectUrl)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Dokumentacja rządowa i OSR w RCL</div><div class="doc-item-m">legislacja.rcl.gov.pl</div></div>
+              <span class="doc-ext-tag">RCL ${ICO_EXT}</span>
+            </a>` : ''}
+            ${linkedSj ? `<a class="doc-item" href="#/sejm/${encodeURIComponent(linkedSj.n)}">
+              <div><div class="doc-item-t"><b>Sejm RP · Druk ${esc(linkedSj.n)}</b></div><div class="doc-item-m">${esc(linkedSj.du || (linkedSj.p ? 'Uchwalona' : 'W Sejmie'))}</div></div>
+              <span class="muted">→</span>
+            </a>` : ''}
+            ${linkedEu.map(e => `<a class="doc-item" href="#/eu/${encodeURIComponent(e.id)}">
+              <div><div class="doc-item-t"><b style="color:var(--brand)">UE · ${esc(e.id)}</b></div><div class="doc-item-m">${esc(trunc(e.t, 95))}</div></div>
+              <span class="muted">→</span>
+            </a>`).join('')}
+          </div>
+          <details class="ed-tech-details">
+            <summary>Oznaczenia w rejestrach</summary>
+            <div class="ed-tech-grid">
+              <div><span>Numer Wykazu RM:</span>${esc(x.n)}</div>
+              <div><span>Data wpisu:</span>${fmt(x.d)}</div>
+              <div><span>Organ:</span>${esc(x.org)}</div>
+              ${x.pl ? `<div><span>Plan RM:</span>${esc(x.pl)}</div>` : ''}
             </div>
-          </div>` : ''}
-          <div class="side-card subtle">
-            <h3>Oznaczenia w rejestrach</h3>
-            <div class="kv-list">
-              <div class="kv-row"><span class="k">Numer Wykazu RM</span><span class="v">${esc(x.n)}</span></div>
-              <div class="kv-row"><span class="k">Data wpisu</span><span class="v">${fmt(x.d)}</span></div>
-              <div class="kv-row"><span class="k">Organ</span><span class="v">${esc(x.org)}</span></div>
-            </div>
-          </div>
-        </aside>
+          </details>
+        </section>
       </div>
     </div></div>`;
   }
@@ -4621,14 +4782,25 @@ window.__BOOT_APP__ = function () {
 
     window.__radarICS = deadlines.map(x => ({ d: x.d, t: `[${x.tag}] ${x.t}`, u: x.u }));
     window.__radarPreset = cfg.presetUids;
+    window.__radarJump = id => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
 
     const daysAgo = iso => {
       if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return 9999;
       return Math.round((new Date(TODAY + 'T00:00:00Z') - new Date(iso.slice(0, 10) + 'T00:00:00Z')) / 86400000);
     };
 
-    const cleanChangesCount = changelog.filter(c => !c.noise && daysAgo(c.d) <= 90).length;
-    const cleanEuCount = euTech.filter(x => !x.isNoise).length;
+    const dedupChanges = list => {
+      const seen = new Set();
+      return list.filter(c => {
+        const k = c.href || c.code || c.t;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    };
 
     function filterTag(list, getTags, getText) {
       if (activeTag === 'all') return list;
@@ -4645,97 +4817,65 @@ window.__BOOT_APP__ = function () {
       return arr.map(t => `<span class="ltag ${cls}">${esc(t)}</span>`).join('');
     }
 
-    function renderPillsHtml() {
-      return `<div class="pill-row" id="radar-pills">
-        ${cfg.tags.map(t => `<button type="button" class="rpill ${isCyber ? 'cyber' : ''} ${activeTag === t.id ? 'on' : ''}" data-tag="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
-      </div>`;
-    }
-
-    function syncCounters() {
-      const chScoped = filterTag(changelog, c => c.tags || [c.tag], c => `${(c.tags || []).join(' ')} ${c.code} ${c.t} ${c.changeLabel}`)
-        .filter(c => daysAgo(c.d) <= activeDays);
-      const visChanges = showNoise ? chScoped.length : chScoped.filter(c => !c.noise).length;
+    function getScopedState() {
+      const sigScoped = filterTag(signals, s => [s.tag], s => `${s.tag} ${s.title} ${s.summary}`);
       const dlScoped = filterTag(deadlines, x => [x.tag], x => `${x.tag} ${x.t}`);
-      const euScoped = filterTag(euTech, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title} ${x.raw.base || ''}`);
-      const visEuActs = showNoise ? euScoped.length : euScoped.filter(x => !x.isNoise).length;
-      const guidScoped = filterTag(guidance, g => [g.tag], g => `${g.tag} ${g.org} ${g.t}`);
-      const visEuTotal = visEuActs + guidScoped.length;
-      const plBillsScoped = filterTag(plBills, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title}`);
-      const minsScoped = activeTag === 'all' ? ministerial : filterTag(ministerial, m => [m.org], m => `${m.org} ${m.code} ${m.t}`);
-      const visPlTotal = plBillsScoped.length + minsScoped.length;
+      const chAll = dedupChanges(
+        filterTag(changelog, c => c.tags || [c.tag], c => `${(c.tags || []).join(' ')} ${c.code} ${c.t} ${c.changeLabel}`)
+          .filter(c => daysAgo(c.d) <= activeDays)
+      );
+      const chNoiseCount = chAll.filter(c => c.noise).length;
+      const chVis = showNoise ? chAll : chAll.filter(c => !c.noise);
 
-      const tabCh = $('#radar-tabs [data-tab="changes"]');
-      const tabDl = $('#radar-tabs [data-tab="deadlines"]');
-      const tabEu = $('#radar-tabs [data-tab="eu"]');
-      const tabPl = $('#radar-tabs [data-tab="pl"]');
-      const statEu = $('#rstat-eu');
-      const statCh = $('#rstat-ch');
-      if (tabCh) tabCh.textContent = `Ostatnie zmiany (${visChanges})`;
-      if (tabDl) tabDl.textContent = `Terminy 2027 (${dlScoped.length})`;
-      if (tabEu) tabEu.textContent = `Bruksela (${visEuTotal})`;
-      if (tabPl) tabPl.textContent = `Polska (${visPlTotal})`;
-      if (statEu) {
-        const allEuActs = showNoise ? euTech.length : cleanEuCount;
-        const actWord = plPlural(allEuActs, 'akt', 'akty', 'aktów');
-        const guidPart = guidance.length ? ` + ${plPlural(guidance.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : '';
-        statEu.innerHTML = `<b>${allEuActs + guidance.length}</b> w Brukseli (${actWord}${guidPart})`;
-      }
-      if (statCh) {
-        const allCh90 = showNoise ? changelog.filter(c => daysAgo(c.d) <= 90).length : cleanChangesCount;
-        statCh.innerHTML = `<b>${allCh90}</b> ${plPlural(allCh90, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)`;
-      }
+      const euAll = filterTag(euTech, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title} ${x.raw.base || ''}`);
+      const euNoiseCount = euAll.filter(x => x.isNoise).length;
+      const euVis = showNoise ? euAll : euAll.filter(x => !x.isNoise);
+      const guidVis = filterTag(guidance, g => [g.tag], g => `${g.tag} ${g.org} ${g.t}`);
+
+      const plVis = filterTag(plBills, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title}`);
+      const minVis = activeTag === 'all' ? ministerial : filterTag(ministerial, m => [m.org], m => `${m.org} ${m.code} ${m.t}`);
+
+      return { sigScoped, dlScoped, chVis, chNoiseCount, euVis, euNoiseCount, guidVis, plVis, minVis };
     }
 
-    function bindToolbar() {
-      $$('#radar-pills .rpill').forEach(b => b.addEventListener('click', () => {
-        activeTag = b.dataset.tag;
-        limits.changes = 12; limits.eu = 12; limits.pl = 12; limits.min = 10;
-        syncCounters();
-        renderTabBody();
-      }));
-      $$('#radar-body [data-days]').forEach(b => b.addEventListener('click', () => {
-        activeDays = Number(b.dataset.days);
-        limits.changes = 12;
-        syncCounters();
-        renderTabBody();
-      }));
-      const nt = $('#radar-noise-toggle');
-      if (nt) nt.addEventListener('change', () => {
-        showNoise = nt.checked;
-        limits.changes = 12; limits.eu = 12;
-        syncCounters();
-        renderTabBody();
-      });
-      $$('#radar-body [data-more]').forEach(b => b.addEventListener('click', () => {
-        const key = b.dataset.more;
-        limits[key] = (limits[key] || 12) + 20;
-        renderTabBody();
-      }));
+    function buildSignalsHtml(sc) {
+      if (sc.sigScoped.length) return renderRadarSignalsV2(sc.sigScoped, openSigId);
+      const tagLbl = cfg.tags.find(t => t.id === activeTag)?.label || activeTag;
+      return `<div class="box subtle small muted">Brak pilnych sygnałów dla filtra „${esc(tagLbl)}”.</div>`;
     }
 
-    function renderTabBody() {
-      const host = $('#radar-body');
-      if (!host) return;
-
-      if (activeTab === 'changes') {
-        const scoped = filterTag(changelog, c => c.tags || [c.tag], c => `${(c.tags || []).join(' ')} ${c.code} ${c.t} ${c.changeLabel}`)
-          .filter(c => daysAgo(c.d) <= activeDays);
-        const hiddenNoiseCount = scoped.filter(c => c.noise).length;
-        const list = showNoise ? scoped : scoped.filter(c => !c.noise);
-        const shown = list.slice(0, limits.changes);
-        host.innerHTML = `<div class="radar-toolbar">
-          ${renderPillsHtml()}
-          <div class="seg-group" role="group" aria-label="Zakres czasu">
-            ${[7, 30, 90].map(n => `<button type="button" class="seg-btn ${isCyber ? 'cyber' : ''} ${activeDays === n ? 'on' : ''}" data-days="${n}">${n} dni</button>`).join('')}
+    function buildDeadlinesHtml(sc) {
+      if (!sc.dlScoped.length) {
+        const tagLbl = cfg.tags.find(t => t.id === activeTag)?.label || activeTag;
+        return `<div class="box subtle small muted">Brak terminów w 2027 r. dla filtra „${esc(tagLbl)}”.</div>`;
+      }
+      return `<div class="ed-dl-list">${sc.dlScoped.map(dl => {
+        const left = diffDays(TODAY, dl.d);
+        const badge = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : (left <= 45 ? `za ${left} dni` : `za ${Math.round(left / 30)} mies.`));
+        const cdCls = left <= 14 ? 'urgent' : (left <= 30 ? 'warn' : '');
+        return `<a class="ed-dl-row" href="${esc(dl.u)}" title="${esc(dl.t)}" target="_blank" rel="noopener">
+          <div class="ed-dl-date">
+            <strong>${fmt(dl.d)}</strong>
+            <span class="ed-dl-cd ${cdCls}">${esc(badge)}</span>
           </div>
-        </div>
-        ${hiddenNoiseCount > 0 ? `<div class="radar-subbar">
-          <label class="noise-toggle">
+          <span class="ed-dl-tag">${esc(dl.tag)}</span>
+          <div class="ed-dl-title">${esc(dl.t)} ${ICO_EXT}</div>
+        </a>`;
+      }).join('')}</div>`;
+    }
+
+    function buildFeedHtml(sc) {
+      if (activeTab === 'changes') {
+        const shown = sc.chVis.slice(0, limits.changes);
+        return `<div class="radar-subbar" style="margin-bottom:10px">
+          <div class="seg-group" role="group" aria-label="Zakres czasu">
+            ${[7, 30, 90].map(n => `<button type="button" class="seg-btn ${activeDays === n ? 'on' : ''}" data-days="${n}">${n} dni</button>`).join('')}
+          </div>
+          ${sc.chNoiseCount > 0 ? `<label class="noise-toggle">
             <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''}>
-            <span>Pokaż decyzje indywidualne REACH i EOG (${hiddenNoiseCount})</span>
-          </label>
-          <span class="mono xs muted">${list.length} ${plPlural(list.length, 'zmiana', 'zmiany', 'zmian').replace(/^\d+\s+/, '')}</span>
-        </div>` : ''}
+            <span>Decyzje indywidualne REACH / EOG (${sc.chNoiseCount})</span>
+          </label>` : `<span class="mono xs muted">${sc.chVis.length} ${plPlural(sc.chVis.length, 'zmiana', 'zmiany', 'zmian').replace(/^\d+\s+/, '')}</span>`}
+        </div>
         ${shown.length ? `<div class="list-panel">
           ${shown.map(c => {
             const tagCls = c.changeType === 'revision' ? 'rev' : (c.changeType === 'published' ? 'pub' : (isCyber ? 'eu' : ''));
@@ -4753,59 +4893,22 @@ window.__BOOT_APP__ = function () {
               ${watchBtn ? `<div class="lrow-act">${watchBtn}</div>` : ''}
             </div>`;
           }).join('')}
-          ${list.length > shown.length ? `<button type="button" class="list-foot-btn" data-more="changes">Pokaż więcej (${shown.length} z ${list.length})</button>` : ''}
-        </div>` : `<div class="box subtle small muted">Brak zarejestrowanych zmian w ostatnich ${activeDays} dniach dla wybranego filtra.${hiddenNoiseCount ? ' Możesz włączyć powyżej decyzje indywidualne REACH i EOG lub zmienić zakres czasu.' : ' Zmień zakres na 90 dni lub otwórz zakładkę „Bruksela” albo „Polska”.'}</div>`}`;
-        bindToolbar();
-        return;
-      }
-
-      if (activeTab === 'deadlines') {
-        const list = filterTag(deadlines, x => [x.tag], x => `${x.tag} ${x.t}`);
-        host.innerHTML = `<div class="radar-toolbar">
-          ${renderPillsHtml()}
-          <button type="button" class="btn sm" onclick="window.__dlRadarICS()">${ICO_CAL} Eksportuj (.ics)</button>
-        </div>
-        <div class="list-panel">${list.map(dl => {
-          const left = diffDays(TODAY, dl.d);
-          const badge = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : (left <= 45 ? `za ${left} dni` : `za ${Math.round(left / 30)} mies.`));
-          const dlCls = left <= 14 ? 'urgent' : (left <= 30 ? 'warn' : 'ok');
-          const tagCls = left <= 14 ? 'red' : (left <= 30 ? 'rev' : (isCyber ? 'eu' : ''));
-          return `<div class="lrow">
-            <div class="lrow-main">
-              <a class="lrow-title" href="${esc(dl.u)}" title="${esc(dl.t)}" target="_blank" rel="noopener">${esc(dl.t)} ${ICO_EXT}</a>
-              <div class="lrow-meta">
-                <span class="ltag ${tagCls}">${esc(dl.tag)}</span>
-                <span class="mono" style="color:var(--ink);font-weight:700">${fmt(dl.d)}</span>
-                <span>·</span><span>${esc(dl.kind)}</span>
-              </div>
-            </div>
-            <div class="lrow-act"><span class="feed-tag ${dlCls}">${esc(badge)}</span></div>
-          </div>`;
-        }).join('')}</div>`;
-        bindToolbar();
-        return;
+          ${sc.chVis.length > shown.length ? `<button type="button" class="list-foot-btn" data-more="changes">Pokaż więcej (${shown.length} z ${sc.chVis.length})</button>` : ''}
+        </div>` : `<div class="box subtle small muted">Brak zmian w ostatnich ${activeDays} dniach dla wybranego filtra.${sc.chNoiseCount ? ' Możesz włączyć powyżej decyzje indywidualne REACH / EOG lub zmienić zakres na 90 dni.' : ' Zmień zakres na 90 dni albo przełącz na zakładkę „Bruksela” lub „Polska”.'}</div>`}`;
       }
 
       if (activeTab === 'eu') {
-        const allActs = filterTag(euTech, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title} ${x.raw.base || ''}`);
-        const hiddenNoiseCount = allActs.filter(x => x.isNoise).length;
-        const acts = showNoise ? allActs : allActs.filter(x => !x.isNoise);
-        const guid = filterTag(guidance, g => [g.tag], g => `${g.tag} ${g.org} ${g.t}`);
-        const shownActs = acts.slice(0, limits.eu);
-        host.innerHTML = `<div class="radar-toolbar">
-          ${renderPillsHtml()}
-          <span class="mono xs muted">${acts.length} aktów${guid.length ? ` + ${guid.length} wytycznych` : ''}</span>
-        </div>
-        ${hiddenNoiseCount > 0 ? `<div class="radar-subbar">
-          <label class="noise-toggle">
+        const shownActs = sc.euVis.slice(0, limits.eu);
+        return `<div class="radar-subbar" style="margin-bottom:10px">
+          <span class="mono xs muted">${plPlural(sc.euVis.length, 'akt', 'akty', 'aktów')}${sc.guidVis.length ? ` + ${plPlural(sc.guidVis.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : ''}</span>
+          ${sc.euNoiseCount > 0 ? `<label class="noise-toggle">
             <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''}>
-            <span>Pokaż decyzje indywidualne REACH i EOG (${hiddenNoiseCount})</span>
-          </label>
-          <span class="mono xs muted">Razem: ${acts.length + guid.length} pozycji</span>
-        </div>` : ''}
-        ${guid.length ? `<div class="mb-3">
-          <div class="feed-col-head" style="margin-bottom:10px"><h3>Wytyczne techniczne UE (ENISA · AI Office · KE)</h3><span class="mono xs muted">${guid.length}</span></div>
-          <div class="list-panel">${guid.map(g => `<div class="lrow">
+            <span>Decyzje indywidualne REACH / EOG (${sc.euNoiseCount})</span>
+          </label>` : ''}
+        </div>
+        ${sc.guidVis.length ? `<div class="mb-3">
+          <div class="feed-col-head" style="margin-bottom:8px"><h3>Wytyczne techniczne UE (ENISA · AI Office · KE)</h3><span class="mono xs muted">${sc.guidVis.length}</span></div>
+          <div class="list-panel">${sc.guidVis.map(g => `<div class="lrow">
             <div class="lrow-main">
               <a class="lrow-title" href="${esc(g.u)}" title="${esc(g.t)}" target="_blank" rel="noopener">${esc(g.t)} ${ICO_EXT}</a>
               <div class="lrow-meta"><span class="ltag eu">${esc(g.org)}</span><span>${esc(g.tag)}</span>${g.d ? `<span>·</span><span class="mono">${fmt(g.d)}</span>` : ''}</div>
@@ -4813,8 +4916,8 @@ window.__BOOT_APP__ = function () {
             <div class="lrow-act"><a class="btn sm" href="${esc(g.u)}" target="_blank" rel="noopener">Otwórz ${ICO_EXT}</a></div>
           </div>`).join('')}</div>
         </div>` : ''}
-        <div class="feed-col-head" style="margin-bottom:10px"><h3>Procedury UE i akty wykonawcze (Poziom 1 i 2)</h3><span class="mono xs muted">${acts.length}</span></div>
-        <div class="list-panel">
+        <div class="feed-col-head" style="margin-bottom:8px"><h3>Procedury UE i akty wykonawcze (Poziom 1 i 2)</h3><span class="mono xs muted">${sc.euVis.length}</span></div>
+        ${shownActs.length ? `<div class="list-panel">
           ${shownActs.map(it => {
             const revN = it.raw?.revs?.length || 0;
             const annN = it.raw?.annexes?.length || 0;
@@ -4833,146 +4936,205 @@ window.__BOOT_APP__ = function () {
               <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button></div>
             </div>`;
           }).join('')}
-          ${acts.length > shownActs.length ? `<button type="button" class="list-foot-btn" data-more="eu">Pokaż więcej (${shownActs.length} z ${acts.length})</button>` : ''}
-        </div>`;
-        bindToolbar();
-        return;
+          ${sc.euVis.length > shownActs.length ? `<button type="button" class="list-foot-btn" data-more="eu">Pokaż więcej (${shownActs.length} z ${sc.euVis.length})</button>` : ''}
+        </div>` : '<div class="box subtle small muted">Brak aktów UE dla tego filtra.</div>'}`;
       }
 
-      if (activeTab === 'pl') {
-        const bills = filterTag(plBills, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title}`);
-        const mins = activeTag === 'all' ? ministerial : filterTag(ministerial, m => [m.org], m => `${m.org} ${m.code} ${m.t}`);
-        const shownBills = bills.slice(0, limits.pl);
-        const shownMins = mins.slice(0, limits.min);
-        host.innerHTML = `<div class="radar-toolbar">
-          ${renderPillsHtml()}
-          <span class="mono xs muted">${bills.length + mins.length} spraw</span>
-        </div>
-        <div class="mb-3">
-          <div class="feed-col-head" style="margin-bottom:10px"><h3>Ustawy i projekty rządowe (Wykaz RM · Sejm)</h3><span class="mono xs muted">${bills.length}</span></div>
-          ${shownBills.length ? `<div class="list-panel">
-            ${shownBills.map(it => `<div class="lrow">
+      const shownBills = sc.plVis.slice(0, limits.pl);
+      const shownMins = sc.minVis.slice(0, limits.min);
+      return `<div class="mb-3">
+        <div class="feed-col-head" style="margin-bottom:8px"><h3>Ustawy i projekty rządowe (Wykaz RM · Sejm)</h3><span class="mono xs muted">${sc.plVis.length}</span></div>
+        ${shownBills.length ? `<div class="list-panel">
+          ${shownBills.map(it => `<div class="lrow">
+            <div class="lrow-main">
+              <a class="lrow-title" href="${it.href}" title="${esc(it.title)}">${esc(it.title)}</a>
+              <div class="lrow-meta">
+                ${renderTagsHtml(it.rTags || [it.rTag])}
+                <span class="mono">${it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP'} · ${esc(it.code)}</span>
+                ${it.date ? `<span>·</span><span class="mono">${fmt(it.date)}</span>` : ''}
+                <span>·</span><span>${esc(it.stTxt)}</span>
+              </div>
+            </div>
+            <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button></div>
+          </div>`).join('')}
+          ${sc.plVis.length > shownBills.length ? `<button type="button" class="list-foot-btn" data-more="pl">Pokaż więcej (${shownBills.length} z ${sc.plVis.length})</button>` : ''}
+        </div>` : '<div class="box subtle small muted">Brak projektów ustaw dla tego filtra.</div>'}
+      </div>
+      <div>
+        <div class="feed-col-head" style="margin-bottom:8px"><h3>Rozporządzenia i projekty (${isCyber ? 'Minister Cyfryzacji' : 'Minister Klimatu i Środowiska'})</h3><span class="mono xs muted">${sc.minVis.length}</span></div>
+        ${shownMins.length ? `<div class="list-panel">
+          ${shownMins.map(m => {
+            const mUid = 'min:' + m.id;
+            const mTitle = cleanWorkTitle(m.t);
+            return `<div class="lrow">
               <div class="lrow-main">
-                <a class="lrow-title" href="${it.href}" title="${esc(it.title)}">${esc(it.title)}</a>
+                <a class="lrow-title" href="${esc(m.u)}" title="${esc(mTitle)}" target="_blank" rel="noopener">${esc(mTitle)} ${ICO_EXT}</a>
                 <div class="lrow-meta">
-                  ${renderTagsHtml(it.rTags || [it.rTag])}
-                  <span class="mono">${it.kind === 'wp' ? 'Wykaz RM' : 'Sejm RP'} · ${esc(it.code)}</span>
-                  ${it.date ? `<span>·</span><span class="mono">${fmt(it.date)}</span>` : ''}
-                  <span>·</span><span>${esc(it.stTxt)}</span>
+                  <span class="ltag ${m.kind === 'ordinance' ? 'pub' : 'rev'}">${esc(m.org)}</span>
+                  <span class="mono">${esc(m.code)}</span>
+                  ${m.d ? `<span>·</span><span class="mono">${fmt(m.d)}</span>` : ''}
+                  <span>·</span><span>${esc(m.st)}</span>
                 </div>
               </div>
-              <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button></div>
-            </div>`).join('')}
-            ${bills.length > shownBills.length ? `<button type="button" class="list-foot-btn" data-more="pl">Pokaż więcej (${shownBills.length} z ${bills.length})</button>` : ''}
-          </div>` : '<p class="small muted">Brak projektów ustaw dla tego filtra.</p>'}
-        </div>
-        <div>
-          <div class="feed-col-head" style="margin-bottom:10px"><h3>Rozporządzenia i projekty (${isCyber ? 'Minister Cyfryzacji' : 'Minister Klimatu i Środowiska'})</h3><span class="mono xs muted">${mins.length}</span></div>
-          <div class="list-panel">
-            ${shownMins.map(m => {
-              const mUid = 'min:' + m.id;
-              const mTitle = cleanWorkTitle(m.t);
-              return `<div class="lrow">
-                <div class="lrow-main">
-                  <a class="lrow-title" href="${esc(m.u)}" title="${esc(mTitle)}" target="_blank" rel="noopener">${esc(mTitle)} ${ICO_EXT}</a>
-                  <div class="lrow-meta">
-                    <span class="ltag ${m.kind === 'ordinance' ? 'pub' : 'rev'}">${esc(m.org)}</span>
-                    <span class="mono">${esc(m.code)}</span>
-                    ${m.d ? `<span>·</span><span class="mono">${fmt(m.d)}</span>` : ''}
-                    <span>·</span><span>${esc(m.st)}</span>
-                  </div>
-                </div>
-                <div class="lrow-act">
-                  <button type="button" class="btn sm ${isWatched(mUid) ? 'dark' : ''}" data-w="${esc(mUid)}" onclick="window.__toggleWatch('${esc(mUid)}')">${isWatched(mUid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
-                </div>
-              </div>`;
-            }).join('')}
-            ${mins.length > shownMins.length ? `<button type="button" class="list-foot-btn" data-more="min">Pokaż więcej (${shownMins.length} z ${mins.length})</button>` : ''}
-          </div>
-        </div>`;
-        bindToolbar();
-      }
+              <div class="lrow-act">
+                <button type="button" class="btn sm ${isWatched(mUid) ? 'dark' : ''}" data-w="${esc(mUid)}" onclick="window.__toggleWatch('${esc(mUid)}')">${isWatched(mUid) ? 'Obserwowane ✓' : '+ Obserwuj'}</button>
+              </div>
+            </div>`;
+          }).join('')}
+          ${sc.minVis.length > shownMins.length ? `<button type="button" class="list-foot-btn" data-more="min">Pokaż więcej (${shownMins.length} z ${sc.minVis.length})</button>` : ''}
+        </div>` : '<div class="box subtle small muted">Brak rozporządzeń ministerialnych dla tego filtra.</div>'}
+      </div>`;
+    }
+
+    function bindBodyControls() {
+      $$('#radar-body [data-days]').forEach(b => b.addEventListener('click', () => {
+        activeDays = Number(b.dataset.days);
+        limits.changes = 12;
+        renderDynamic();
+      }));
+      const nt = $('#radar-noise-toggle');
+      if (nt) nt.addEventListener('change', () => {
+        showNoise = nt.checked;
+        limits.changes = 12; limits.eu = 12;
+        renderDynamic();
+      });
+      $$('#radar-body [data-more]').forEach(b => b.addEventListener('click', () => {
+        const key = b.dataset.more;
+        limits[key] = (limits[key] || 12) + 20;
+        renderDynamic();
+      }));
+    }
+
+    function renderDynamic() {
+      const sc = getScopedState();
+      const sigHost = $('#radar-signals');
+      const dlHost = $('#radar-deadlines');
+      const bodyHost = $('#radar-body');
+      if (sigHost) sigHost.innerHTML = buildSignalsHtml(sc);
+      if (dlHost) dlHost.innerHTML = buildDeadlinesHtml(sc);
+      if (bodyHost) bodyHost.innerHTML = buildFeedHtml(sc);
+
+      const tabCh = $('#radar-tabs [data-tab="changes"]');
+      const tabEu = $('#radar-tabs [data-tab="eu"]');
+      const tabPl = $('#radar-tabs [data-tab="pl"]');
+      if (tabCh) tabCh.textContent = `Zmiany (${sc.chVis.length})`;
+      if (tabEu) tabEu.textContent = `Bruksela (${sc.euVis.length + sc.guidVis.length})`;
+      if (tabPl) tabPl.textContent = `Polska (${sc.plVis.length + sc.minVis.length})`;
+
+      bindBodyControls();
     }
 
     setTimeout(() => {
-      $$('#radar-tabs .dtab').forEach(b => b.addEventListener('click', () => {
-        activeTab = b.dataset.tab;
-        $$('#radar-tabs .dtab').forEach(x => x.classList.toggle('on', x.dataset.tab === activeTab));
-        renderTabBody();
+      $$('#radar-pills .rpill').forEach(b => b.addEventListener('click', () => {
+        activeTag = b.dataset.tag;
+        limits.changes = 12; limits.eu = 12; limits.pl = 12; limits.min = 10;
+        $$('#radar-pills .rpill').forEach(x => x.classList.toggle('on', x.dataset.tag === activeTag));
+        renderDynamic();
       }));
-      syncCounters();
-      renderTabBody();
+      $$('#radar-tabs [data-tab]').forEach(b => b.addEventListener('click', () => {
+        activeTab = b.dataset.tab;
+        $$('#radar-tabs [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === activeTab));
+        renderDynamic();
+      }));
+      bindBodyControls();
       if (openSigId) {
         const targetSig = $(`[data-sig-id="${CSS.escape(openSigId)}"]`);
         if (targetSig) targetSig.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }, 0);
 
-    const topDeadlines = deadlines.slice(0, 3);
+    const initSc = getScopedState();
     const otherHref = isCyber ? '#/radar/przemysl' : '#/radar/cyber';
     const otherLabel = isCyber ? 'Przełącz na Przemysł →' : 'Przełącz na Cyber →';
-    const initEuTotal = cleanEuCount + guidance.length;
-    const initEuBreakdown = `${plPlural(cleanEuCount, 'akt', 'akty', 'aktów')}${guidance.length ? ` + ${plPlural(guidance.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : ''}`;
+    const opName = CFG.operator?.name || 'Jakub Kaczmara (Signa)';
 
-    return `<div class="view"><div class="wrap">
+    return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs(
         [{ label: 'Start', href: '#/' }, { label: `Radar: ${cfg.shortTitle}` }],
         `<a class="bc-right" href="${otherHref}">${otherLabel}</a>`
       )}
 
-      <div class="radar-head">
-        <div class="radar-top">
-          <h1>${esc(cfg.title)}</h1>
-          <div class="radar-actions">
-            <button type="button" class="btn sm" onclick="window.__dlRadarICS()">${ICO_CAL} Terminy .ics</button>
-            <button type="button" class="btn sm" id="radar-watch-pack" onclick="const n=window.__watchRadarPack();this.textContent=n?('Dodano +'+n+' ✓'):'Pakiet już w obserwowanych ✓'">+ Obserwuj pakiet</button>
-            <a class="btn dark sm" href="#/brief/${esc(slug)}">Brief PDF</a>
-          </div>
-        </div>
-        <p class="radar-sub">${esc(cfg.subtitle)}</p>
-
-        <div class="radar-stats-bar" aria-label="Podsumowanie sektora">
-          <span class="rstat" id="rstat-eu"><b>${initEuTotal}</b> w Brukseli (${initEuBreakdown})</span>
-          <span class="rstat-sep"></span>
-          <span class="rstat"><b>${plBills.length + ministerial.length}</b> ${plPlural(plBills.length + ministerial.length, 'sprawa PL', 'sprawy PL', 'spraw PL').replace(/^\d+\s+/, '')}</span>
-          <span class="rstat-sep"></span>
-          <span class="rstat" id="rstat-ch"><b>${cleanChangesCount}</b> ${plPlural(cleanChangesCount, 'ruch', 'ruchy', 'ruchów').replace(/^\d+\s+/, '')} (90 dni)</span>
-          <span class="rstat-sep"></span>
-          <span class="rstat"><b>${deadlines.length}</b> ${plPlural(deadlines.length, 'termin', 'terminy', 'terminów').replace(/^\d+\s+/, '')} 2027</span>
-          <span class="rstat-sep"></span>
-          <span class="rstat muted">Stan rejestrów: ${fmtFreshness()}</span>
-        </div>
-      </div>
-
-      ${signals.length ? renderSignalCards(signals, { expanded: false, openId: openSigId }) : ''}
-
-      <div class="dtabs" id="radar-tabs" style="margin-top:6px">
-        <button type="button" class="dtab on" data-tab="changes">Ostatnie zmiany (${cleanChangesCount})</button>
-        <button type="button" class="dtab" data-tab="deadlines">Terminy 2027 (${deadlines.length})</button>
-        <button type="button" class="dtab" data-tab="eu">Bruksela (${initEuTotal})</button>
-        <button type="button" class="dtab" data-tab="pl">Polska (${plBills.length + ministerial.length})</button>
-      </div>
-
-      <div class="radar-layout">
-        <div id="radar-body"></div>
-        <aside class="radar-rail">
-          <div class="radar-side-card">
-            ${renderAlertFormHTML(cfg.shortTitle, 'radar-alert-form')}
-            <hr class="side-divider">
-            <h3>Najbliższe terminy</h3>
-            <div class="side-dl-list">
-              ${topDeadlines.map(dl => {
-                const left = diffDays(TODAY, dl.d);
-                const dlCls = left <= 14 ? 'urgent' : (left <= 30 ? 'warn' : '');
-                return `<a class="side-dl-item" href="${esc(dl.u)}" title="${esc(dl.t)}" target="_blank" rel="noopener">
-                  <div class="side-dl-date ${dlCls}">${fmt(dl.d)} · ${esc(dl.tag)}</div>
-                  <div class="side-dl-text">${esc(dl.t)} ${ICO_EXT}</div>
-                </a>`;
-              }).join('')}
+      <div class="ed-stack">
+        <!-- HERO + SINGLE UNIFIED FILTER BAR -->
+        <section class="ed-hero">
+          <div class="ed-hero-top">
+            <div>
+              <div class="ed-fresh">Stan rejestrów: ${fmtFreshness()}</div>
+              <h1>${esc(cfg.title)}</h1>
+              <p class="ed-hero-sub">${esc(cfg.subtitle)}</p>
             </div>
-            <button type="button" class="btn sm" style="width:100%" onclick="window.__dlRadarICS()">${ICO_CAL} Pobierz terminy (.ics)</button>
+            <div class="radar-actions">
+              <button type="button" class="btn sm" onclick="window.__radarJump('sec-alerts')">Alerty</button>
+              <button type="button" class="btn sm" id="radar-watch-pack" onclick="const n=window.__watchRadarPack();this.textContent=n?('Dodano +'+n+' ✓'):'Pakiet w obserwowanych ✓'">+ Obserwuj pakiet</button>
+              <a class="btn dark sm" href="#/brief/${esc(slug)}">Brief PDF</a>
+            </div>
           </div>
-        </aside>
+
+          <div class="ed-filter-bar">
+            <div class="pill-row" id="radar-pills" role="group" aria-label="Filtr regulacji">
+              ${cfg.tags.map(t => `<button type="button" class="rpill ${isCyber ? 'cyber' : ''} ${activeTag === t.id ? 'on' : ''}" data-tag="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
+            </div>
+            <nav class="ed-jumps" aria-label="Sekcje radaru">
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-signals')">01 Ważne</a>
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-deadlines')">02 Terminy</a>
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-feed')">03 Akty</a>
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-alerts')">04 Alerty</a>
+            </nav>
+          </div>
+        </section>
+
+        <!-- 01: WAŻNE TERAZ -->
+        <section class="ed-sec" id="sec-signals">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">01</span><h2>Ważne teraz</h2></div>
+          </div>
+          <div id="radar-signals">${buildSignalsHtml(initSc)}</div>
+        </section>
+
+        <!-- 02: TERMINY 2027 -->
+        <section class="ed-sec" id="sec-deadlines">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">02</span><h2>Terminy 2027</h2></div>
+            <button type="button" class="btn sm" onclick="window.__dlRadarICS()">${ICO_CAL} Kalendarz .ics</button>
+          </div>
+          <div id="radar-deadlines">${buildDeadlinesHtml(initSc)}</div>
+        </section>
+
+        <!-- 03: ZMIANY I AKTY -->
+        <section class="ed-sec" id="sec-feed">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><span class="ed-num">03</span><h2>Zmiany i akty</h2></div>
+            <div class="seg-group" id="radar-tabs" role="tablist" aria-label="Widok spraw">
+              <button type="button" class="seg-btn on" data-tab="changes">Zmiany (${initSc.chVis.length})</button>
+              <button type="button" class="seg-btn" data-tab="eu">Bruksela (${initSc.euVis.length + initSc.guidVis.length})</button>
+              <button type="button" class="seg-btn" data-tab="pl">Polska (${initSc.plVis.length + initSc.minVis.length})</button>
+            </div>
+          </div>
+          <div id="radar-body">${buildFeedHtml(initSc)}</div>
+        </section>
+
+        <!-- 04: ALERTY E-MAIL -->
+        <section class="ed-sec ed-alert-box" id="sec-alerts">
+          <div class="ed-alert-head">
+            <div class="ed-sec-title"><span class="ed-num">04</span><h2>Alerty e-mail</h2></div>
+            <span class="xs muted">Podsumowanie dla sektora ${esc(cfg.shortTitle)} · bez spamu</span>
+          </div>
+          <form id="radar-alert-form" onsubmit="event.preventDefault();window.__submitAlert(this,'${esc(cfg.shortTitle)}')">
+            <div class="ed-alert-grid">
+              <input id="radar-alert-form-email" class="field-input" type="email" required placeholder="imie@firma.pl" autocomplete="email" aria-label="Służbowy adres e-mail">
+              <select name="freq" class="field-input" aria-label="Częstotliwość alertów">
+                <option value="Raz w tygodniu">Raz w tygodniu</option>
+                <option value="Pilne od razu">Pilne od razu</option>
+              </select>
+              <button type="submit" class="btn dark">Zapisz się</button>
+            </div>
+            <label class="alert-check">
+              <input type="checkbox" required>
+              <span>Wyrażam zgodę na otrzymywanie alertów i kontakt e-mail od ${esc(opName)} (zgoda dobrowolna, art. 398 PKE · <a class="ext-link" href="#/zrodla?sekcja=rodo">Klauzula RODO</a>).</span>
+            </label>
+            <p class="alert-msg xs mt-2 hide" style="margin-bottom:0;line-height:1.45"></p>
+          </form>
+        </section>
       </div>
     </div></div>`;
   }
@@ -4996,7 +5158,10 @@ window.__BOOT_APP__ = function () {
     if (isRadar) {
       const rd = getRadarData(scope);
       const cleanEu = rd.euTech.filter(x => !x.isNoise).length;
-      const cleanCh = rd.changelog.filter(c => !c.noise);
+      const daysAgoBrief = iso => (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso))
+        ? 9999
+        : Math.round((new Date(TODAY + 'T00:00:00Z') - new Date(iso.slice(0, 10) + 'T00:00:00Z')) / 86400000);
+      const cleanCh = rd.changelog.filter(c => !c.noise && daysAgoBrief(c.d) <= 90);
       const seenBriefMove = new Set();
       const uniqueCh = cleanCh.filter(c => {
         const k = c.href || c.code || c.t;
@@ -5010,7 +5175,7 @@ window.__BOOT_APP__ = function () {
       backLabel = `Radar: ${rd.cfg.shortTitle}`;
       signals = isExec ? rd.signals.slice(0, 2) : rd.signals;
       deadlines = rd.deadlines.slice(0, isExec ? 4 : 10);
-      rows = uniqueCh.slice(0, isExec ? 6 : 16).map(c => ({
+      rows = uniqueCh.slice(0, isExec ? 5 : 16).map(c => ({
         tag: (c.tags && c.tags.length ? c.tags : [c.tag]).join(' · '),
         code: c.code, d: c.d, t: isExec ? trunc(c.t, 125) : c.t, st: c.changeLabel,
         url: c.ext ? c.href : `https://${baseDomain}/${c.href}`,
