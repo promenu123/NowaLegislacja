@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, plStem, suggestFuzzyTokens, findMatchRanges, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -148,23 +148,34 @@ checkUnique(dataset.sejm, 'n', 'sejm');
 checkUnique(dataset.ministerial, 'id', 'ministerial');
 checkUnique(dataset.guidance, 'id', 'guidance');
 
-// 9. Zero blocked RCL IDs remaining in dataset.json
+// 9. Zero blocked or cross-cadence (< 12379000) RCL IDs remaining in dataset.json / rcl-id-cache.json
 const blockedRclSet = new Set([
   ...Object.keys(overrides.blockedRclIds || {}),
   ...Object.keys(rclCache.blockedRclIds || {}),
   ...Object.keys(vCache.blockedRclIds || {}),
 ]);
 const leakedBlockedRcl = [];
+const crossTermWpRcl = [];
+const crossTermSjRcl = [];
 const extRcl = u => (String(u || '').match(/legislacja\.rcl\.gov\.pl\/projekt\/(\d+)/i) || [])[1] || '';
 for (const w of dataset.wplip || []) {
   const rid = extRcl(w.rclU);
   if (rid && blockedRclSet.has(rid)) leakedBlockedRcl.push(`wp:${w.n}->${rid}`);
+  if (rid && Number(rid) < 12379000 && (!w.d || w.d >= '2023-12-13')) crossTermWpRcl.push(`wp:${w.n}(${w.d || 'no-date'})->${rid}`);
 }
 for (const s of dataset.sejm || []) {
   const rid = extRcl(s.sn?.rclU);
   if (rid && blockedRclSet.has(rid)) leakedBlockedRcl.push(`sejm:${s.n}->${rid}`);
+  if (rid && Number(rid) < 12379000 && (!s.d || s.d >= '2024-01-01')) crossTermSjRcl.push(`sejm:${s.n}(${s.d || 'no-date'})->${rid}`);
 }
-check('Hygiene', '0 blocked/cross-cadence RCL IDs in dataset.json', leakedBlockedRcl.length === 0, leakedBlockedRcl.slice(0, 5).join(', '));
+const staleCacheByCode = Object.entries(rclCache.byCode || {}).filter(([, u]) => {
+  const rid = Number(extRcl(u));
+  return rid > 0 && rid < 12379000;
+});
+check('Hygiene', '0 blocked RCL IDs in dataset.json', leakedBlockedRcl.length === 0, leakedBlockedRcl.slice(0, 5).join(', '));
+check('Hygiene', '0 WPLiP (>=2023-12-13) records with cross-cadence rclId < 12379000', crossTermWpRcl.length === 0, `found ${crossTermWpRcl.length}: ${crossTermWpRcl.slice(0, 5).join(', ')}`);
+check('Hygiene', '0 Sejm (>=2024-01-01) records with cross-cadence rclId < 12379000', crossTermSjRcl.length === 0, `found ${crossTermSjRcl.length}: ${crossTermSjRcl.slice(0, 5).join(', ')}`);
+check('Hygiene', '0 stale rcl-id-cache.json byCode entries < 12379000', staleCacheByCode.length === 0, `found ${staleCacheByCode.length}`);
 
 // 10. Privacy: zero personal gmail leaks in config/app
 check('Hygiene', '0 personal @gmail.com leaks in site.config.json', !/@gmail\.com/i.test(rawCfgStr), 'found @gmail.com in site.config.json');
@@ -179,7 +190,7 @@ for (const eid of Object.keys(overrides.eu || {})) {
   check('GoldenSet', `EU ${eid} exists & verified`, Boolean(rec && rec.linkConfidence === 'verified'), rec ? `linkConfidence=${rec.linkConfidence}` : 'missing from euById');
 }
 
-// 2. Published EU Regulations have act CELEX and euStatus() NEVER returns "W Wykazie RM"
+// 2. Published EU Regulations have act CELEX and euStatus() returns non-empty label != "W Wykazie RM"
 const PUBLISHED_EU_REGS = [
   { id: '2022/0396/COD', name: 'PPWR', celex: '32025R0040' },
   { id: '2021/0214/COD', name: 'CBAM', celex: '32023R0956' },
@@ -197,11 +208,11 @@ const PUBLISHED_EU_REGS = [
 for (const reg of PUBLISHED_EU_REGS) {
   const rec = euById.get(reg.id);
   const st = rec ? euStatus(rec) : null;
-  const stLabel = st?.l || '';
+  const stLabel = st?.txt || '';
   check(
     'Legal',
-    `Published Reg ${reg.name} (${reg.id}) has CELEX ${reg.celex} & status != "W Wykazie RM"`,
-    Boolean(rec && rec.act === reg.celex && !/wykazie rm/i.test(stLabel)),
+    `Published Reg ${reg.name} (${reg.id}) has CELEX ${reg.celex} & non-empty status != "W Wykazie RM"`,
+    Boolean(rec && rec.act === reg.celex && stLabel.length > 0 && !/wykazie rm/i.test(stLabel)),
     rec ? `act=${rec.act}, status="${stLabel}"` : 'missing'
   );
 }
@@ -321,7 +332,7 @@ const SEARCH_TESTS = [
   { q: 'CBAM', maxRank: 1, match: it => it.uid === 'eu:2021/0214/COD' },
   { q: 'ESPR', maxRank: 1, match: it => it.uid === 'eu:2022/0095/COD' },
   { q: 'EUDR', maxRank: 1, match: it => it.uid === 'eu:2021/0366/COD' },
-  { q: 'REACH', maxRank: 2, match: it => /reach|1907\/2006|32006r1907|chemikali/i.test(`${it.t} ${it.te || ''} ${it.code || ''} ${it.raw?.base || ''}`) },
+  { q: 'REACH', maxRank: 2, match: it => /reach|1907\/2006|32006r1907|chemikali/i.test(`${it.title || ''} ${it.titleEn || ''} ${it.code || ''} ${it.raw?.base || ''}`) },
   { q: 'CLP', maxRank: 2, match: it => it.uid === 'eu:2022/0432/COD' },
   { q: 'Baterie', maxRank: 2, match: it => it.uid === 'eu:2020/0353/COD' },
   { q: 'CRA', maxRank: 1, match: it => it.uid === 'eu:2022/0272/COD' },
@@ -364,11 +375,12 @@ const SEARCH_TESTS = [
   { q: '3444', maxRank: 1, match: it => it.uid === 'sejm:3444' },
 
   // Polish & English domain queries
-  { q: 'F-gazy', maxRank: 2, match: it => it.uid === 'eu:2022/0099/COD' || /fluorowan|f-gaz/i.test(`${it.t} ${it.te || ''}`) },
+  { q: 'F-gazy', maxRank: 2, match: it => it.uid === 'eu:2022/0099/COD' || /fluorowan|f-gaz/i.test(`${it.title || ''} ${it.titleEn || ''}`) },
   { q: 'wylesiania', maxRank: 2, match: it => it.uid === 'eu:2021/0366/COD' },
   { q: 'cyberbezpieczeństwo', maxRank: 2, match: it => ['eu:2020/0359/COD', 'sejm:1955', 'wp:UC32', 'eu:2022/0272/COD'].includes(it.uid) },
   { q: 'Circular Economy Act', maxRank: 1, match: it => it.uid === 'eu:2026/0399/COD' },
   { q: 'Omnibus', maxRank: 2, match: it => ['eu:2025/0045/COD', 'eu:2025/0395/COD', 'eu:2025/0039/COD'].includes(it.uid) },
+  { q: 'maszynowe', maxRank: 3, match: it => /maszyn|machinery/i.test(`${it.title || ''} ${it.titleEn || ''}`) },
 ];
 
 for (const tc of SEARCH_TESTS) {
@@ -379,6 +391,42 @@ for (const tc of SEARCH_TESTS) {
   const topSummary = items.slice(0, 3).map(x => x.uid).join(', ') || '(empty)';
   check('Search', `"${tc.q}" hits Top ${tc.maxRank}`, hit, `got Top 3: [${topSummary}]`);
   check('Search', `"${tc.q}" has no false typo correction`, !res.correctedQuery, `correctedQuery="${res.correctedQuery}"`);
+}
+
+// Fuzzy anti-hallucination, Polish stemmer (-ość & -owe), full-word highlighting, vSearch reset & vWplip provenance
+for (const qNoFuzzy of ['NZIA', 'GPSR', 'vulnerability', 'vulnerabilities']) {
+  const res = runSearch({ q: qNoFuzzy, scope: 'all', sort: 'auto' });
+  check('Search', `No hallucinated fuzzy rewrite for "${qNoFuzzy}"`, !res.correctedQuery, `correctedQuery="${res.correctedQuery}"`);
+}
+check('Search', 'plStem("podatnosci") preserves -osc stem ("podatnosc")', plStem('podatnosci') === 'podatnosc' && plStem('podatnosc') === 'podatnosc', `got "${plStem('podatnosci')}" / "${plStem('podatnosc')}"`);
+check('Search', 'plStem("maszynowe") strips -owe ("maszyn")', plStem('maszynowe') === 'maszyn' && plStem('maszynowych') === 'maszyn', `got "${plStem('maszynowe')}" / "${plStem('maszynowych')}"`);
+{
+  const podRes = runSearch({ q: 'podatności', scope: 'all', sort: 'auto' });
+  const topTitle = podRes[0]?.it?.title || '';
+  check('Search', '"podatności" does NOT falsely match płatności/podatników', !/płatnoś|podatnik/i.test(topTitle), `top="${topTitle.slice(0, 80)}"`);
+}
+{
+  const ranges = findMatchRanges('opakowań i odpadów', ['opa']);
+  check('Search', 'findMatchRanges extends prefix highlight to full word (no [opa] kowań split)', ranges.length === 1 && ranges[0][0] === 0 && ranges[0][1] === 8, `ranges=${JSON.stringify(ranges)}`);
+}
+{
+  Object.assign(searchState, { q: 'cbam', scope: 'eu', stage: 'open', actType: 'reg', year: '2025', sort: 'oldest', org: 'MKiŚ', dg: 'TAXUD' });
+  vSearch('');
+  check('Search', 'vSearch("") resets entire searchState cleanly', Boolean(
+    searchState.q === '' && searchState.scope === 'all' && searchState.stage === '' &&
+    searchState.actType === '' && searchState.year === '' && searchState.sort === 'newest' &&
+    searchState.org === '' && searchState.dg === ''
+  ), JSON.stringify(searchState));
+}
+{
+  const unvWp = (dataset.wplip || []).find(w => w.rclU && !w.rclVerified && !w.sj);
+  if (unvWp) {
+    const html = vWplip(unvWp.n);
+    const hasHeu = /Dokumentacja rządowa i OSR w RCL[\s\S]{0,220}prov-pill heuristic/.test(html);
+    check('Provenance', `vWplip(${unvWp.n}) with unverified rclU renders heuristic pill (not verified)`, hasHeu, `unvWp=${unvWp.n}, rclVerified=${unvWp.rclVerified}`);
+  }
+  const uc100Html = vWplip('UC100');
+  check('Provenance', 'vWplip(UC100) with verified rclU renders verified pill', /Dokumentacja rządowa i OSR w RCL[\s\S]{0,220}prov-pill verified/.test(uc100Html), 'UC100 RCL provenance missing verified pill');
 }
 
 /* ==========================================================================

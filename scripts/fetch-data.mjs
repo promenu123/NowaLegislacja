@@ -1307,6 +1307,27 @@ function buildBlockedRclSet(overrides, rclCache, vCache) {
   return blocked;
 }
 
+const RCL_NEW_TERM_MIN_ID = 12379000;
+
+function isCrossCadenceRclForWplip(url, w) {
+  const rid = Number(extractRclId(url));
+  if (!rid || rid >= RCL_NEW_TERM_MIN_ID) return false;
+  return !w?.d || w.d >= '2023-12-13';
+}
+
+function isCrossCadenceRclForSejm(url, s, byRm) {
+  const rid = Number(extractRclId(url));
+  if (!rid || rid >= RCL_NEW_TERM_MIN_ID) return false;
+  if (s?.d && s.d < '2023-11-13') return false;
+  const drukNum = Number(String(s?.n || '').match(/^\d+/)?.[0] || 0);
+  const rmNum = String(s?.sn?.rcl || '').trim();
+  const isEarlyRmRedirect = drukNum > 0 && drukNum < 150 && (
+    (rmNum && byRm?.[rmNum] && extractRclId(byRm[rmNum]) === String(rid)) ||
+    s?.sn?.rclSrc === 'sejm_api'
+  );
+  return !isEarlyRmRedirect;
+}
+
 /* ---------- P1-3: Resolve direct legislacja.rcl.gov.pl/projekt/{id} URLs for WPLiP & Sejm (>=1.1s throttle + cache) ---------- */
 async function resolveDirectRclLinks(wplip, sejm) {
   const cachePath = path.join(DATA_DIR, 'rcl-id-cache.json');
@@ -1320,10 +1341,10 @@ async function resolveDirectRclLinks(wplip, sejm) {
   const blockedIds = buildBlockedRclSet(overrides, cache, vCache);
   let cacheDirty = false;
 
-  // Purge any blocked/cross-cadence RCL IDs from cache.byCode immediately
+  // Purge any blocked or pre-13.12.2023 (rclId < 12379000) cross-cadence RCL IDs from cache.byCode immediately
   for (const [code, url] of Object.entries(cache.byCode)) {
     const rid = extractRclId(url);
-    if (rid && blockedIds.has(rid)) {
+    if (rid && (blockedIds.has(rid) || Number(rid) < RCL_NEW_TERM_MIN_ID)) {
       delete cache.byCode[code];
       cacheDirty = true;
     }
@@ -1363,8 +1384,8 @@ async function resolveDirectRclLinks(wplip, sejm) {
             const codeRaw = (tds[2] || '').trim();
             const created = parseDmy(tds[3] || '');
             if (created && created < oldestDate) oldestDate = created;
-            // Reject cross-cadence pre-2023-06-01 RCL projects & explicitly blocked IDs
-            if ((created && created < '2023-06-01') || blockedIds.has(rclId)) continue;
+            // Reject cross-cadence pre-13.12.2023 (or rclId < 12379000) RCL projects & explicitly blocked IDs
+            if ((created && created < '2023-12-13') || Number(rclId) < RCL_NEW_TERM_MIN_ID || blockedIds.has(rclId)) continue;
             const codeM = codeRaw.match(/^([A-Z]{1,5}\d{1,5}[A-Za-z]?)$/);
             if (codeM) {
               const code = codeM[1];
@@ -1377,7 +1398,7 @@ async function resolveDirectRclLinks(wplip, sejm) {
             }
           }
           if (pageHits === 0 && oldestDate === '9999-99-99') break;
-          if (oldestDate < '2023-06-01') break;
+          if (oldestDate < '2023-12-13') break;
         } catch (e) {
           console.error(`  RCL crawl error typeId=${typeId} pg=${pg}:`, e.message);
           break;
@@ -1394,7 +1415,7 @@ async function resolveDirectRclLinks(wplip, sejm) {
     wpByNum.set(w.n, w);
     const cand = cache.byCode[w.n] || w.rclU || '';
     const rid = extractRclId(cand);
-    if (rid && blockedIds.has(rid)) {
+    if ((rid && blockedIds.has(rid)) || isCrossCadenceRclForWplip(cand, w)) {
       w.rclU = '';
       delete w.rclVerified;
     } else if (cache.byCode[w.n]) {
@@ -1411,19 +1432,19 @@ async function resolveDirectRclLinks(wplip, sejm) {
     if (!s.sn) continue;
     const linkedW = s.wp ? wpByNum.get(s.wp) : null;
     const curRid = extractRclId(s.sn.rclU);
-    if (curRid && blockedIds.has(curRid)) {
+    if ((curRid && blockedIds.has(curRid)) || isCrossCadenceRclForSejm(s.sn.rclU, s, cache.byRm)) {
       s.sn.rclU = '';
       delete s.sn.rclVerified;
     }
 
     const rmM = (s.sn.rclU || '').match(/getIdFromLegislacja\?number=([^&]+)/i);
     const rmNum = rmM ? decodeURIComponent(rmM[1]) : (s.sn.rcl || '');
-    if (rmNum && cache.byRm[rmNum] && !blockedIds.has(extractRclId(cache.byRm[rmNum]))) {
+    if (rmNum && cache.byRm[rmNum] && !blockedIds.has(extractRclId(cache.byRm[rmNum])) && !isCrossCadenceRclForSejm(cache.byRm[rmNum], s, cache.byRm)) {
       s.sn.rclU = cache.byRm[rmNum];
       s.sn.rclSrc = 'sejm_api';
       s.sn.rclVerified = true;
       sjUpgraded++;
-      if (linkedW && (!linkedW.rclU || blockedIds.has(extractRclId(linkedW.rclU)) || linkedW.rclU !== s.sn.rclU)) {
+      if (linkedW && !isCrossCadenceRclForWplip(s.sn.rclU, linkedW) && (!linkedW.rclU || blockedIds.has(extractRclId(linkedW.rclU)) || linkedW.rclU !== s.sn.rclU)) {
         linkedW.rclU = s.sn.rclU;
         linkedW.rclVerified = true;
       }
@@ -1437,18 +1458,24 @@ async function resolveDirectRclLinks(wplip, sejm) {
         const loc = (r.headers.get('location') || '').replace(/^http:\/\//i, 'https://');
         const locRid = extractRclId(loc);
         if (loc && locRid && !blockedIds.has(locRid)) {
-          cache.byRm[rmNum] = loc;
-          s.sn.rclU = loc;
-          s.sn.rclSrc = 'sejm_api';
-          s.sn.rclVerified = true;
-          sjUpgraded++;
-          sjResolvedLive++;
-          cacheDirty = true;
-          if (linkedW) {
-            linkedW.rclU = loc;
-            linkedW.rclVerified = true;
+          const prevByRm = { ...cache.byRm, [rmNum]: loc };
+          if (!isCrossCadenceRclForSejm(loc, s, prevByRm)) {
+            cache.byRm[rmNum] = loc;
+            s.sn.rclU = loc;
+            s.sn.rclSrc = 'sejm_api';
+            s.sn.rclVerified = true;
+            sjUpgraded++;
+            sjResolvedLive++;
+            cacheDirty = true;
+            if (linkedW && !isCrossCadenceRclForWplip(loc, linkedW)) {
+              linkedW.rclU = loc;
+              linkedW.rclVerified = true;
+            }
+            continue;
+          } else {
+            cache.byRm[rmNum] = '';
+            cacheDirty = true;
           }
-          continue;
         } else {
           cache.byRm[rmNum] = '';
           cacheDirty = true;
@@ -1456,8 +1483,8 @@ async function resolveDirectRclLinks(wplip, sejm) {
       } catch {}
     }
 
-    // Fallback: inherit direct /projekt/{id} from linked WPLiP only if not blocked
-    if (linkedW?.rclU && !blockedIds.has(extractRclId(linkedW.rclU)) && (!s.sn.rclU || !s.sn.rclU.includes('/projekt/'))) {
+    // Fallback: inherit direct /projekt/{id} from linked WPLiP only if not blocked and same-cadence
+    if (linkedW?.rclU && !blockedIds.has(extractRclId(linkedW.rclU)) && !isCrossCadenceRclForSejm(linkedW.rclU, s, cache.byRm) && (!s.sn.rclU || !s.sn.rclU.includes('/projekt/'))) {
       s.sn.rclU = linkedW.rclU;
       if (linkedW.rclVerified) s.sn.rclVerified = true;
       sjUpgraded++;
@@ -1565,8 +1592,23 @@ function applyCuratedOverridesAndProvenance(dataset) {
   const overrides = loadCuratedOverrides();
   const rclCachePath = path.join(DATA_DIR, 'rcl-id-cache.json');
   const rclCache = fs.existsSync(rclCachePath) ? JSON.parse(fs.readFileSync(rclCachePath, 'utf8')) : { byCode: {}, byRm: {}, blockedRclIds: {} };
+  rclCache.byCode = rclCache.byCode || {};
+  rclCache.byRm = rclCache.byRm || {};
   const vCache = loadVerifiedLinksCache();
   const blockedIds = buildBlockedRclSet(overrides, rclCache, vCache);
+
+  // Purge any pre-13.12.2023 (< 12379000) or blocked RCL IDs from rcl-id-cache.json byCode
+  let rclCacheDirty = false;
+  for (const [code, url] of Object.entries(rclCache.byCode)) {
+    const rid = extractRclId(url);
+    if (rid && (blockedIds.has(rid) || Number(rid) < RCL_NEW_TERM_MIN_ID)) {
+      delete rclCache.byCode[code];
+      rclCacheDirty = true;
+    }
+  }
+  if (rclCacheDirty && fs.existsSync(rclCachePath)) {
+    fs.writeFileSync(rclCachePath, JSON.stringify(rclCache, null, 2), 'utf8');
+  }
 
   const euMap = new Map((dataset.eu || []).map(r => [r.id, r]));
   const wpMap = new Map((dataset.wplip || []).map(r => [r.n, r]));
@@ -1593,13 +1635,13 @@ function applyCuratedOverridesAndProvenance(dataset) {
     return { valid: true, verified: !!entry.verifiedTitleMatch, failed: false };
   };
 
-  // 1. Strip globally blocked or semantically failed RCL links everywhere ("Zero low-confidence links")
+  // 1. Strip globally blocked, cross-cadence (< 12379000), or semantically failed RCL links everywhere ("Zero low-confidence links")
   let strippedRcl = 0;
   for (const w of dataset.wplip || []) {
     const recBlocked = new Set((overrides.wplip?.[w.n]?.blockedRclIds || []).map(String));
     const rid = extractRclId(w.rclU);
     const chk = checkRclCache(w.rclU, `wp:${w.n}`);
-    if ((rid && recBlocked.has(rid)) || chk.failed) {
+    if ((rid && recBlocked.has(rid)) || isCrossCadenceRclForWplip(w.rclU, w) || chk.failed) {
       if (w.rclU) strippedRcl++;
       w.rclU = '';
       delete w.rclVerified;
@@ -1612,7 +1654,7 @@ function applyCuratedOverridesAndProvenance(dataset) {
     const recBlocked = new Set((overrides.sejm?.[s.n]?.blockedRclIds || []).map(String));
     const rid = extractRclId(s.sn.rclU);
     const chk = checkRclCache(s.sn.rclU, `sejm:${s.n}`);
-    if ((rid && recBlocked.has(rid)) || chk.failed) {
+    if ((rid && recBlocked.has(rid)) || isCrossCadenceRclForSejm(s.sn.rclU, s, rclCache.byRm) || chk.failed) {
       if (s.sn.rclU) strippedRcl++;
       s.sn.rclU = '';
       delete s.sn.rclVerified;
@@ -1767,7 +1809,7 @@ function applyCuratedOverridesAndProvenance(dataset) {
   // 5a. Sejm provenance
   for (const s of dataset.sejm || []) {
     const isCur = curatedSj.has(s.n);
-    const hasVerifiedRcl = !!(s.sn?.rclVerified || s.sn?.rclSrc === 'sejm_api' || (s.sn?.rclU && rmVerifiedUrls.has(s.sn.rclU)));
+    const hasVerifiedRcl = !!(s.sn?.rclVerified || s.sn?.rclSrc === 'sejm_api' || (s.sn?.rclU && rmVerifiedUrls.has(s.sn.rclU) && !isCrossCadenceRclForSejm(s.sn.rclU, s, rclCache.byRm)));
     if (hasVerifiedRcl && s.sn) s.sn.rclVerified = true;
 
     const linkedW = s.wp ? wpMap.get(s.wp) : null;
@@ -1802,7 +1844,7 @@ function applyCuratedOverridesAndProvenance(dataset) {
   for (const w of dataset.wplip || []) {
     const isCur = curatedWp.has(w.n);
     const linkedS = w.sj ? sjMap.get(w.sj) : null;
-    if (w.rclU && rmVerifiedUrls.has(w.rclU)) w.rclVerified = true;
+    if (w.rclU && rmVerifiedUrls.has(w.rclU) && !isCrossCadenceRclForWplip(w.rclU, w)) w.rclVerified = true;
 
     if (w.sj) {
       w.sjLc = (isCur || curatedSj.has(w.sj) || linkedS?.wpLc === 'verified') ? 'verified' : 'heuristic';

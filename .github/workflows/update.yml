@@ -45,6 +45,7 @@ jobs:
         if: github.event_name != 'push'
         run: |
           node scripts/fetch-data.mjs
+          node scripts/verify-links.mjs --only-rcl
           cp data/dataset.json data/dataset-latest.json
       - name: Użyj świeższego datasetu z harmonogramu przy szybkim pushu kodu
         if: github.event_name == 'push'

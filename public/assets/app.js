@@ -187,6 +187,7 @@ window.__BOOT_APP__ = function () {
 
   const ICO_EXT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17L17 7M9 7h8v8"/></svg>';
   const ICO_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+  const ICO_ARROW_R = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 5l7 7-7 7"/></svg>';
   const TECH_DIR = /wykonawcza Komisji|delegowana Komisji/i;
 
   /* ---------- Official Polish Dictionaries & Common EU Legal Aliases ---------- */
@@ -1573,14 +1574,22 @@ window.__BOOT_APP__ = function () {
     'ied', 'nis', 'nis2', 'dsa', 'dma', 'cer', 'csrd', 'csddd', 'cs3d', 'epbd', 'ehds',
     'cea', 'vat', 'cit', 'pit', 'oze', 'bdo', 'kpo', 'tk', 'ue', 'ke', 'pe', 'rm',
   ]);
+  const PL_OSC_SUFFIXES = ['osciami', 'osciach', 'osciom', 'oscia', 'osci', 'osc'];
   const PL_SUFFIXES = [
-    'osciami', 'osciach', 'iami', 'iach', 'iego', 'iemu', 'nymi', 'nych', 'nego', 'nemu',
-    'acji', 'acje', 'acja', 'osci', 'enia', 'eniu', 'enie', 'ami', 'ach', 'owi',
+    'iami', 'iach', 'iego', 'iemu', 'nymi', 'nych', 'nego', 'nemu',
+    'owych', 'owymi', 'owego', 'owemu', 'owej', 'owym',
+    'acji', 'acje', 'acja', 'enia', 'eniu', 'enie', 'ami', 'ach', 'owi',
+    'owe', 'owy', 'owa',
     'ych', 'ego', 'emu', 'ich', 'ow', 'om', 'em', 'ej', 'im', 'ym', 'ch', 'ie', 'ii', 'ia', 'iu',
     'ek', 'ka', 'ki', 'ku', 'y', 'i', 'a', 'e', 'o', 'u',
   ];
   function plStem(tok) {
     if (!/^[a-z]{5,}$/.test(tok) || STRICT_ACRONYMS.has(tok)) return '';
+    for (const suf of PL_OSC_SUFFIXES) {
+      if (tok.endsWith(suf) && tok.length - suf.length >= 3) {
+        return tok.slice(0, tok.length - suf.length) + 'osc';
+      }
+    }
     for (const suf of PL_SUFFIXES) {
       if (tok.endsWith(suf) && tok.length - suf.length >= 4) {
         return tok.slice(0, tok.length - suf.length);
@@ -1718,11 +1727,13 @@ window.__BOOT_APP__ = function () {
     return d[la][lb];
   }
 
-  function suggestFuzzyTokens(tokens) {
+  function suggestFuzzyTokens(tokens, rawTokens = []) {
     const vocab = getSearchVocab();
     let changed = false;
-    const fixed = tokens.map(tok => {
-      if (tok.length < 4 || !/^[a-z]+$/.test(tok)) return tok;
+    const fixed = tokens.map((tok, idx) => {
+      const rawTok = String(rawTokens[idx] || '').replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+      const isUpperAcronym = rawTok.length >= 2 && /^[A-Z]+$/.test(rawTok);
+      if (tok.length < 5 || !/^[a-z]+$/.test(tok) || STRICT_ACRONYMS.has(tok) || isUpperAcronym) return tok;
       const bucket = vocab[tok[0]];
       if (!bucket) return tok;
       // If token already matches as a word-start prefix in vocabulary, keep it as-is
@@ -1735,7 +1746,7 @@ window.__BOOT_APP__ = function () {
         const [cand, cnt] = bucket[i];
         if (Math.abs(cand.length - tok.length) > maxD) continue;
         const dist = damerauDist(tok, cand, maxD);
-        if (dist < bestDist || (dist === bestDist && cnt > bestFreq)) {
+        if (dist <= maxD && (dist < bestDist || (dist === bestDist && cnt > bestFreq))) {
           best = cand; bestDist = dist; bestFreq = cnt;
         }
       }
@@ -1892,6 +1903,7 @@ window.__BOOT_APP__ = function () {
 
   function runSearch(opts = {}) {
     const q = opts.q || '';
+    const rawTokens = String(q || '').trim().split(/\s+/).filter(Boolean);
     const nq = norm(q);
     const tokens = nq ? nq.split(/\s+/).filter(Boolean) : [];
     const passOpts = {
@@ -1908,8 +1920,8 @@ window.__BOOT_APP__ = function () {
     out.correctedQuery = '';
     out.matchTerms = [];
 
-    if (!out.length && tokens.length && tokens.some(t => t.length >= 4 && /^[a-z]+$/.test(t))) {
-      const fixedTokens = suggestFuzzyTokens(tokens);
+    if (!out.length && tokens.length && tokens.some(t => t.length >= 5 && /^[a-z]+$/.test(t))) {
+      const fixedTokens = suggestFuzzyTokens(tokens, rawTokens);
       if (fixedTokens) {
         const fixedQ = fixedTokens.join(' ');
         const fuzzyOut = executeSearchPass(fixedTokens, { ...passOpts, nq: fixedQ });
@@ -1960,10 +1972,15 @@ window.__BOOT_APP__ = function () {
         const okStart = isCode || !/[a-z0-9]/.test(prev);
         const okEnd = !isStrict || !/[a-z0-9]/.test(next);
         if (okStart && okEnd) {
-          // Extend highlight slightly to cover remaining letters of the matched word? Highlight exact matched prefix so typing progress feels live!
-          ranges.push([pos, pos + term.length]);
+          let end = pos + term.length;
+          if (!isCode && !isStrict) {
+            while (end < folded.length && /[a-z0-9]/.test(folded[end])) end++;
+          }
+          ranges.push([pos, end]);
+          pos = end;
+        } else {
+          pos += term.length;
         }
-        pos += term.length;
       }
     }
     if (!ranges.length) return [];
@@ -2439,9 +2456,9 @@ window.__BOOT_APP__ = function () {
             <div class="lp-search-wrap">
               <div class="search-box">
                 <span class="muted">${ICO_SEARCH}</span>
-                <input id="lp-q" type="text" aria-label="Wyszukaj sprawę prawną w UE lub Polsce" placeholder="Szukaj (PL / EN): temat, nr procedury UE, UC lub druk Sejmu…" autocomplete="off">
+                <input id="lp-q" type="text" aria-label="Wyszukaj sprawę prawną w UE lub Polsce" placeholder="Szukaj" autocomplete="off">
                 <button type="button" id="lp-clr" class="search-clear hide" aria-label="Wyczyść">×</button>
-                <a class="btn dark" href="#/projekty" onclick="const v=document.getElementById('lp-q').value.trim();if(v){this.href='#/projekty?q='+encodeURIComponent(v)}">Szukaj</a>
+                <a class="search-go-btn" href="#/projekty" aria-label="Szukaj" title="Szukaj" onclick="const v=document.getElementById('lp-q').value.trim();if(v){this.href='#/projekty?q='+encodeURIComponent(v)}">${ICO_ARROW_R}</a>
               </div>
               <div id="lp-dd" class="live-dd hide"></div>
             </div>
@@ -2612,8 +2629,7 @@ window.__BOOT_APP__ = function () {
       searchState.dg = params.get('dg') || '';
       searchState.limit = 25;
     } else {
-      searchState.org = '';
-      searchState.dg = '';
+      Object.assign(searchState, { q: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 });
     }
 
     const secTotal = (D.secondaryActs || []).length + comitNormalized.length;
@@ -4861,6 +4877,7 @@ window.__BOOT_APP__ = function () {
     const wpDzuUrl = wpSjHasDu ? dzuUrl(linkedSj.eli) : '';
     const wpRclDirectUrl = sn?.rclU || x.rclU || '';
     const wpRclIsDirect = /\/projekt\/|getIdFromLegislacja/i.test(wpRclDirectUrl);
+    const wpRclIsVerified = !!(wpRclIsDirect && ((sn?.rclU && wpRclDirectUrl === sn.rclU) ? sn.rclVerified === true : x.rclVerified === true));
 
     let steps = [];
     if (wk.kind === 'reg') {
@@ -4938,7 +4955,10 @@ window.__BOOT_APP__ = function () {
           tracks: [{
             title: `Ścieżka projektu rządowego (${plPlural(steps.length, 'etap', 'etapy', 'etapów')} · ${wk.short})`,
             note: trackRightNote,
-            provHtml: renderProvenancePill(linkedSj ? (x.sjLc || 'heuristic') : 'verified', linkedSj ? (x.sjLc === 'verified' ? 'rcl' : '') : (wpRclIsDirect ? 'rcl' : 'single')),
+            provHtml: renderProvenancePill(
+              linkedSj ? (x.sjLc || 'heuristic') : (wpRclIsDirect ? (wpRclIsVerified ? 'verified' : 'heuristic') : 'verified'),
+              linkedSj ? (x.sjLc === 'verified' ? 'rcl' : '') : (wpRclIsDirect ? (wpRclIsVerified ? 'rcl' : '') : 'single')
+            ),
             eu: false,
             steps,
           }],
@@ -4966,7 +4986,7 @@ window.__BOOT_APP__ = function () {
               <span class="doc-ext-tag">KPRM ${ICO_EXT}</span>
             </a>` : ''}
             ${wpRclIsDirect ? `<a class="doc-item" href="${esc(wpRclDirectUrl)}" target="_blank" rel="noopener">
-              <div><div class="doc-item-t doc-item-head">Dokumentacja rządowa i OSR w RCL ${renderProvenancePill('verified', 'rcl')}</div><div class="doc-item-m">legislacja.rcl.gov.pl</div></div>
+              <div><div class="doc-item-t doc-item-head">Dokumentacja rządowa i OSR w RCL ${renderProvenancePill(wpRclIsVerified ? 'verified' : 'heuristic', wpRclIsVerified ? 'rcl' : '')}</div><div class="doc-item-m">legislacja.rcl.gov.pl</div></div>
               <span class="doc-ext-tag">RCL ${ICO_EXT}</span>
             </a>` : ''}
             ${linkedSj ? `<a class="doc-item" href="#/sejm/${encodeURIComponent(linkedSj.n)}">
@@ -6092,6 +6112,12 @@ window.__BOOT_APP__ = function () {
 
   window.__SIGNA_INTERNALS__ = {
     runSearch,
+    plStem,
+    suggestFuzzyTokens,
+    findMatchRanges,
+    vWplip,
+    vSearch,
+    searchState,
     euStatus,
     wplipKind,
     polishActKind,
