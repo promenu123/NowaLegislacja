@@ -1362,6 +1362,33 @@ window.__BOOT_APP__ = function () {
     return best;
   }
 
+  function computeSejmStageKey(x) {
+    const pk = polishActKind(x);
+    const sn = x.sn;
+    const stopped = sejmStoppedReason(x, sn);
+    return x.du ? 'published'
+      : (stopped ? 'stopped'
+      : (!pk.isBill ? (x.p ? 'published' : 'pl_sejm')
+      : (sn?.veto ? (sn.vetoRes === 'rejected' ? 'stopped' : (sn.vetoRes === 'overridden' ? 'pl_prez' : 'pl_sejm'))
+      : (sn?.tk ? 'pl_prez'
+      : (((sn?.senBack && !sn?.senDone && !sn?.toPrez && !sn?.prez) || sn?.inSen || (sn?.sen && !sn?.senBack && !sn?.senDone)) ? 'pl_senat'
+      : (sn?.prez ? 'published'
+      : ((sn?.toPrez || sn?.senDone) ? 'pl_prez' : 'pl_sejm')))))));
+  }
+
+  function parseWplipQuarterDeadline(plStr) {
+    const m = String(plStr || '').match(/\b(IV|III|II|I)\s+kwarta[łl]\s+(20\d{2})/i);
+    if (!m) return '';
+    const qEnd = { I: '03-31', II: '06-30', III: '09-30', IV: '12-31' }[m[1].toUpperCase()];
+    if (!qEnd) return '';
+    const iso = `${m[2]}-${qEnd}`;
+    return iso >= TODAY ? iso : '';
+  }
+
+  const activeOpenConsults = (D.openConsultations || []).filter(o => o.end && o.end >= TODAY);
+  const openHysById = new Map(activeOpenConsults.map(o => [Number(o.id), o]));
+  const matchedOpenHysIds = new Set();
+
   const ALL = [];
   for (const x of D.eu) {
     const st = euStatus(x);
@@ -1371,11 +1398,16 @@ window.__BOOT_APP__ = function () {
     const actNum = x.act ? actHuman(x.act) : '';
     const alias = EU_ALIASES[x.id] || '';
     const isLate = !!(x.cj?.length || dli.fullOverdue);
+    const hysOpenObj = x.hys?.id ? openHysById.get(Number(x.hys.id)) : null;
+    if (hysOpenObj) matchedOpenHysIds.add(Number(x.hys.id));
+    const isOpenConsult = !!(hysOpenObj || (x.hys?.st === 'OPEN' && (!x.hys.ce || x.hys.ce >= TODAY)));
+    const isVacatio = eu.phase === 'oj' && !isLate && st.open;
     const stageKey = isLate ? 'late'
       : ((eu.phase === 'withdrawn' || eu.phase === 'rejected') ? 'stopped'
+      : (isVacatio ? 'vacatio'
       : (eu.phase === 'oj' ? 'published'
       : (['trilogue', 'agree', 'formal', 'signed', 'adopted_unsigned'].includes(eu.phase) ? 'eu_trilogue'
-      : (x.hys?.st === 'OPEN' ? 'consult' : 'eu_work'))));
+      : (isOpenConsult ? 'consult' : 'eu_work')))));
     const dt = x.ld || x.d || '';
     const isEnacted = !!x.act;
     const isSignedOnly = !isEnacted && (eu.phase === 'signed' || eu.phase === 'adopted_unsigned');
@@ -1384,6 +1416,8 @@ window.__BOOT_APP__ = function () {
       : (nat.kind === 'reg'
         ? (isEnacted ? 'Rozporządzenie UE' : (isSignedOnly ? 'Rozporządzenie (przyjęte)' : 'Projekt rozporządzenia'))
         : (isEnacted ? 'Decyzja UE' : (isSignedOnly ? 'Decyzja (przyjęta)' : 'Projekt decyzji UE')));
+    // Pure legislative openness: published OJ acts in vacatio legis belong to stageKey='vacatio', NOT open legislative drafts!
+    const isLegOpen = eu.phase !== 'oj' && st.open;
     ALL.push({
       uid: 'eu:' + x.id,
       kind: 'eu',
@@ -1397,13 +1431,14 @@ window.__BOOT_APP__ = function () {
       titleEn: x.te || x.hys?.te || '',
       date: dt,
       year: (dt || x.id || '').slice(0, 4),
-      deadline: nextUpcomingDate([...(x.dl || []), ...(x.eif || []), ...(x.app || []), x.hys?.st === 'OPEN' ? x.hys.ce : '']),
+      deadline: nextUpcomingDate([...(x.dl || []), ...(x.eif || []), ...(x.app || []), hysOpenObj?.end || (x.hys?.st === 'OPEN' ? x.hys.ce : '')]),
       stageKey,
       actTypeKey: nat.kind,
       dg: x.hys?.dg || '',
       stTxt: st.txt,
       stDot: st.dot,
-      open: st.open,
+      open: isLegOpen,
+      isOpenConsult,
       hasHys: !!x.hys,
       hasPl: !!(x.wp?.length || x.sj?.length),
       hasEuPlLink: !!(x.wp?.length || x.sj?.length),
@@ -1425,11 +1460,15 @@ window.__BOOT_APP__ = function () {
     const evList = s.ev || [];
     const fbEv = evList.find(e => e[1] === 'DA_PUBLIC_FEEDBACK');
     const hasAdoptedEv = evList.some(e => e[1] === 'DA_ADOPTED' || e[1] === 'DA_PUBLIC_FEEDBACK_END');
-    const isRegDelConsult = !isPub && s.st !== 'OBJECTED' && !hasAdoptedEv && !!(s.fbOpen || (fbEv && fbEv[0] && ((Date.parse(TODAY) - Date.parse(fbEv[0])) / 86400000) <= 35));
+    const hysOpenObj = s.hysId ? openHysById.get(Number(s.hysId)) : null;
+    if (hysOpenObj) matchedOpenHysIds.add(Number(s.hysId));
+    const isRegDelConsult = !isPub && s.st !== 'OBJECTED' && !hasAdoptedEv && !!(hysOpenObj || s.fbOpen || (fbEv && fbEv[0] && ((Date.parse(TODAY) - Date.parse(fbEv[0])) / 86400000) <= 35));
     const stageKey = s.st === 'OBJECTED' ? 'stopped' : (isPub ? 'published' : (isRegDelConsult ? 'consult' : 'sec_work'));
     const pastEvDates = evList.map(e => e[0]).filter(dt => dt && dt <= TODAY);
     const safeDate = (!isPub && s.d && s.d > TODAY) ? (pastEvDates[pastEvDates.length - 1] || '') : (s.d || '');
     const futurePlanDate = s.planD || (!isPub && s.d && s.d > TODAY ? s.d : '');
+    const baseEu = s.proc ? euById.get(s.proc) : null;
+    const baseHasPl = !!(baseEu && (baseEu.wp?.length || baseEu.sj?.length));
     ALL.push({
       uid: 'sec:' + sid,
       kind: 'sec',
@@ -1444,16 +1483,17 @@ window.__BOOT_APP__ = function () {
       titleEn: s.te || '',
       date: safeDate,
       year: (safeDate || futurePlanDate || '').slice(0, 4),
-      deadline: nextUpcomingDate([s.sEnd, futurePlanDate]),
+      deadline: nextUpcomingDate([hysOpenObj?.end, s.sEnd, futurePlanDate]),
       stageKey,
       actTypeKey: s.k === 'del' ? 'del' : 'impl',
-      dg: s.dg || '',
+      dg: s.dg || baseEu?.hys?.dg || '',
       stTxt: st.txt,
       stDot: st.dot,
       open: st.open,
-      hasHys: false,
-      hasPl: false,
-      hasEuPlLink: false,
+      isOpenConsult: isRegDelConsult,
+      hasHys: !!hysOpenObj,
+      hasPl: baseHasPl,
+      hasEuPlLink: baseHasPl,
       hayPl: norm(`${sid} ${s.c} ${s.cc || ''} ${actHuman(s.c)} ${s.base} ${s.bCode || ''} ${s.proc} ${s.dg || ''} ${s.t} delegowany wykonawczy rady regdel komitologia ${isRts ? 'rts standard techniczny esa eba esma eiopa lamfalussy' : ''} ${isIts ? 'its standard techniczny esa eba esma eiopa lamfalussy' : ''}`),
       hayEn: norm(`${s.te || ''} ${s.bTitle || ''} ${s.sum || ''} delegated implementing council ${isRts ? 'rts technical standards esa eba esma eiopa' : ''} ${isIts ? 'its technical standards esa eba esma eiopa' : ''}`),
       isNoise: isIndividualNoise(`${s.t} ${s.te || ''} ${s.bTitle || ''}`, s.c || sid),
@@ -1463,6 +1503,9 @@ window.__BOOT_APP__ = function () {
   for (const c of comitNormalized) {
     const st = secActStatus(c);
     const pi = comitProcInfo(c);
+    const baseEu = c.proc ? euById.get(c.proc) : null;
+    const baseHasPl = !!(baseEu && (baseEu.wp?.length || baseEu.sj?.length));
+    const comitStage = !st.open ? (/sprzeciw|negatywn|wycof/i.test(st.txt || '') ? 'stopped' : 'published') : 'sec_work';
     ALL.push({
       uid: 'sec:' + c.id,
       kind: 'sec',
@@ -1477,30 +1520,78 @@ window.__BOOT_APP__ = function () {
       date: c.d || '',
       year: (c.d || '').slice(0, 4),
       deadline: '',
-      stageKey: 'sec_work',
+      stageKey: comitStage,
       actTypeKey: 'impl',
-      dg: '',
+      dg: baseEu?.hys?.dg || '',
       stTxt: st.txt,
       stDot: st.dot,
       open: st.open,
+      isOpenConsult: false,
       hasHys: false,
-      hasPl: false,
-      hasEuPlLink: false,
+      hasPl: baseHasPl,
+      hasEuPlLink: baseHasPl,
       hayPl: norm(`${c.c} ${c.cm} ${c.pt || ''} ${c.proc} ${c.t} ${c.base} wykonawczy komitologia`),
       hayEn: norm(`${c.t} ${c.base} implementing comitology`),
       isNoise: isIndividualNoise(`${c.c} ${c.cm} ${c.t} ${c.base}`, c.c),
       raw: c,
     });
   }
+  // Index remaining live open Have Your Say consultations not yet bound to an eu/sec record so stage='consult' matches Start & #/konsultacje (40/40)
+  for (const o of activeOpenConsults) {
+    if (matchedOpenHysIds.has(Number(o.id))) continue;
+    const at = o.actType || '';
+    const actTypeKey = /DEL/.test(at) ? 'del'
+      : (/IMPL/.test(at) ? 'impl'
+      : (at === 'PROP_REG' ? 'reg' : (at === 'PROP_DIR' ? 'dir' : 'dec')));
+    const left = diffDays(TODAY, o.end);
+    const leftTxt = left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `do ${fmt(o.end)}`);
+    ALL.push({
+      uid: 'hys:' + o.id,
+      kind: 'hys',
+      href: o.u,
+      ext: true,
+      code: 'HYS #' + o.id,
+      typeLabel: 'Konsultacje KE',
+      typeCls: 'comit',
+      sub: [ACT_TYPE_L[at] || at || 'Have Your Say', o.dg || ''].filter(Boolean).join(' · '),
+      title: o.t || o.te || '',
+      titleEn: o.te || '',
+      date: TODAY,
+      year: TODAY.slice(0, 4),
+      deadline: o.end,
+      stageKey: 'consult',
+      actTypeKey,
+      dg: o.dg || '',
+      stTxt: `Konsultacje otwarte · ${leftTxt}`,
+      stDot: left <= 14 ? 'red' : 'blue',
+      open: true,
+      isOpenConsult: true,
+      hasHys: true,
+      hasPl: false,
+      hasEuPlLink: false,
+      hayPl: norm(`hys ${o.id} konsultacje have your say ${o.t || ''} ${o.dg || ''} ${(o.topics || []).join(' ')}`),
+      hayEn: norm(`${o.te || ''} ${o.dg || ''} ${(o.topics || []).join(' ')} consultation feedback`),
+      isNoise: isIndividualNoise(`${o.t || ''} ${o.te || ''}`, String(o.id)),
+      raw: o,
+    });
+  }
   for (const x of D.wplip) {
     const wk = wplipKind(x);
-    const isOpen = !x.st;
     const isWithdrawn = x.st === 'Wycofany';
     const linkedSj = x.sj ? sjByNum.get(x.sj) : null;
     const sjSt = linkedSj ? sejmStatus(linkedSj) : null;
-    const stageKey = isWithdrawn ? 'stopped' : (linkedSj ? (linkedSj.du ? 'published' : (linkedSj.sn?.veto && linkedSj.sn?.vetoRes === 'rejected' ? 'stopped' : 'pl_sejm')) : (x.st ? 'published' : 'pl_gov'));
-    const wpStTxt = isWithdrawn ? 'Wycofany' : (linkedSj ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : (linkedSj.sn?.veto || linkedSj.sn?.tk ? sjSt.txt : `W Sejmie · Druk ${x.sj}`)) : (x.st ? 'Przyjęty przez RM' : 'Etap rządowy'));
+    const sjSn = linkedSj?.sn;
+    const sjDt = linkedSj ? (linkedSj.prom || sjSn?.vetoResD || sjSn?.veto || sjSn?.tk || sjSn?.ld || sjSn?.toPrez || sjSn?.sen || linkedSj.cd || linkedSj.d || '') : '';
+    const stageKey = isWithdrawn ? 'stopped'
+      : (linkedSj ? computeSejmStageKey(linkedSj) : (x.st ? 'published' : 'pl_gov'));
+    const isOpen = isWithdrawn ? false : (linkedSj ? sjSt.open : !x.st);
+    const wpStTxt = isWithdrawn ? 'Wycofany'
+      : (linkedSj
+        ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : `${sjSt.txt} · Druk ${x.sj}`)
+        : (x.st ? 'Przyjęty przez RM' : 'Etap rządowy'));
     const wpStDot = isWithdrawn ? '' : (linkedSj ? sjSt.dot : (x.st ? 'green' : 'amber'));
+    const bestDate = (linkedSj && sjDt && (!x.d || sjDt > x.d)) ? sjDt : (x.d || '');
+    const wpDeadline = linkedSj ? nextUpcomingDate([linkedSj.eif]) : (isOpen ? parseWplipQuarterDeadline(x.pl) : '');
     ALL.push({
       uid: 'wp:' + x.n,
       kind: 'wp',
@@ -1511,19 +1602,21 @@ window.__BOOT_APP__ = function () {
       sub: [x.org, x.typ === 'C' ? 'wdraża UE' : '', x.pl ? 'plan RM: ' + x.pl : ''].filter(Boolean).join(' · '),
       title: x.t,
       titleEn: '',
-      date: x.d || '',
-      year: (x.d || '').slice(0, 4),
-      deadline: '',
+      date: bestDate,
+      year: (bestDate || x.d || '').slice(0, 4),
+      deadline: wpDeadline,
       stageKey,
       actTypeKey: wk.kind === 'reg' ? 'pl_reg' : (wk.kind === 'other' ? 'pl_other' : 'pl_bill'),
       dg: '',
+      org: x.org || '',
       stTxt: wpStTxt,
       stDot: wpStDot,
       open: isOpen,
+      isOpenConsult: false,
       hasHys: false,
       hasPl: true,
       hasEuPlLink: !!(x.eu?.length || x.typ === 'C'),
-      hayPl: norm(`${x.n} ${x.org} ${x.t} ${x.g} ${(x.eu || []).join(' ')} ${x.sj || ''}`),
+      hayPl: norm(`${x.n} ${x.org} ${x.t} ${x.g} ${(x.eu || []).join(' ')} ${x.sj ? 'druk ' + x.sj + ' ' + x.sj : ''}`),
       hayEn: '',
       raw: x,
     });
@@ -1532,16 +1625,8 @@ window.__BOOT_APP__ = function () {
     const st = sejmStatus(x);
     const pk = polishActKind(x);
     const sn = x.sn;
-    const stopped = sejmStoppedReason(x, sn);
     const isMP = !!(x.eli && x.eli.startsWith('MP/'));
-    const stageKey = x.du ? 'published'
-      : (stopped ? 'stopped'
-      : (!pk.isBill ? (x.p ? 'published' : 'pl_sejm')
-      : (sn?.veto ? (sn.vetoRes === 'rejected' ? 'stopped' : (sn.vetoRes === 'overridden' ? 'pl_prez' : 'pl_sejm'))
-      : (sn?.tk ? 'pl_prez'
-      : (((sn?.senBack && !sn?.senDone && !sn?.toPrez && !sn?.prez) || sn?.inSen || (sn?.sen && !sn?.senBack && !sn?.senDone)) ? 'pl_senat'
-      : (sn?.prez ? 'published'
-      : ((sn?.toPrez || sn?.senDone) ? 'pl_prez' : 'pl_sejm')))))));
+    const stageKey = computeSejmStageKey(x);
     const dt = x.prom || sn?.vetoResD || sn?.veto || sn?.tk || sn?.ld || sn?.toPrez || sn?.sen || x.cd || x.d || '';
     const isUchwala = (x.typ || '').toLowerCase().includes('uchwał');
     const typeLabel = x.du
@@ -1550,6 +1635,7 @@ window.__BOOT_APP__ = function () {
     const typeCls = x.du
       ? (isMP ? 'pl-other' : 'pl-law')
       : (pk.isBill ? 'pl-bill' : 'pl-other');
+    const linkedWp = x.wp ? wpByNum.get(x.wp) : null;
     ALL.push({
       uid: 'sejm:' + x.n,
       kind: 'sejm',
@@ -1566,9 +1652,11 @@ window.__BOOT_APP__ = function () {
       stageKey,
       actTypeKey: pk.isBill ? 'pl_bill' : 'pl_other',
       dg: '',
+      org: linkedWp?.org || '',
       stTxt: st.txt,
       stDot: st.dot,
       open: st.open,
+      isOpenConsult: false,
       hasHys: false,
       hasPl: true,
       hasEuPlLink: !!(x.ue || x.eu?.length),
@@ -1579,6 +1667,7 @@ window.__BOOT_APP__ = function () {
   }
   for (const m of (D.ministerial || [])) {
     const isOrd = m.kind === 'ordinance';
+    const yMatch = (m.d || '').slice(0, 4) || (String(m.t || '').match(/\b(202\d)\b/) || [])[1] || 'ongoing';
     ALL.push({
       uid: 'min:' + m.id,
       kind: 'min',
@@ -1591,14 +1680,16 @@ window.__BOOT_APP__ = function () {
       title: cleanWorkTitle(m.t || ''),
       titleEn: '',
       date: m.d || '',
-      year: (m.d || '').slice(0, 4),
-      deadline: '',
+      year: yMatch,
+      deadline: nextUpcomingDate([m.eif]),
       stageKey: isOrd ? 'published' : 'pl_gov',
       actTypeKey: 'pl_reg',
       dg: '',
+      org: m.org || '',
       stTxt: m.st || (isOrd ? 'Opublikowane (Dz.U.)' : 'Projekt resortowy'),
       stDot: isOrd ? 'green' : 'amber',
       open: !isOrd,
+      isOpenConsult: false,
       hasHys: false,
       hasPl: true,
       hasEuPlLink: false,
@@ -1608,6 +1699,7 @@ window.__BOOT_APP__ = function () {
     });
   }
   for (const g of (D.guidance || [])) {
+    const yMatch = (g.d || '').slice(0, 4) || (String(g.t || '').match(/\b(202\d)\b/) || [])[1] || 'ongoing';
     ALL.push({
       uid: 'guid:' + g.id,
       kind: 'guid',
@@ -1620,7 +1712,7 @@ window.__BOOT_APP__ = function () {
       title: g.t || '',
       titleEn: g.t || '',
       date: g.d || '',
-      year: (g.d || '').slice(0, 4),
+      year: yMatch,
       deadline: '',
       stageKey: 'published',
       actTypeKey: 'guidance',
@@ -1628,6 +1720,7 @@ window.__BOOT_APP__ = function () {
       stTxt: g.st || 'Wytyczne oficjalne',
       stDot: 'blue',
       open: false,
+      isOpenConsult: false,
       hasHys: false,
       hasPl: false,
       hasEuPlLink: false,
@@ -1867,6 +1960,7 @@ window.__BOOT_APP__ = function () {
       if (isCouncilImplAct(it.raw)) return compact ? 'Akt wyk. Rady UE' : 'Rada UE · akt wykonawczy';
       return compact ? 'Akt wykonawczy UE' : 'KE · akt wtórny';
     }
+    if (it.kind === 'hys') return compact ? 'Konsultacje KE' : 'KE · Have Your Say';
     if (it.kind === 'wp') return compact ? 'Wykaz RM' : 'Rząd · Wykaz RM';
     if (it.kind === 'sejm') return 'Sejm RP';
     if (it.kind === 'min') return compact ? (it.raw?.org || 'Resort PL') : `Resort PL · ${it.raw?.org || 'projekt'}`;
@@ -1874,7 +1968,7 @@ window.__BOOT_APP__ = function () {
     return 'Rejestr';
   }
   function itemSourceCls(it) {
-    return (it.kind === 'eu' || it.kind === 'sec' || it.kind === 'guid') ? 'eu' : 'pl';
+    return (it.kind === 'eu' || it.kind === 'sec' || it.kind === 'guid' || it.kind === 'hys') ? 'eu' : 'pl';
   }
   function renderConceptBanner(concept, compact = false) {
     if (!concept) return '';
@@ -2081,7 +2175,7 @@ window.__BOOT_APP__ = function () {
   }
 
   /* ---------- Bilingual Search Engine (PL + EN across ALL records, Word-Boundary & Synonym Aware) ---------- */
-  const searchState = { q: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 };
+  const searchState = { q: '', topic: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 };
 
   function isHotSejm(s) {
     if (!s || s.du) return false;
@@ -2469,8 +2563,239 @@ window.__BOOT_APP__ = function () {
     return changed ? fixed : null;
   }
 
+  const CONCEPT_TO_RADAR_TAG = {
+    ppwr: ['przemysl', 'PPWR / ROP'],
+    cea: ['przemysl', 'PPWR / ROP'],
+    kaucja: ['przemysl', 'PPWR / ROP'],
+    cbam: ['przemysl', 'CBAM'],
+    espr: ['przemysl', 'ESPR'],
+    eudr: ['przemysl', 'EUDR'],
+    baterie: ['przemysl', 'Baterie'],
+    reach: ['przemysl', 'REACH / CLP'],
+    clp: ['przemysl', 'REACH / CLP'],
+    cra: ['cyber', 'CRA'],
+    ai_act: ['cyber', 'AI Act'],
+    nis2: ['cyber', 'NIS2 / KSC'],
+    dora: ['cyber', 'DORA'],
+    csrd: ['esg', 'CSRD / Omnibus'],
+    csddd: ['esg', 'CSDDD'],
+    ets: ['esg', 'ETS / ETS2'],
+    red3: ['esg', 'RED III / OZE'],
+    epbd: ['esg', 'EPBD / EED'],
+    fgazy: ['esg', 'F-gazy'],
+    mica: ['finanse', 'MiCA'],
+    aml: ['finanse', 'AML / AMLA'],
+    psd3: ['finanse', 'PSD3 / PSR'],
+    crr3: ['finanse', 'CRR3 / CRD6'],
+    fida: ['finanse', 'FiDA / RIS'],
+  };
+  const TOPIC_FACET_VALUES = [
+    'sector:przemysl', 'sector:cyber', 'sector:esg', 'sector:finanse',
+    'concept:ppwr', 'concept:cbam', 'concept:espr', 'concept:eudr', 'concept:baterie', 'concept:reach',
+    'concept:cra', 'concept:ai_act', 'concept:nis2', 'concept:dora',
+    'concept:csrd', 'concept:csddd', 'concept:ets', 'concept:red3', 'concept:epbd', 'concept:fgazy',
+    'concept:mica', 'concept:aml', 'concept:psd3', 'concept:crr3', 'concept:fida',
+  ];
+  const sectorUidCache = new Map();
+  const conceptTopicUidCache = new Map();
+  let uidToTopicKeysCache = null;
+
+  function getSectorUidSet(slug) {
+    if (sectorUidCache.has(slug)) return sectorUidCache.get(slug);
+    const set = new Set();
+    const rd = getRadarData(slug);
+    for (const it of rd.items || []) set.add(it.uid);
+    for (const m of rd.ministerial || []) set.add('min:' + m.id);
+    for (const g of rd.guidance || []) set.add('guid:' + g.id);
+    for (const o of rd.openCons || []) {
+      set.add('hys:' + o.id);
+      for (const it of ALL) {
+        if ((it.kind === 'eu' && Number(it.raw?.hys?.id) === Number(o.id)) || (it.kind === 'sec' && Number(it.raw?.hysId) === Number(o.id))) {
+          set.add(it.uid);
+        }
+      }
+    }
+    sectorUidCache.set(slug, set);
+    return set;
+  }
+
+  function getConceptTopicUidSet(cid) {
+    if (conceptTopicUidCache.has(cid)) return conceptTopicUidCache.get(cid);
+    const set = new Set();
+    const idxArr = conceptDocSets.get(cid);
+    if (idxArr) {
+      for (let i = 0; i < idxArr.length; i++) set.add(ALL[idxArr[i]].uid);
+    }
+    const rMap = CONCEPT_TO_RADAR_TAG[cid];
+    if (rMap) {
+      const [slug, tagName] = rMap;
+      const rd = getRadarData(slug);
+      const td = rd.cfg.tags.find(t => t.id === tagName);
+      for (const it of rd.items || []) {
+        if ((it.rTags || [it.rTag]).includes(tagName)) set.add(it.uid);
+      }
+      for (const m of rd.ministerial || []) {
+        if (td?.rx && td.rx.test(`${m.org} ${m.code} ${m.t}`)) set.add('min:' + m.id);
+      }
+      for (const g of rd.guidance || []) {
+        if (g.tag === tagName || (td?.rx && td.rx.test(`${g.tag} ${g.org} ${g.t}`))) set.add('guid:' + g.id);
+      }
+      for (const o of rd.openCons || []) {
+        if ((o.rTags || [o.rTag]).includes(tagName)) {
+          set.add('hys:' + o.id);
+          for (const it of ALL) {
+            if ((it.kind === 'eu' && Number(it.raw?.hys?.id) === Number(o.id)) || (it.kind === 'sec' && Number(it.raw?.hysId) === Number(o.id))) {
+              set.add(it.uid);
+            }
+          }
+        }
+      }
+    } else {
+      const con = CONCEPT_BY_ID.get(cid);
+      if (con) {
+        const compiled = (con.terms || []).map(compileSynTerm).filter(Boolean);
+        for (const it of ALL) {
+          if ((it.kind === 'wp' || it.kind === 'sejm') && PL_SECTOR_EXCL.test(`${it.code} ${it.title}`)) continue;
+          if (matchSynsPre(compiled, it.padAll, it.rawAll)) set.add(it.uid);
+        }
+      }
+    }
+    conceptTopicUidCache.set(cid, set);
+    return set;
+  }
+
+  function getUidToTopicKeys() {
+    if (uidToTopicKeysCache) return uidToTopicKeysCache;
+    const map = new Map();
+    for (const key of TOPIC_FACET_VALUES) {
+      const set = key.startsWith('sector:') ? getSectorUidSet(key.slice(7)) : getConceptTopicUidSet(key.slice(8));
+      for (const uid of set) {
+        let arr = map.get(uid);
+        if (!arr) { arr = []; map.set(uid, arr); }
+        arr.push(key);
+      }
+    }
+    uidToTopicKeysCache = map;
+    return map;
+  }
+
+  function matchesTopic(it, topic) {
+    if (!topic) return true;
+    if (topic.startsWith('sector:')) return getSectorUidSet(topic.slice(7)).has(it.uid);
+    if (topic.startsWith('concept:')) return getConceptTopicUidSet(topic.slice(8)).has(it.uid);
+    return true;
+  }
+
+  function isHotItem(it) {
+    return (it.kind === 'sejm' && isHotSejm(it.raw))
+      || (it.kind === 'wp' && (it.stageKey === 'pl_senat' || it.stageKey === 'pl_prez'));
+  }
+
+  function matchesSearchFacets(it, opts, skipField = '') {
+    if (skipField !== 'topic' && opts.topic && !matchesTopic(it, opts.topic)) return false;
+    const scope = opts.scope || 'all';
+    if (skipField !== 'scope' && scope !== 'all') {
+      if (scope === 'eu_all') {
+        if (it.kind !== 'eu' && it.kind !== 'sec' && it.kind !== 'guid' && it.kind !== 'hys') return false;
+      } else if (scope === 'pl_all') {
+        if (it.kind !== 'wp' && it.kind !== 'sejm' && it.kind !== 'min') return false;
+      } else if (scope === 'eu_pl') {
+        if (!it.hasEuPlLink) return false;
+      } else if (scope === 'ref') {
+        if (it.kind !== 'min' && it.kind !== 'guid') return false;
+      } else if (it.kind !== scope) {
+        return false;
+      }
+    }
+    const stage = opts.stage || '';
+    if (skipField !== 'stage' && stage) {
+      if (stage === 'open') { if (!it.open) return false; }
+      else if (stage === 'hot') { if (!isHotItem(it)) return false; }
+      else if (stage === 'consult') { if (!it.isOpenConsult && it.stageKey !== 'consult') return false; }
+      else if (it.stageKey !== stage) return false;
+    }
+    const actType = opts.actType || '';
+    if (skipField !== 'actType' && actType) {
+      if (actType === 'eu_pl') { if (!it.hasEuPlLink) return false; }
+      else if (it.actTypeKey !== actType) return false;
+    }
+    const year = opts.year || '';
+    if (skipField !== 'year' && year) {
+      if (year === 'ongoing') { if (it.year && it.year !== 'ongoing') return false; }
+      else if (year === '2020-2023' || year === '2021-2023') { if (!it.year || it.year === 'ongoing' || it.year > '2023') return false; }
+      else if (it.year !== year) return false;
+    }
+    if (skipField !== 'org' && opts.org) {
+      if (!((it.kind === 'wp' || it.kind === 'sejm' || it.kind === 'min') && (it.org || it.raw?.org || '') === opts.org)) return false;
+    }
+    if (skipField !== 'dg' && opts.dg) {
+      if ((it.dg || '') !== opts.dg) return false;
+    }
+    return true;
+  }
+
+  function computeFacetCounts(qBaseItems, state) {
+    const uidTopics = getUidToTopicKeys();
+    const counts = {
+      topic: { '': 0 },
+      topicBase: { '': 0 },
+      scope: { all: 0, eu_all: 0, eu: 0, sec: 0, pl_all: 0, wp: 0, sejm: 0, eu_pl: 0, ref: 0 },
+      scopeBase: { all: 0, eu_all: 0, eu: 0, sec: 0, pl_all: 0, wp: 0, sejm: 0, eu_pl: 0, ref: 0 },
+      stage: { '': 0, open: 0, hot: 0, consult: 0, vacatio: 0, eu_work: 0, eu_trilogue: 0, sec_work: 0, pl_gov: 0, pl_sejm: 0, pl_senat: 0, pl_prez: 0, published: 0, late: 0, stopped: 0 },
+      actType: { '': 0, dir: 0, reg: 0, dec: 0, del: 0, impl: 0, guidance: 0, pl_bill: 0, pl_reg: 0, pl_other: 0 },
+      year: { '': 0, '2026': 0, '2025': 0, '2024': 0, '2020-2023': 0, ongoing: 0 },
+    };
+    const incScope = (bag, it) => {
+      bag.all++;
+      if (it.kind === 'eu' || it.kind === 'sec' || it.kind === 'guid' || it.kind === 'hys') bag.eu_all++;
+      if (it.kind === 'eu') bag.eu++;
+      if (it.kind === 'sec') bag.sec++;
+      if (it.kind === 'wp' || it.kind === 'sejm' || it.kind === 'min') bag.pl_all++;
+      if (it.kind === 'wp') bag.wp++;
+      if (it.kind === 'sejm') bag.sejm++;
+      if (it.hasEuPlLink) bag.eu_pl++;
+      if (it.kind === 'min' || it.kind === 'guid') bag.ref++;
+    };
+
+    for (let i = 0; i < qBaseItems.length; i++) {
+      const it = qBaseItems[i];
+      const tKeys = uidTopics.get(it.uid);
+      counts.topicBase['']++;
+      if (tKeys) {
+        for (let j = 0; j < tKeys.length; j++) counts.topicBase[tKeys[j]] = (counts.topicBase[tKeys[j]] || 0) + 1;
+      }
+      if (matchesTopic(it, state.topic)) incScope(counts.scopeBase, it);
+
+      if (matchesSearchFacets(it, state, 'topic')) {
+        counts.topic['']++;
+        if (tKeys) {
+          for (let j = 0; j < tKeys.length; j++) counts.topic[tKeys[j]] = (counts.topic[tKeys[j]] || 0) + 1;
+        }
+      }
+      if (matchesSearchFacets(it, state, 'scope')) incScope(counts.scope, it);
+      if (matchesSearchFacets(it, state, 'stage')) {
+        counts.stage['']++;
+        if (it.open) counts.stage.open++;
+        if (isHotItem(it)) counts.stage.hot++;
+        if (it.isOpenConsult || it.stageKey === 'consult') counts.stage.consult++;
+        if (it.stageKey && it.stageKey !== 'consult') counts.stage[it.stageKey] = (counts.stage[it.stageKey] || 0) + 1;
+      }
+      if (matchesSearchFacets(it, state, 'actType')) {
+        counts.actType['']++;
+        if (it.actTypeKey) counts.actType[it.actTypeKey] = (counts.actType[it.actTypeKey] || 0) + 1;
+      }
+      if (matchesSearchFacets(it, state, 'year')) {
+        counts.year['']++;
+        if (!it.year || it.year === 'ongoing') counts.year.ongoing++;
+        else if (it.year <= '2023') counts.year['2020-2023']++;
+        else counts.year[it.year] = (counts.year[it.year] || 0) + 1;
+      }
+    }
+    return counts;
+  }
+
   function executeSearchPass(tokens, opts) {
-    const { scope, stage, actType, year, sort, org, dg, nq } = opts;
+    const { sort, nq } = opts;
     const specs = tokens.map(makeTokenSpec);
     const matchedConcepts = matchConceptsForQuery(nq, tokens);
     const matchedConceptIds = new Set(matchedConcepts.map(c => c.id));
@@ -2490,19 +2815,7 @@ window.__BOOT_APP__ = function () {
 
     for (let k = 0; k < iterLen; k++) {
       const it = candList ? ALL[candList[k]] : ALL[k];
-      if (scope === 'ref') {
-        if (it.kind !== 'min' && it.kind !== 'guid') continue;
-      } else if (scope !== 'all' && it.kind !== scope) continue;
-      if (stage === 'open' && !it.open) continue;
-      else if (stage === 'hot' && !(it.kind === 'sejm' && isHotSejm(it.raw))) continue;
-      else if (stage && stage !== 'open' && stage !== 'hot' && it.stageKey !== stage) continue;
-      if (actType === 'eu_pl' && !it.hasEuPlLink) continue;
-      else if (actType && actType !== 'eu_pl' && it.actTypeKey !== actType) continue;
-      if (year === '2020-2023' || year === '2021-2023') {
-        if (!it.year || it.year > '2023') continue;
-      } else if (year && it.year !== year) continue;
-      if (org && !(it.kind === 'wp' && (it.raw.org || '') === org)) continue;
-      if (dg && it.dg !== dg) continue;
+      if (!matchesSearchFacets(it, opts)) continue;
 
       if (!tokens.length) {
         out.push({ it, score: 0, matchedEn: false });
@@ -2577,7 +2890,7 @@ window.__BOOT_APP__ = function () {
         score += it.actTypeKey === 'pl_bill' ? 7 : 2;
       } else if (it.kind === 'wp') {
         score += 6;
-      } else if (it.kind === 'min' || it.kind === 'guid') {
+      } else if (it.kind === 'min' || it.kind === 'guid' || it.kind === 'hys') {
         score += 5;
       } else {
         score += 3;
@@ -2682,6 +2995,7 @@ window.__BOOT_APP__ = function () {
     const nq = norm(rawGlued);
     const tokens = nq ? nq.split(/\s+/).filter(Boolean) : [];
     const passOpts = {
+      topic: opts.topic || '',
       scope: opts.scope || 'all',
       stage: opts.stage || '',
       actType: opts.actType || '',
@@ -3495,7 +3809,7 @@ window.__BOOT_APP__ = function () {
           </details>
 
           <div class="quiet-cta">
-            <span class="small muted">Podsumowanie na 1 stronę A4 dla zarządu lub zespołu:</span>
+            <span class="small muted">Raport PDF dla zarządu lub zespołu:</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <a class="btn sm" href="#/brief/przemysl">PDF: Przemysł</a>
               <a class="btn sm" href="#/brief/cyber">PDF: Cyber</a>
@@ -3509,26 +3823,28 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
-  /* ---------- VIEW 2: FULL BILINGUAL SEARCH (#/projekty) — UNIFIED DROPDOWN FILTERS ---------- */
+  /* ---------- VIEW 2: FULL BILINGUAL FACETED SEARCH (#/projekty) ---------- */
   function vSearch(qStr) {
     const params = new URLSearchParams(qStr || '');
     if (qStr) {
       searchState.q = params.get('q') || '';
-      searchState.scope = params.get('scope') || 'all';
+      searchState.topic = params.get('topic') || '';
+      let sc = params.get('scope') || 'all';
+      let tp = params.get('type') || '';
+      if (tp === 'eu_pl' && sc === 'all') { sc = 'eu_pl'; tp = ''; }
+      searchState.scope = sc;
       searchState.stage = params.get('stage') || (params.get('open') === '1' ? 'open' : '');
-      searchState.actType = params.get('type') || '';
+      searchState.actType = tp;
       searchState.year = params.get('year') || '';
-      searchState.sort = params.get('sort') || (searchState.q ? 'relevance' : 'newest');
+      const rawSort = params.get('sort') || (searchState.q.trim() ? 'relevance' : 'newest');
+      searchState.sort = (!searchState.q.trim() && rawSort === 'relevance') ? 'newest' : rawSort;
       searchState.org = params.get('org') || '';
       searchState.dg = params.get('dg') || '';
       searchState.limit = 25;
     } else {
-      Object.assign(searchState, { q: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 });
+      Object.assign(searchState, { q: '', topic: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 });
     }
 
-    const secTotal = (D.secondaryActs || []).length + comitNormalized.length;
-    const refTotal = (D.ministerial || []).length + (D.guidance || []).length;
-    const totalAll = ALL.length;
     const SORT_LABELS = { newest: 'od najnowszych', oldest: 'od najstarszych', deadline: 'najbliższy termin', relevance: 'trafność' };
     if (searchState.q.trim()) pushRecentSearch(searchState.q.trim());
 
@@ -3540,82 +3856,226 @@ window.__BOOT_APP__ = function () {
       const conceptEl = $('#q-concept');
       const moreWrap = $('#q-more');
       const activeWrap = $('#q-active-chips');
+      const selTopic = $('#f-topic');
       const selScope = $('#f-scope');
       const selStage = $('#f-stage');
       const selType = $('#f-type');
       const selYear = $('#f-year');
       const selSort = $('#f-sort');
+      if (!inp || !listEl || !selScope) return;
 
-      function syncUrl() {
+      // Snapshot clean base labels for live facet count formatting
+      [selTopic, selScope, selStage, selType, selYear].forEach(sel => {
+        if (!sel) return;
+        Array.from(sel.options).forEach(o => { if (!o.dataset.base) o.dataset.base = o.textContent.trim(); });
+      });
+
+      const getOptBase = (sel, val) => {
+        if (!sel) return val;
+        const opt = Array.from(sel.options).find(o => o.value === val);
+        return opt ? (opt.dataset.base || opt.textContent.trim()) : val;
+      };
+
+      let resetNotice = '';
+
+      function syncUrl(push = false) {
         const sp = new URLSearchParams();
         if (searchState.q.trim()) sp.set('q', searchState.q.trim());
+        if (searchState.topic) sp.set('topic', searchState.topic);
         if (searchState.scope && searchState.scope !== 'all') sp.set('scope', searchState.scope);
         if (searchState.stage) sp.set('stage', searchState.stage);
         if (searchState.actType) sp.set('type', searchState.actType);
         if (searchState.year) sp.set('year', searchState.year);
-        if (searchState.sort && searchState.sort !== (searchState.q.trim() ? 'relevance' : 'newest')) sp.set('sort', searchState.sort);
+        const defSort = searchState.q.trim() ? 'relevance' : 'newest';
+        if (searchState.sort && searchState.sort !== defSort) sp.set('sort', searchState.sort);
         if (searchState.org) sp.set('org', searchState.org);
         if (searchState.dg) sp.set('dg', searchState.dg);
         const nextHash = '#/projekty' + (sp.toString() ? '?' + sp.toString() : '');
         if (location.hash !== nextHash) {
-          try { history.replaceState(null, '', nextHash); } catch {}
+          try {
+            if (push) history.pushState(null, '', nextHash);
+            else history.replaceState(null, '', nextHash);
+            lastRoutedHash = nextHash;
+          } catch {}
         }
       }
 
-      function syncSelectStyles() {
-        selScope?.classList.toggle('active', searchState.scope !== 'all');
-        selStage?.classList.toggle('active', !!searchState.stage);
-        selType?.classList.toggle('active', !!searchState.actType);
-        selYear?.classList.toggle('active', !!searchState.year);
-        selSort?.classList.toggle('active', searchState.sort !== 'newest');
+      function syncSelectValuesAndStyles() {
+        if (selTopic) { selTopic.value = searchState.topic; selTopic.classList.toggle('active', !!searchState.topic); }
+        if (selScope) { selScope.value = searchState.scope; selScope.classList.toggle('active', searchState.scope !== 'all'); }
+        if (selStage) { selStage.value = searchState.stage; selStage.classList.toggle('active', !!searchState.stage); }
+        if (selType) { selType.value = searchState.actType; selType.classList.toggle('active', !!searchState.actType); }
+        if (selYear) { selYear.value = searchState.year; selYear.classList.toggle('active', !!searchState.year); }
+        if (selSort) {
+          const relOpt = Array.from(selSort.options).find(o => o.value === 'relevance');
+          if (relOpt) relOpt.disabled = !searchState.q.trim();
+          if (!searchState.q.trim() && searchState.sort === 'relevance') searchState.sort = 'newest';
+          selSort.value = searchState.sort;
+          selSort.classList.toggle('active', searchState.sort !== (searchState.q.trim() ? 'relevance' : 'newest'));
+        }
       }
 
-      function renderResults() {
-        syncSelectStyles();
-        syncUrl();
+      function updateFacetDropdowns(qBaseItems) {
+        const counts = computeFacetCounts(qBaseItems, searchState);
+        const fmtN = n => Number(n || 0).toLocaleString('pl-PL');
+
+        if (selTopic) {
+          Array.from(selTopic.options).forEach(o => {
+            const v = o.value;
+            const c = counts.topic[v] || 0;
+            const cb = counts.topicBase[v] || 0;
+            const shownC = c > 0 ? c : cb;
+            o.textContent = `${o.dataset.base} (${fmtN(shownC)})`;
+            o.disabled = !!v && cb === 0 && v !== searchState.topic;
+          });
+        }
+        if (selScope) {
+          Array.from(selScope.options).forEach(o => {
+            const v = o.value;
+            const c = counts.scope[v] || 0;
+            const cb = counts.scopeBase[v] || 0;
+            const shownC = c > 0 ? c : cb;
+            o.textContent = `${o.dataset.base} (${fmtN(shownC)})`;
+            o.disabled = v !== 'all' && cb === 0 && v !== searchState.scope;
+          });
+        }
+        if (selStage) {
+          Array.from(selStage.options).forEach(o => {
+            const v = o.value;
+            const c = counts.stage[v] || 0;
+            o.textContent = `${o.dataset.base} (${fmtN(c)})`;
+            o.disabled = !!v && c === 0 && v !== searchState.stage;
+          });
+        }
+        if (selType) {
+          Array.from(selType.options).forEach(o => {
+            const v = o.value;
+            const c = counts.actType[v] || 0;
+            o.textContent = `${o.dataset.base} (${fmtN(c)})`;
+            o.disabled = !!v && c === 0 && v !== searchState.actType;
+          });
+        }
+        if (selYear) {
+          Array.from(selYear.options).forEach(o => {
+            const v = o.value;
+            const c = counts.year[v] || 0;
+            o.textContent = `${o.dataset.base} (${fmtN(c)})`;
+            o.disabled = !!v && c === 0 && v !== searchState.year;
+          });
+        }
+      }
+
+      function reconcileConflicts(changedKey) {
+        resetNotice = '';
+        if (runSearch(searchState).length > 0) return;
+        const orders = {
+          scope: ['org', 'dg', 'stage', 'actType', 'year'],
+          topic: ['org', 'dg', 'stage', 'actType', 'year', 'scope'],
+          stage: ['org', 'dg', 'actType', 'year', 'scope'],
+          actType: ['org', 'dg', 'stage', 'year', 'scope'],
+          year: ['stage', 'actType', 'org', 'dg'],
+        };
+        const candidates = (orders[changedKey] || []).filter(k => {
+          if (k === 'scope') return searchState.scope !== 'all';
+          return !!searchState[k];
+        });
+        if (!candidates.length) return;
+
+        const describeDrop = k => {
+          if (k === 'org') return `Resort (${searchState.org})`;
+          if (k === 'dg') return `Dyrekcja KE (${dgName(searchState.dg)})`;
+          if (k === 'scope') return `Źródło (${getOptBase(selScope, searchState.scope)})`;
+          if (k === 'stage') return `Etap (${getOptBase(selStage, searchState.stage)})`;
+          if (k === 'actType') return `Rodzaj (${getOptBase(selType, searchState.actType)})`;
+          if (k === 'year') return `Rok (${getOptBase(selYear, searchState.year)})`;
+          return k;
+        };
+
+        // 1) Prefer dropping a single conflicting filter if that restores results
+        for (const k of candidates) {
+          const trial = { ...searchState, [k]: k === 'scope' ? 'all' : '' };
+          if (runSearch(trial).length > 0) {
+            const lbl = describeDrop(k);
+            searchState[k] = k === 'scope' ? 'all' : '';
+            resetNotice = `Dopasowano filtry — wyzerowano: ${lbl}`;
+            return;
+          }
+        }
+        // 2) Otherwise drop conflicting filters progressively; rollback if even all dropped gives 0
+        const snap = { ...searchState };
+        const dropped = [];
+        for (const k of candidates) {
+          dropped.push(describeDrop(k));
+          searchState[k] = k === 'scope' ? 'all' : '';
+          if (runSearch(searchState).length > 0) {
+            resetNotice = `Dopasowano filtry — wyzerowano: ${dropped.join(', ')}`;
+            return;
+          }
+        }
+        Object.assign(searchState, snap);
+      }
+
+      function renderResults(pushHistory = false) {
+        syncSelectValuesAndStyles();
+        syncUrl(pushHistory);
+
+        const qTrim = searchState.q.trim();
+        const qBaseItems = qTrim
+          ? runSearch({ q: qTrim, scope: 'all', sort: 'newest' }).map(r => r.it)
+          : ALL;
+        updateFacetDropdowns(qBaseItems);
+
         const res = runSearch(searchState);
         clearBtn.classList.toggle('hide', !searchState.q);
 
         if (conceptEl) {
-          conceptEl.innerHTML = (searchState.q.trim() && res.concept && res.length)
-            ? renderConceptBanner(res.concept, false)
-            : '';
+          const activeConcept = (qTrim && res.concept)
+            ? res.concept
+            : (searchState.topic.startsWith('concept:') ? CONCEPT_BY_ID.get(searchState.topic.slice(8)) : null);
+          conceptEl.innerHTML = activeConcept ? renderConceptBanner(activeConcept, false) : '';
         }
 
-        const hasAnyFilter = !!(searchState.q || searchState.scope !== 'all' || searchState.stage || searchState.actType || searchState.year || searchState.org || searchState.dg || searchState.sort !== 'newest');
+        const defSort = qTrim ? 'relevance' : 'newest';
+        const hasAnyFilter = !!(qTrim || searchState.topic || searchState.scope !== 'all' || searchState.stage || searchState.actType || searchState.year || searchState.org || searchState.dg || searchState.sort !== defSort);
         if (activeWrap) {
           const chips = [];
-          if (searchState.org) chips.push(`<button type="button" class="pill on" id="clr-org">Resort: ${esc(searchState.org)} ×</button>`);
-          if (searchState.dg) chips.push(`<button type="button" class="pill on" id="clr-dg">Dyrekcja KE: ${esc(dgName(searchState.dg))} ×</button>`);
-          if (searchState.stage === 'hot') chips.push(`<button type="button" class="pill on" id="clr-hot">Ostatnia prosta (Senat / Prezydent) ×</button>`);
-          if (hasAnyFilter) chips.push(`<button type="button" class="btn sm" id="clr-all-f">Wyczyść</button>`);
+          if (searchState.topic) chips.push(`<button type="button" class="pill on" data-clr="topic">Temat: ${esc(getOptBase(selTopic, searchState.topic))} ×</button>`);
+          if (searchState.scope !== 'all') chips.push(`<button type="button" class="pill on" data-clr="scope">Źródło: ${esc(getOptBase(selScope, searchState.scope))} ×</button>`);
+          if (searchState.stage) chips.push(`<button type="button" class="pill on" data-clr="stage">Etap: ${esc(getOptBase(selStage, searchState.stage))} ×</button>`);
+          if (searchState.actType) chips.push(`<button type="button" class="pill on" data-clr="actType">Rodzaj: ${esc(getOptBase(selType, searchState.actType))} ×</button>`);
+          if (searchState.year) chips.push(`<button type="button" class="pill on" data-clr="year">Rok: ${esc(getOptBase(selYear, searchState.year))} ×</button>`);
+          if (searchState.org) chips.push(`<button type="button" class="pill on" data-clr="org">Resort: ${esc(searchState.org)} ×</button>`);
+          if (searchState.dg) chips.push(`<button type="button" class="pill on" data-clr="dg">Dyrekcja KE: ${esc(dgName(searchState.dg))} ×</button>`);
+          if (hasAnyFilter) chips.push(`<button type="button" class="btn sm" id="clr-all-f">Wyczyść wszystko</button>`);
+          if (resetNotice) chips.push(`<span class="f-reset-note">${esc(resetNotice)}</span>`);
           activeWrap.innerHTML = chips.join('');
-          $('#clr-org')?.addEventListener('click', () => { searchState.org = ''; renderResults(); });
-          $('#clr-dg')?.addEventListener('click', () => { searchState.dg = ''; renderResults(); });
-          $('#clr-hot')?.addEventListener('click', () => { searchState.stage = ''; if (selStage) selStage.value = ''; renderResults(); });
+
+          $$('#q-active-chips [data-clr]').forEach(btn => btn.addEventListener('click', () => {
+            const k = btn.dataset.clr;
+            resetNotice = '';
+            searchState[k] = k === 'scope' ? 'all' : '';
+            searchState.limit = 25;
+            renderResults(true);
+          }));
           $('#clr-all-f')?.addEventListener('click', () => {
-            Object.assign(searchState, { q: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 });
+            resetNotice = '';
+            Object.assign(searchState, { q: '', topic: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 });
             if (inp) inp.value = '';
-            if (selScope) selScope.value = 'all';
-            if (selStage) selStage.value = '';
-            if (selType) selType.value = '';
-            if (selYear) selYear.value = '';
-            if (selSort) selSort.value = 'newest';
-            renderResults();
+            renderResults(true);
           });
         }
 
         const shown = res.slice(0, searchState.limit);
         const terms = res.matchTerms || [];
         const sortTxt = SORT_LABELS[searchState.sort] || 'od najnowszych';
-        barEl.innerHTML = searchState.q
-          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(searchState.q)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span>PL + EN · ${sortTxt}</span>`
+        barEl.innerHTML = qTrim
+          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(qTrim)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span>PL + EN · ${sortTxt}</span>`
           : `<span>Sprawy: <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>${sortTxt} · aktualizacja: ${fmtFreshness()}</span>`;
 
         const headEl = $('#q-head');
         if (!shown.length) {
           if (headEl) headEl.classList.add('hide');
-          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Możesz wyczyścić filtry albo wpisać polską lub angielską nazwę (np. <code>CBAM</code>, <code>NIS2</code>, <code>PPWR</code>, <code>CRA</code>, <code>F-gazy</code>, <code>Maszynowe</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
+          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Kliknij „Wyczyść wszystko” powyżej albo wpisz polską lub angielską nazwę (np. <code>CBAM</code>, <code>NIS2</code>, <code>PPWR</code>, <code>CRA</code>, <code>F-gazy</code>, <code>Maszynowe</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
           moreWrap.innerHTML = '';
           return;
         }
@@ -3654,48 +4114,73 @@ window.__BOOT_APP__ = function () {
         }).join('');
 
         moreWrap.innerHTML = res.length > searchState.limit
-          ? `<button type="button" class="btn" id="btn-more">Więcej (${Math.min(res.length, searchState.limit + 30)} / ${res.length.toLocaleString('pl-PL')})</button>`
+          ? `<button type="button" class="btn" id="btn-more">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${res.length.toLocaleString('pl-PL')})</button>`
           : '';
-        $('#btn-more')?.addEventListener('click', () => { searchState.limit += 30; renderResults(); });
+        $('#btn-more')?.addEventListener('click', () => { searchState.limit += 30; renderResults(false); });
       }
 
       let qTimer = null;
       inp.addEventListener('input', () => {
         const hadQ = !!searchState.q.trim();
         searchState.q = inp.value;
+        resetNotice = '';
         if (searchState.q.trim() && !hadQ && searchState.sort === 'newest') {
           searchState.sort = 'relevance';
-          if (selSort) selSort.value = 'relevance';
         } else if (!searchState.q.trim() && searchState.sort === 'relevance') {
           searchState.sort = 'newest';
-          if (selSort) selSort.value = 'newest';
         }
         searchState.limit = 25;
         if (qTimer) clearTimeout(qTimer);
-        if (!searchState.q.trim()) renderResults();
-        else qTimer = setTimeout(() => { renderResults(); pushRecentSearch(searchState.q.trim()); }, 60);
+        if (!searchState.q.trim()) renderResults(false);
+        else qTimer = setTimeout(() => { renderResults(false); pushRecentSearch(searchState.q.trim()); }, 60);
       });
       clearBtn.addEventListener('click', () => {
         if (qTimer) clearTimeout(qTimer);
         inp.value = '';
         searchState.q = '';
-        if (searchState.sort === 'relevance') { searchState.sort = 'newest'; if (selSort) selSort.value = 'newest'; }
+        resetNotice = '';
+        if (searchState.sort === 'relevance') searchState.sort = 'newest';
         searchState.limit = 25;
         inp.focus();
-        renderResults();
+        renderResults(true);
+      });
+      selTopic?.addEventListener('change', () => {
+        searchState.topic = selTopic.value;
+        searchState.limit = 25;
+        reconcileConflicts('topic');
+        renderResults(true);
       });
       selScope.addEventListener('change', () => {
         searchState.scope = selScope.value;
-        if (searchState.scope !== 'wp') searchState.org = '';
-        if (searchState.scope !== 'eu' && searchState.scope !== 'all') searchState.dg = '';
         searchState.limit = 25;
-        renderResults();
+        reconcileConflicts('scope');
+        renderResults(true);
       });
-      selStage.addEventListener('change', () => { searchState.stage = selStage.value; searchState.limit = 25; renderResults(); });
-      selType.addEventListener('change', () => { searchState.actType = selType.value; searchState.limit = 25; renderResults(); });
-      selYear.addEventListener('change', () => { searchState.year = selYear.value; searchState.limit = 25; renderResults(); });
-      selSort.addEventListener('change', () => { searchState.sort = selSort.value; searchState.limit = 25; renderResults(); });
-      renderResults();
+      selStage.addEventListener('change', () => {
+        searchState.stage = selStage.value;
+        searchState.limit = 25;
+        reconcileConflicts('stage');
+        renderResults(true);
+      });
+      selType.addEventListener('change', () => {
+        searchState.actType = selType.value;
+        searchState.limit = 25;
+        reconcileConflicts('actType');
+        renderResults(true);
+      });
+      selYear.addEventListener('change', () => {
+        searchState.year = selYear.value;
+        searchState.limit = 25;
+        reconcileConflicts('year');
+        renderResults(true);
+      });
+      selSort.addEventListener('change', () => {
+        searchState.sort = selSort.value;
+        resetNotice = '';
+        searchState.limit = 25;
+        renderResults(true);
+      });
+      renderResults(false);
     }, 0);
 
     return `<div class="view"><div class="wrap">
@@ -3713,46 +4198,103 @@ window.__BOOT_APP__ = function () {
         <div class="filter-panel">
           <div class="filter-toolbar" aria-label="Filtry wyszukiwania">
             <label class="fctrl">
-              <span class="fctrl-lbl">Rejestr</span>
+              <span class="fctrl-lbl">Sektor / Pakiet</span>
+              <select id="f-topic" class="fselect">
+                <option value="" ${!searchState.topic ? 'selected' : ''}>Wszystkie tematy</option>
+                <optgroup label="Sektory (Radary Signa)">
+                  <option value="sector:przemysl" ${searchState.topic === 'sector:przemysl' ? 'selected' : ''}>Przemysł &amp; Produkt</option>
+                  <option value="sector:cyber" ${searchState.topic === 'sector:cyber' ? 'selected' : ''}>Cyber &amp; Produkty Cyfrowe</option>
+                  <option value="sector:esg" ${searchState.topic === 'sector:esg' ? 'selected' : ''}>ESG &amp; Energia</option>
+                  <option value="sector:finanse" ${searchState.topic === 'sector:finanse' ? 'selected' : ''}>Finanse &amp; Płatności</option>
+                </optgroup>
+                <optgroup label="Kluczowe pakiety regulacyjne">
+                  <option value="concept:ppwr" ${searchState.topic === 'concept:ppwr' ? 'selected' : ''}>PPWR / Opakowania i ROP</option>
+                  <option value="concept:cbam" ${searchState.topic === 'concept:cbam' ? 'selected' : ''}>CBAM (Podatek graniczny CO₂)</option>
+                  <option value="concept:espr" ${searchState.topic === 'concept:espr' ? 'selected' : ''}>ESPR / Paszport produktu</option>
+                  <option value="concept:eudr" ${searchState.topic === 'concept:eudr' ? 'selected' : ''}>EUDR (Wylesianie)</option>
+                  <option value="concept:baterie" ${searchState.topic === 'concept:baterie' ? 'selected' : ''}>Baterie</option>
+                  <option value="concept:reach" ${searchState.topic === 'concept:reach' ? 'selected' : ''}>REACH / PFAS / CLP</option>
+                  <option value="concept:cra" ${searchState.topic === 'concept:cra' ? 'selected' : ''}>CRA (Cyberodporność)</option>
+                  <option value="concept:ai_act" ${searchState.topic === 'concept:ai_act' ? 'selected' : ''}>AI Act</option>
+                  <option value="concept:nis2" ${searchState.topic === 'concept:nis2' ? 'selected' : ''}>NIS2 / KSC</option>
+                  <option value="concept:dora" ${searchState.topic === 'concept:dora' ? 'selected' : ''}>DORA</option>
+                  <option value="concept:csrd" ${searchState.topic === 'concept:csrd' ? 'selected' : ''}>CSRD / Omnibus ESG</option>
+                  <option value="concept:csddd" ${searchState.topic === 'concept:csddd' ? 'selected' : ''}>CSDDD</option>
+                  <option value="concept:ets" ${searchState.topic === 'concept:ets' ? 'selected' : ''}>ETS / ETS2</option>
+                  <option value="concept:red3" ${searchState.topic === 'concept:red3' ? 'selected' : ''}>RED III / OZE</option>
+                  <option value="concept:epbd" ${searchState.topic === 'concept:epbd' ? 'selected' : ''}>EPBD / EED (Budynki)</option>
+                  <option value="concept:fgazy" ${searchState.topic === 'concept:fgazy' ? 'selected' : ''}>F-gazy</option>
+                  <option value="concept:mica" ${searchState.topic === 'concept:mica' ? 'selected' : ''}>MiCA (Kryptoaktywa)</option>
+                  <option value="concept:aml" ${searchState.topic === 'concept:aml' ? 'selected' : ''}>AML / AMLA</option>
+                  <option value="concept:psd3" ${searchState.topic === 'concept:psd3' ? 'selected' : ''}>PSD3 / PSR</option>
+                  <option value="concept:crr3" ${searchState.topic === 'concept:crr3' ? 'selected' : ''}>CRR3 / CRD6</option>
+                  <option value="concept:fida" ${searchState.topic === 'concept:fida' ? 'selected' : ''}>FiDA (Open Finance)</option>
+                </optgroup>
+              </select>
+            </label>
+            <label class="fctrl">
+              <span class="fctrl-lbl">Źródło</span>
               <select id="f-scope" class="fselect">
-                <option value="all" ${searchState.scope === 'all' ? 'selected' : ''}>Wszystko (${totalAll.toLocaleString('pl-PL')})</option>
-                <option value="eu" ${searchState.scope === 'eu' ? 'selected' : ''}>Unia Europejska (${D.eu.length.toLocaleString('pl-PL')})</option>
-                <option value="sec" ${searchState.scope === 'sec' ? 'selected' : ''}>Akty del. / wyk. UE (${secTotal.toLocaleString('pl-PL')})</option>
-                <option value="wp" ${searchState.scope === 'wp' ? 'selected' : ''}>Wykaz RM (${D.wplip.length.toLocaleString('pl-PL')})</option>
-                <option value="sejm" ${searchState.scope === 'sejm' ? 'selected' : ''}>Sejm RP (${D.sejm.length.toLocaleString('pl-PL')})</option>
-                <option value="ref" ${searchState.scope === 'ref' ? 'selected' : ''}>Rozp. min. i wytyczne (${refTotal.toLocaleString('pl-PL')})</option>
+                <option value="all" ${searchState.scope === 'all' ? 'selected' : ''}>Wszystkie źródła</option>
+                <optgroup label="Unia Europejska">
+                  <option value="eu_all" ${searchState.scope === 'eu_all' ? 'selected' : ''}>UE — wszystkie poziomy</option>
+                  <option value="eu" ${searchState.scope === 'eu' ? 'selected' : ''}>Procedury główne UE</option>
+                  <option value="sec" ${searchState.scope === 'sec' ? 'selected' : ''}>Akty del. / wyk. i Komitologia</option>
+                </optgroup>
+                <optgroup label="Polska">
+                  <option value="pl_all" ${searchState.scope === 'pl_all' ? 'selected' : ''}>Polska — Rząd, Sejm i resorty</option>
+                  <option value="wp" ${searchState.scope === 'wp' ? 'selected' : ''}>Wykaz prac RM (Rząd / RCL)</option>
+                  <option value="sejm" ${searchState.scope === 'sejm' ? 'selected' : ''}>Sejm RP (druki i ustawy)</option>
+                </optgroup>
+                <optgroup label="Przekrojowe">
+                  <option value="eu_pl" ${searchState.scope === 'eu_pl' ? 'selected' : ''}>Powiązane UE ↔ Polska</option>
+                  <option value="ref" ${searchState.scope === 'ref' ? 'selected' : ''}>Wytyczne UE i rozp. min.</option>
+                </optgroup>
               </select>
             </label>
             <label class="fctrl">
               <span class="fctrl-lbl">Etap</span>
               <select id="f-stage" class="fselect">
                 <option value="" ${!searchState.stage ? 'selected' : ''}>Wszystkie etapy</option>
-                <option value="open" ${searchState.stage === 'open' ? 'selected' : ''}>W toku (otwarte)</option>
-                <option value="consult" ${searchState.stage === 'consult' ? 'selected' : ''}>Konsultacje KE (otwarte)</option>
-                <option value="eu_work" ${searchState.stage === 'eu_work' ? 'selected' : ''}>Wniosek KE · Rada / PE</option>
-                <option value="eu_trilogue" ${searchState.stage === 'eu_trilogue' ? 'selected' : ''}>Trilogi i przyjęcie w UE</option>
-                <option value="sec_work" ${searchState.stage === 'sec_work' ? 'selected' : ''}>Kontrola aktów / Komitologia</option>
-                <option value="pl_gov" ${searchState.stage === 'pl_gov' ? 'selected' : ''}>Etap rządowy (RM / RCL)</option>
-                <option value="pl_sejm" ${searchState.stage === 'pl_sejm' ? 'selected' : ''}>Sejm RP</option>
-                <option value="pl_senat" ${searchState.stage === 'pl_senat' ? 'selected' : ''}>Senat / poprawki Senatu</option>
-                <option value="pl_prez" ${searchState.stage === 'pl_prez' ? 'selected' : ''}>Prezydent RP</option>
-                <option value="published" ${searchState.stage === 'published' ? 'selected' : ''}>Przyjęte / opublikowane</option>
-                <option value="late" ${searchState.stage === 'late' ? 'selected' : ''}>Po terminie / skarga TSUE</option>
-                <option value="stopped" ${searchState.stage === 'stopped' ? 'selected' : ''}>Wycofane / weto / sprzeciw</option>
+                <optgroup label="Przekrojowe">
+                  <option value="open" ${searchState.stage === 'open' ? 'selected' : ''}>W toku legislacyjnym</option>
+                  <option value="hot" ${searchState.stage === 'hot' ? 'selected' : ''}>Ostatnia prosta (Senat / Prezydent)</option>
+                  <option value="consult" ${searchState.stage === 'consult' ? 'selected' : ''}>Konsultacje KE (otwarte)</option>
+                  <option value="vacatio" ${searchState.stage === 'vacatio' ? 'selected' : ''}>Opublikowane · przed stosowaniem</option>
+                  <option value="published" ${searchState.stage === 'published' ? 'selected' : ''}>Przyjęte / obowiązujące</option>
+                  <option value="late" ${searchState.stage === 'late' ? 'selected' : ''}>Po terminie / skarga TSUE</option>
+                  <option value="stopped" ${searchState.stage === 'stopped' ? 'selected' : ''}>Wycofane / weto / sprzeciw</option>
+                </optgroup>
+                <optgroup label="Tor UE">
+                  <option value="eu_work" ${searchState.stage === 'eu_work' ? 'selected' : ''}>Wniosek KE · Rada / PE</option>
+                  <option value="eu_trilogue" ${searchState.stage === 'eu_trilogue' ? 'selected' : ''}>Trilogi i przyjęcie w UE</option>
+                  <option value="sec_work" ${searchState.stage === 'sec_work' ? 'selected' : ''}>Kontrola aktów / Komitologia</option>
+                </optgroup>
+                <optgroup label="Tor Polski">
+                  <option value="pl_gov" ${searchState.stage === 'pl_gov' ? 'selected' : ''}>Etap rządowy (RM / RCL)</option>
+                  <option value="pl_sejm" ${searchState.stage === 'pl_sejm' ? 'selected' : ''}>Sejm RP</option>
+                  <option value="pl_senat" ${searchState.stage === 'pl_senat' ? 'selected' : ''}>Senat / poprawki Senatu</option>
+                  <option value="pl_prez" ${searchState.stage === 'pl_prez' ? 'selected' : ''}>Prezydent RP</option>
+                </optgroup>
               </select>
             </label>
             <label class="fctrl">
               <span class="fctrl-lbl">Rodzaj</span>
               <select id="f-type" class="fselect">
                 <option value="" ${!searchState.actType ? 'selected' : ''}>Każdy rodzaj</option>
-                <option value="dir" ${searchState.actType === 'dir' ? 'selected' : ''}>Dyrektywy UE (wdrożenie PL)</option>
-                <option value="reg" ${searchState.actType === 'reg' ? 'selected' : ''}>Rozporządzenia UE (bezpośrednie)</option>
-                <option value="del" ${searchState.actType === 'del' ? 'selected' : ''}>Akty delegowane (art. 290)</option>
-                <option value="impl" ${searchState.actType === 'impl' ? 'selected' : ''}>Akty wykonawcze (art. 291)</option>
-                <option value="pl_bill" ${searchState.actType === 'pl_bill' ? 'selected' : ''}>Projekty ustaw i ustawy (PL)</option>
-                <option value="pl_reg" ${searchState.actType === 'pl_reg' ? 'selected' : ''}>Rozporządzenia RM i resortowe</option>
-                <option value="guidance" ${searchState.actType === 'guidance' ? 'selected' : ''}>Wytyczne agencji UE</option>
-                <option value="eu_pl" ${searchState.actType === 'eu_pl' ? 'selected' : ''}>Powiązane UE ↔ Polska</option>
+                <optgroup label="Prawo UE">
+                  <option value="dir" ${searchState.actType === 'dir' ? 'selected' : ''}>Dyrektywy UE</option>
+                  <option value="reg" ${searchState.actType === 'reg' ? 'selected' : ''}>Rozporządzenia UE</option>
+                  <option value="dec" ${searchState.actType === 'dec' ? 'selected' : ''}>Decyzje i inne akty UE</option>
+                  <option value="del" ${searchState.actType === 'del' ? 'selected' : ''}>Akty delegowane (art. 290)</option>
+                  <option value="impl" ${searchState.actType === 'impl' ? 'selected' : ''}>Akty wykonawcze (art. 291)</option>
+                  <option value="guidance" ${searchState.actType === 'guidance' ? 'selected' : ''}>Wytyczne agencji UE</option>
+                </optgroup>
+                <optgroup label="Prawo polskie">
+                  <option value="pl_bill" ${searchState.actType === 'pl_bill' ? 'selected' : ''}>Ustawy i projekty ustaw (PL)</option>
+                  <option value="pl_reg" ${searchState.actType === 'pl_reg' ? 'selected' : ''}>Rozporządzenia RM i resortowe</option>
+                  <option value="pl_other" ${searchState.actType === 'pl_other' ? 'selected' : ''}>Uchwały i inne sprawy PL</option>
+                </optgroup>
               </select>
             </label>
             <label class="fctrl">
@@ -3763,6 +4305,7 @@ window.__BOOT_APP__ = function () {
                 <option value="2025" ${searchState.year === '2025' ? 'selected' : ''}>2025</option>
                 <option value="2024" ${searchState.year === '2024' ? 'selected' : ''}>2024</option>
                 <option value="2020-2023" ${searchState.year === '2020-2023' || searchState.year === '2021-2023' ? 'selected' : ''}>2020–2023</option>
+                <option value="ongoing" ${searchState.year === 'ongoing' ? 'selected' : ''}>Stałe / bez daty</option>
               </select>
             </label>
             <label class="fctrl">
@@ -3771,7 +4314,7 @@ window.__BOOT_APP__ = function () {
                 <option value="newest" ${searchState.sort === 'newest' ? 'selected' : ''}>Od najnowszych</option>
                 <option value="oldest" ${searchState.sort === 'oldest' ? 'selected' : ''}>Od najstarszych</option>
                 <option value="deadline" ${searchState.sort === 'deadline' ? 'selected' : ''}>Najbliższy termin</option>
-                <option value="relevance" ${searchState.sort === 'relevance' ? 'selected' : ''}>Trafność</option>
+                <option value="relevance" ${searchState.sort === 'relevance' ? 'selected' : ''} ${!searchState.q.trim() ? 'disabled' : ''}>Trafność</option>
               </select>
             </label>
           </div>
@@ -6401,7 +6944,14 @@ window.__BOOT_APP__ = function () {
       const setTab = t => {
         ['od', 'up', 'tsue'].forEach(k => $('#ov-' + k)?.classList.toggle('hide', k !== t));
         $$('#ov-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-        $('#ov-tw')?.classList.toggle('hide', t === 'tsue');
+        const isTsue = t === 'tsue';
+        const tw = $('#ov-tw');
+        const chk = $('#ov-tech');
+        if (chk) chk.disabled = isTsue;
+        if (tw) {
+          tw.classList.toggle('is-disabled', isTsue);
+          tw.title = isTsue ? 'Filtr dyrektyw technicznych dotyczy zakładek Po terminie i Nadchodzące' : '';
+        }
       };
       $('#ov-tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); };
       $('#ov-tech').onchange = e => {
@@ -6441,7 +6991,7 @@ window.__BOOT_APP__ = function () {
           <button type="button" class="dtab" data-t="up">Nadchodzące (<span id="cnt-up">${cntNT(D.upcoming)}</span>)</button>
           <button type="button" class="dtab" data-t="tsue">TSUE (${D.infringements.length})</button>
         </div>
-        <label id="ov-tw" class="small muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ov-tech" checked> ukryj dyrektywy techniczne Komisji</label>
+        <label id="ov-tw" class="noise-toggle"><input type="checkbox" id="ov-tech" checked> <span>ukryj dyrektywy techniczne Komisji</span></label>
       </div>
       ${partialCount > 0 ? `<p class="xs muted" style="margin:-4px 0 12px">Wskaźnik na stronie startowej (${fullCount}) obejmuje dyrektywy całkowicie po terminie wdrożenia; poniższa tabela pokazuje dodatkowo ${plPlural(partialCount, 'dyrektywę', 'dyrektywy', 'dyrektyw')} z przekroczonym terminem częściowym i otwartym terminem głównym.</p>` : ''}
       <div id="ov-od" class="list-panel tablewrap"><table class="ed"><thead><tr><th>Termin</th><th>Dyrektywa</th><th>Wykaz RM / TSUE</th></tr></thead><tbody>${D.overdue.map(u => row(u, true)).join('')}</tbody></table></div>
@@ -6452,35 +7002,202 @@ window.__BOOT_APP__ = function () {
     </div></div>`;
   }
 
-  function vConsult() {
+  function compileSubQueryMatcher(rawQ) {
+    const nq = norm(rawQ || '');
+    if (!nq) return () => true;
+    const tokens = nq.split(/\s+/).filter(Boolean);
+    const concepts = matchConceptsForQuery(nq, tokens);
+    const conceptIds = new Set(concepts.map(c => c.id));
+    const conceptUids = new Set();
+    const conceptTermsNorm = [];
+    for (const c of concepts) {
+      for (const u of getConceptTopicUidSet(c.id)) conceptUids.add(u);
+      for (const term of c.terms || []) {
+        const nt = norm(term);
+        if (nt && nt.length >= 3) conceptTermsNorm.push(nt);
+      }
+      for (const bx of c.baseCelex || []) conceptTermsNorm.push(norm(bx));
+    }
+    const specs = tokens.map(makeTokenSpec);
+    return (hayNorm, uid = '') => {
+      if (uid && conceptUids.has(uid)) return true;
+      if (uid) {
+        const idx = uidToIdx.get(uid);
+        if (idx != null) {
+          const it = ALL[idx];
+          if (conceptIds.size && it.conceptIds) {
+            for (const cid of conceptIds) if (it.conceptIds.has(cid)) return true;
+          }
+          let allOk = true;
+          for (let i = 0; i < specs.length; i++) {
+            if (!matchSpecIn(specs[i], it.padAll, it.rawAll, it.nCodeCompact)) { allOk = false; break; }
+          }
+          if (allOk) return true;
+        }
+      }
+      if (hayNorm) {
+        if (tokens.every(t => hayNorm.includes(t) || (plStem(t) && hayNorm.includes(plStem(t))) || (enStem(t) && hayNorm.includes(enStem(t))))) return true;
+        if (conceptTermsNorm.length && conceptTermsNorm.some(ct => hayNorm.includes(ct))) return true;
+      }
+      return false;
+    };
+  }
+
+  function vConsult(qStr) {
+    const params = new URLSearchParams(qStr || '');
+    const initTab = ['open', 'sec', 'comit', 'pl'].includes(params.get('tab')) ? params.get('tab') : 'open';
     const voices = D.plVoices || [];
     const activeOpen = (D.openConsultations || []).filter(o => o.end && o.end >= TODAY);
-    const secTop = (D.secondaryActs || []).slice(0, 140);
+    const allSec = D.secondaryActs || [];
+    const openSecCnt = activeOpen.filter(o => /IMPL|DEL/.test(o.actType || '')).length;
+    const openPropCnt = activeOpen.filter(o => /^PROP_/.test(o.actType || '')).length;
+    const openOtherCnt = activeOpen.length - openSecCnt - openPropCnt;
+
+    const openIndex = activeOpen.map(o => ({
+      o,
+      uid: 'hys:' + o.id,
+      hay: norm(`${o.id} ${o.actType || ''} ${o.dg || ''} ${o.t || ''} ${o.te || ''} ${(o.topics || []).join(' ')}`),
+    }));
+    const secIndex = allSec.map(s => {
+      const sid = s.id || s.c;
+      return {
+        s,
+        sid,
+        uid: 'sec:' + sid,
+        hay: norm(`${sid} ${s.c || ''} ${s.cc || ''} ${s.proc || ''} ${s.base || ''} ${s.bCode || ''} ${s.bTitle || ''} ${s.dg || ''} ${s.t || ''} ${s.te || ''}`),
+      };
+    });
+    const comitIndex = comitNormalized.map(c => ({
+      c,
+      uid: 'sec:' + c.id,
+      hay: norm(`${c.c || ''} ${c.cm || ''} ${c.pt || ''} ${c.proc || ''} ${c.t || ''} ${c.te || ''} ${c.base || ''} ${c.op || ''}`),
+    }));
+    const plvIndex = voices.map(v => ({
+      v,
+      hay: norm(`${v.who || ''} ${v.ut || ''} ${v.initTitle || ''} ${v.excerpt || ''}`),
+    }));
+
+    const renderOpenRow = o => {
+      const left = diffDays(TODAY, o.end);
+      const leftTxt = left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `zostało ${left} d`);
+      return `<tr data-k="${esc(o.actType)}"><td class="mono small" style="white-space:nowrap"><b>${fmt(o.end)}</b><div class="xs" style="color:${left <= 14 ? 'var(--red)' : 'var(--green)'}">${leftTxt}</div></td><td class="small muted" style="white-space:nowrap">${esc(ACT_TYPE_L[o.actType] || o.actType)}${o.dg ? `<div class="mono xs">${esc(o.dg)}</div>` : ''}</td><td class="small"><b>${esc(o.t)}</b>${o.lang === 'en' ? ' <span class="mono xs muted">[EN]</span>' : ''}<div class="xs muted">${esc((o.topics || []).join(' · '))}${o.fb ? ' · ' + o.fb.toLocaleString('pl-PL') + ' opinii' : ''}</div></td><td style="white-space:nowrap"><a class="btn sm" href="${esc(o.u)}" target="_blank" rel="noopener">Zgłoś uwagę ${ICO_EXT}</a></td></tr>`;
+    };
+    const renderSecRow = s => {
+      const sid = s.id || s.c;
+      const sst = secActStatus(s);
+      const isCImpl = isCouncilImplAct(s);
+      const isRts = isRtsAct(s);
+      const isIts = isItsAct(s);
+      const showDate = (s.d && s.d <= TODAY) ? fmt(s.d) : (s.planD ? 'plan ' + fmt(s.planD) : '—');
+      return `<tr>
+        <td class="mono small" style="white-space:nowrap">${showDate}</td>
+        <td style="white-space:nowrap"><span class="sec-tag ${s.k}">${isRts ? 'ESA · RTS' : (isIts ? 'ESA · ITS' : (s.k === 'del' ? 'Art. 290 · Del.' : (isCImpl ? 'Art. 291(2) · Rada' : 'Art. 291 · Wyk.')))}</span></td>
+        <td class="small"><a href="#/akt/${encodeURIComponent(sid)}"><b>${esc(trunc(s.t, 130))}</b></a>${s.te && s.te !== s.t ? `<div class="xs muted mt-1">${esc(trunc(s.te, 110))}</div>` : ''}</td>
+        <td class="xs" style="white-space:nowrap"><span class="status-txt xs"><span class="sdot ${sst.dot}"></span>${esc(sst.txt)}</span>${s.proc ? `<div class="mono mt-1"><a class="ext-link" href="#/eu/${encodeURIComponent(s.proc)}">${esc(s.proc)} →</a></div>` : (s.bCode || s.base ? `<div class="mono muted mt-1">${esc(s.bCode || s.base)}</div>` : '')}</td>
+      </tr>`;
+    };
+    const renderComitRow = c => {
+      const pi = comitProcInfo(c.pt);
+      return `<tr><td class="mono small" style="white-space:nowrap">${fmt(c.d)}</td><td class="mono small">${esc(c.cm)}<div class="xs muted" style="font-family:inherit">${esc(pi.short)}</div></td><td class="small">${esc(comitOpPl(c.op, c.pt, c.stTxt))}</td><td class="small"><a href="#/akt/${encodeURIComponent(c.id)}"><b>${esc(trunc(c.t, 140))}</b> →</a><div class="xs muted">${esc(c.base)}</div></td></tr>`;
+    };
+    const renderPlvRow = v => `<tr><td class="mono small" style="white-space:nowrap">${fmt(v.d)}</td><td class="small"><b>${esc(v.who)}</b><div class="xs muted">${esc(USER_TYPE_L[v.ut] || v.ut || 'Polska')}</div></td><td class="small"><a class="ext-link" href="${esc(v.u)}" target="_blank" rel="noopener"><b>${esc(v.initTitle)}</b> ${ICO_EXT}</a>${v.excerpt ? `<div class="xs muted mt-1">${esc(v.excerpt)}</div>` : ''}</td></tr>`;
+
     setTimeout(() => {
+      let secLimit = 40;
+      let cmLimit = 40;
+
       const setTab = t => {
         ['open', 'sec', 'comit', 'pl'].forEach(k => $('#co-' + k)?.classList.toggle('hide', k !== t));
         $$('#co-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
       };
       $('#co-tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); };
-      $('#co-f').onchange = e => {
-        const v = e.target.value;
-        $$('#co-ob tr').forEach(r => {
-          const k = r.dataset.k;
-          r.classList.toggle('hide', !!v && (v === 'sec' ? !/IMPL|DEL/.test(k) : !/^PROP_/.test(k)));
+
+      const renderOpen = () => {
+        const v = $('#co-f')?.value || '';
+        const q = $('#co-open-q')?.value || '';
+        const matchQ = compileSubQueryMatcher(q);
+        const rows = openIndex.filter(({ o, uid, hay }) => {
+          const k = o.actType || '';
+          if (v === 'sec' && !/IMPL|DEL/.test(k)) return false;
+          if (v === 'prop' && !/^PROP_/.test(k)) return false;
+          if (v === 'other' && (/IMPL|DEL/.test(k) || /^PROP_/.test(k))) return false;
+          return matchQ(hay, uid);
         });
+        const cntEl = $('#co-open-cnt');
+        if (cntEl) cntEl.textContent = rows.length.toLocaleString('pl-PL');
+        $('#co-open-clr')?.classList.toggle('hide', !v && !q.trim());
+        const tb = $('#co-ob');
+        if (tb) tb.innerHTML = rows.length ? rows.map(r => renderOpenRow(r.o)).join('') : '<tr><td colspan="4" class="small muted">Brak konsultacji pasujących do filtra.</td></tr>';
       };
-      $('#sec-q')?.addEventListener('input', e => {
-        const q = norm(e.target.value);
-        $$('#co-sb tr').forEach(r => r.classList.toggle('hide', !!q && !norm(r.textContent).includes(q)));
+
+      const renderSec = () => {
+        const q = $('#sec-q')?.value || '';
+        const matchQ = compileSubQueryMatcher(q);
+        const rows = secIndex.filter(({ uid, hay }) => matchQ(hay, uid));
+        const shown = rows.slice(0, secLimit);
+        const cntEl = $('#co-sec-cnt');
+        if (cntEl) cntEl.textContent = rows.length.toLocaleString('pl-PL');
+        $('#sec-clr')?.classList.toggle('hide', !q.trim());
+        const tb = $('#co-sb');
+        if (tb) tb.innerHTML = shown.length ? shown.map(r => renderSecRow(r.s)).join('') : '<tr><td colspan="4" class="small muted">Brak aktów delegowanych ani wykonawczych dla tego zapytania.</td></tr>';
+        const moreEl = $('#sec-more-wrap');
+        if (moreEl) {
+          moreEl.innerHTML = rows.length > shown.length
+            ? `<button type="button" class="btn" id="sec-more-btn">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${rows.length.toLocaleString('pl-PL')})</button>`
+            : '';
+          $('#sec-more-btn')?.addEventListener('click', () => { secLimit += 50; renderSec(); });
+        }
+      };
+
+      const renderComit = () => {
+        const q = $('#cm-q')?.value || '';
+        const matchQ = compileSubQueryMatcher(q);
+        const rows = comitIndex.filter(({ uid, hay }) => matchQ(hay, uid));
+        const shown = rows.slice(0, cmLimit);
+        const cntEl = $('#co-cm-cnt');
+        if (cntEl) cntEl.textContent = rows.length.toLocaleString('pl-PL');
+        $('#cm-clr')?.classList.toggle('hide', !q.trim());
+        const tb = $('#co-cb');
+        if (tb) tb.innerHTML = shown.length ? shown.map(r => renderComitRow(r.c)).join('') : '<tr><td colspan="4" class="small muted">Brak projektów komitologii dla tego zapytania.</td></tr>';
+        const moreEl = $('#cm-more-wrap');
+        if (moreEl) {
+          moreEl.innerHTML = rows.length > shown.length
+            ? `<button type="button" class="btn" id="cm-more-btn">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${rows.length.toLocaleString('pl-PL')})</button>`
+            : '';
+          $('#cm-more-btn')?.addEventListener('click', () => { cmLimit += 50; renderComit(); });
+        }
+      };
+
+      const renderPlv = () => {
+        const q = $('#plv-q')?.value || '';
+        const matchQ = compileSubQueryMatcher(q);
+        const rows = plvIndex.filter(({ hay }) => matchQ(hay));
+        const cntEl = $('#co-plv-cnt');
+        if (cntEl) cntEl.textContent = rows.length.toLocaleString('pl-PL');
+        $('#plv-clr')?.classList.toggle('hide', !q.trim());
+        const tb = $('#co-plb');
+        if (tb) tb.innerHTML = rows.length ? rows.map(r => renderPlvRow(r.v)).join('') : '<tr><td colspan="3" class="small muted">Brak zgłoszeń pasujących do filtra.</td></tr>';
+      };
+
+      $('#co-f')?.addEventListener('change', renderOpen);
+      $('#co-open-q')?.addEventListener('input', renderOpen);
+      $('#co-open-clr')?.addEventListener('click', () => {
+        if ($('#co-f')) $('#co-f').value = '';
+        if ($('#co-open-q')) $('#co-open-q').value = '';
+        renderOpen();
       });
-      $('#cm-q')?.addEventListener('input', e => {
-        const q = norm(e.target.value);
-        $$('#co-cb tr').forEach(r => r.classList.toggle('hide', !!q && !norm(r.textContent).includes(q)));
-      });
-      $('#plv-q')?.addEventListener('input', e => {
-        const q = norm(e.target.value);
-        $$('#co-plb tr').forEach(r => r.classList.toggle('hide', !!q && !norm(r.textContent).includes(q)));
-      });
+      $('#sec-q')?.addEventListener('input', () => { secLimit = 40; renderSec(); });
+      $('#sec-clr')?.addEventListener('click', () => { if ($('#sec-q')) $('#sec-q').value = ''; secLimit = 40; renderSec(); });
+      $('#cm-q')?.addEventListener('input', () => { cmLimit = 40; renderComit(); });
+      $('#cm-clr')?.addEventListener('click', () => { if ($('#cm-q')) $('#cm-q').value = ''; cmLimit = 40; renderComit(); });
+      $('#plv-q')?.addEventListener('input', renderPlv);
+      $('#plv-clr')?.addEventListener('click', () => { if ($('#plv-q')) $('#plv-q').value = ''; renderPlv(); });
+
+      setTab(initTab);
+      renderOpen();
+      renderSec();
+      renderComit();
+      if (voices.length) renderPlv();
     }, 0);
 
     return `<div class="view"><div class="wrap">
@@ -6491,72 +7208,109 @@ window.__BOOT_APP__ = function () {
         <p class="subtitle small">Otwarte konsultacje Have Your Say, akty delegowane (RegDel) i projekty w Komitologii KE.</p>
       </div>
       <div class="dtabs" id="co-tabs">
-        <button type="button" class="dtab on" data-t="open">Otwarte (${activeOpen.length})</button>
-        <button type="button" class="dtab" data-t="sec">Akty UE (${(D.secondaryActs || []).length})</button>
-        <button type="button" class="dtab" data-t="comit">Komitologia (${comitNormalized.length})</button>
-        <button type="button" class="dtab" data-t="pl">Polska w KE (${voices.length})</button>
+        <button type="button" class="dtab ${initTab === 'open' ? 'on' : ''}" data-t="open">Otwarte (${activeOpen.length})</button>
+        <button type="button" class="dtab ${initTab === 'sec' ? 'on' : ''}" data-t="sec">Akty UE (${allSec.length.toLocaleString('pl-PL')})</button>
+        <button type="button" class="dtab ${initTab === 'comit' ? 'on' : ''}" data-t="comit">Komitologia (${comitNormalized.length.toLocaleString('pl-PL')})</button>
+        <button type="button" class="dtab ${initTab === 'pl' ? 'on' : ''}" data-t="pl">Polska w KE (${voices.length})</button>
       </div>
-      <div id="co-open">
+      <div id="co-open" class="${initTab === 'open' ? '' : 'hide'}">
         <div class="fbar">
-          <select id="co-f" aria-label="Filtruj rodzaj konsultacji"><option value="">Wszystkie otwarte</option><option value="sec">Tylko akty wykonawcze i delegowane</option><option value="prop">Tylko wnioski legislacyjne</option></select>
+          <select id="co-f" aria-label="Filtruj rodzaj konsultacji">
+            <option value="">Wszystkie otwarte (${activeOpen.length})</option>
+            <option value="sec">Akty wykonawcze i delegowane (${openSecCnt})</option>
+            <option value="prop">Wnioski legislacyjne (${openPropCnt})</option>
+            <option value="other">Komunikaty, wytyczne i inne (${openOtherCnt})</option>
+          </select>
+          <input type="text" id="co-open-q" aria-label="Filtruj otwarte konsultacje KE" placeholder="Filtruj: temat, PPWR, ETS, dyrekcja KE…" style="flex:1;min-width:220px">
+          <button type="button" id="co-open-clr" class="btn sm hide">Wyczyść</button>
+          <span class="mono xs muted">Wyniki: <b id="co-open-cnt" style="color:var(--ink)">${activeOpen.length}</b></span>
         </div>
-        <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Koniec okna</th><th>Rodzaj / DG</th><th>Inicjatywa (Have Your Say)</th><th></th></tr></thead><tbody id="co-ob">
-          ${activeOpen.map(o => {
-            const left = diffDays(TODAY, o.end);
-            const leftTxt = left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `zostało ${left} d`);
-            return `<tr data-k="${esc(o.actType)}"><td class="mono small" style="white-space:nowrap"><b>${fmt(o.end)}</b><div class="xs" style="color:${left <= 14 ? 'var(--red)' : 'var(--green)'}">${leftTxt}</div></td><td class="small muted" style="white-space:nowrap">${esc(ACT_TYPE_L[o.actType] || o.actType)}${o.dg ? `<div class="mono xs">${esc(o.dg)}</div>` : ''}</td><td class="small"><b>${esc(o.t)}</b>${o.lang === 'en' ? ' <span class="mono xs muted">[EN]</span>' : ''}<div class="xs muted">${esc((o.topics || []).join(' · '))}${o.fb ? ' · ' + o.fb.toLocaleString('pl-PL') + ' opinii' : ''}</div></td><td style="white-space:nowrap"><a class="btn sm" href="${esc(o.u)}" target="_blank" rel="noopener">Zgłoś uwagę ${ICO_EXT}</a></td></tr>`;
-          }).join('')}
-        </tbody></table></div>
+        <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Koniec okna</th><th>Rodzaj / DG</th><th>Inicjatywa (Have Your Say)</th><th></th></tr></thead><tbody id="co-ob"></tbody></table></div>
       </div>
-      <div id="co-sec" class="hide">
+      <div id="co-sec" class="${initTab === 'sec' ? '' : 'hide'}">
         <div class="fbar">
-          <input type="text" id="sec-q" aria-label="Filtruj akty delegowane i wykonawcze" placeholder="Filtruj PL lub EN: CBAM, baterie, CELEX, delegowane, kontrola…" style="flex:1;min-width:240px">
-          <a class="btn sm" href="#/projekty?scope=sec">Wszystkie ${(D.secondaryActs || []).length + comitNormalized.length} →</a>
+          <input type="text" id="sec-q" aria-label="Filtruj akty delegowane i wykonawcze" placeholder="Filtruj wszystkie ${allSec.length.toLocaleString('pl-PL')} aktów (PL/EN): CBAM, baterie, ESPR, CELEX…" style="flex:1;min-width:240px">
+          <button type="button" id="sec-clr" class="btn sm hide">Wyczyść</button>
+          <span class="mono xs muted">Wyniki: <b id="co-sec-cnt" style="color:var(--ink)">${allSec.length.toLocaleString('pl-PL')}</b></span>
+          <a class="btn sm" href="#/projekty?scope=sec">Wyszukiwarka →</a>
         </div>
-        <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Procedura</th><th>Akt delegowany / wykonawczy UE</th><th>Etap / akt bazowy</th></tr></thead><tbody id="co-sb">
-          ${secTop.map(s => {
-            const sid = s.id || s.c;
-            const sst = secActStatus(s);
-            const isCImpl = isCouncilImplAct(s);
-            const isRts = isRtsAct(s);
-            const isIts = isItsAct(s);
-            const showDate = (s.d && s.d <= TODAY) ? fmt(s.d) : (s.planD ? 'plan ' + fmt(s.planD) : '—');
-            return `<tr>
-              <td class="mono small" style="white-space:nowrap">${showDate}</td>
-              <td style="white-space:nowrap"><span class="sec-tag ${s.k}">${isRts ? 'ESA · RTS' : (isIts ? 'ESA · ITS' : (s.k === 'del' ? 'Art. 290 · Del.' : (isCImpl ? 'Art. 291(2) · Rada' : 'Art. 291 · Wyk.')))}</span></td>
-              <td class="small"><a href="#/akt/${encodeURIComponent(sid)}"><b>${esc(trunc(s.t, 130))}</b></a>${s.te && s.te !== s.t ? `<div class="xs muted mt-1">${esc(trunc(s.te, 110))}</div>` : ''}</td>
-              <td class="xs" style="white-space:nowrap"><span class="status-txt xs"><span class="sdot ${sst.dot}"></span>${esc(sst.txt)}</span>${s.proc ? `<div class="mono mt-1"><a class="ext-link" href="#/eu/${encodeURIComponent(s.proc)}">${esc(s.proc)} →</a></div>` : (s.bCode || s.base ? `<div class="mono muted mt-1">${esc(s.bCode || s.base)}</div>` : '')}</td>
-            </tr>`;
-          }).join('')}
-        </tbody></table></div>
+        <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Procedura</th><th>Akt delegowany / wykonawczy UE</th><th>Etap / akt bazowy</th></tr></thead><tbody id="co-sb"></tbody></table></div>
+        <div class="load-more" id="sec-more-wrap"></div>
       </div>
-      <div id="co-comit" class="hide">
-        <div class="fbar"><input type="text" id="cm-q" aria-label="Filtruj projekty komitologii" placeholder="Filtruj: temat, kod komitetu, akt podstawowy…" style="flex:1;min-width:240px"></div>
-        <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Komitet / tryb</th><th>Wynik</th><th>Projekt aktu wykonawczego (art. 291 TFUE)</th></tr></thead><tbody id="co-cb">
-          ${comitNormalized.map(c => {
-            const pi = comitProcInfo(c.pt);
-            return `<tr><td class="mono small" style="white-space:nowrap">${fmt(c.d)}</td><td class="mono small">${esc(c.cm)}<div class="xs muted" style="font-family:inherit">${esc(pi.short)}</div></td><td class="small">${esc(comitOpPl(c.op, c.pt, c.stTxt))}</td><td class="small"><a href="#/akt/${encodeURIComponent(c.id)}"><b>${esc(trunc(c.t, 140))}</b> →</a><div class="xs muted">${esc(c.base)}</div></td></tr>`;
-          }).join('')}
-        </tbody></table></div>
+      <div id="co-comit" class="${initTab === 'comit' ? '' : 'hide'}">
+        <div class="fbar">
+          <input type="text" id="cm-q" aria-label="Filtruj projekty komitologii" placeholder="Filtruj PL lub EN: CBAM, PPWR, kod komitetu, akt podstawowy…" style="flex:1;min-width:240px">
+          <button type="button" id="cm-clr" class="btn sm hide">Wyczyść</button>
+          <span class="mono xs muted">Wyniki: <b id="co-cm-cnt" style="color:var(--ink)">${comitNormalized.length.toLocaleString('pl-PL')}</b></span>
+        </div>
+        <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Komitet / tryb</th><th>Wynik</th><th>Projekt aktu wykonawczego (art. 291 TFUE)</th></tr></thead><tbody id="co-cb"></tbody></table></div>
+        <div class="load-more" id="cm-more-wrap"></div>
       </div>
-      <div id="co-pl" class="hide">
-        <div class="fbar"><input type="text" id="plv-q" aria-label="Filtruj zgłoszenia z Polski" placeholder="Filtruj: podmiot z Polski, nazwa inicjatywy KE…" style="flex:1;min-width:240px"></div>
-        ${voices.length ? `<div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Podmiot z Polski</th><th>Inicjatywa KE i fragment uwagi</th></tr></thead><tbody id="co-plb">
-          ${voices.map(v => `<tr><td class="mono small" style="white-space:nowrap">${fmt(v.d)}</td><td class="small"><b>${esc(v.who)}</b><div class="xs muted">${esc(USER_TYPE_L[v.ut] || v.ut || 'Polska')}</div></td><td class="small"><a class="ext-link" href="${esc(v.u)}" target="_blank" rel="noopener"><b>${esc(v.initTitle)}</b> ${ICO_EXT}</a>${v.excerpt ? `<div class="xs muted mt-1">${esc(v.excerpt)}</div>` : ''}</td></tr>`).join('')}
-        </tbody></table></div>` : '<p class="small muted">Brak nowych zgłoszeń organizacji z Polski w bieżącej turze konsultacji.</p>'}
+      <div id="co-pl" class="${initTab === 'pl' ? '' : 'hide'}">
+        <div class="fbar">
+          <input type="text" id="plv-q" aria-label="Filtruj zgłoszenia z Polski" placeholder="Filtruj: podmiot z Polski, nazwa inicjatywy KE…" style="flex:1;min-width:240px">
+          <button type="button" id="plv-clr" class="btn sm hide">Wyczyść</button>
+          <span class="mono xs muted">Wyniki: <b id="co-plv-cnt" style="color:var(--ink)">${voices.length}</b></span>
+        </div>
+        ${voices.length ? `<div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Podmiot z Polski</th><th>Inicjatywa KE i fragment uwagi</th></tr></thead><tbody id="co-plb"></tbody></table></div>` : '<p class="small muted">Brak nowych zgłoszeń organizacji z Polski w bieżącej turze konsultacji.</p>'}
       </div>
     </div></div>`;
   }
 
-  function vCalendar() {
+  function vCalendar(qStr) {
+    const params = new URLSearchParams(qStr || '');
+    const initSec = RADAR_DEFS[params.get('sector')] ? params.get('sector') : '';
+    const initType = ['transposition', 'consultation', 'eu_apply'].includes(params.get('type')) ? params.get('type') : '';
+    const initQ = params.get('q') || '';
     const KL = { transposition: 'Transpozycja dyrektywy', consultation: 'Koniec konsultacji KE', eu_apply: 'Stosowanie aktu UE' };
     const calUpcoming = (D.calendar || []).filter(e => e.d && e.d >= TODAY);
+    const calIndex = calUpcoming.map(e => {
+      const uid = e.proc ? 'eu:' + e.proc : '';
+      const euObj = e.proc ? euById.get(e.proc) : null;
+      const blob = `${e.t || ''} ${e.proc || ''} ${euObj?.t || ''} ${euObj?.te || ''} ${euObj?.act || ''}`;
+      return { e, uid, blob, hay: norm(blob) };
+    });
+
+    const matchesCalSector = (entry, slug) => {
+      if (!slug) return true;
+      if (entry.uid && getSectorUidSet(slug).has(entry.uid)) return true;
+      const cfg = RADAR_DEFS[slug];
+      if (!cfg) return true;
+      return cfg.tags.some(td => td.rx && td.rx.test(entry.blob));
+    };
+
     setTimeout(() => {
+      const selSec = $('#cal-sec');
+      const selType = $('#cal-k');
+      const inpQ = $('#cal-q');
+      const clrBtn = $('#cal-clr');
+      if (!selType || !$('#cal-b')) return;
+
+      const syncCalUrl = () => {
+        const sp = new URLSearchParams();
+        if (selSec?.value) sp.set('sector', selSec.value);
+        if (selType.value) sp.set('type', selType.value);
+        if (inpQ?.value.trim()) sp.set('q', inpQ.value.trim());
+        const nextHash = '#/kalendarz' + (sp.toString() ? '?' + sp.toString() : '');
+        if (location.hash !== nextHash) {
+          try { history.replaceState(null, '', nextHash); lastRoutedHash = nextHash; } catch {}
+        }
+      };
+
       const render = () => {
-        const k = $('#cal-k').value;
-        const items = calUpcoming.filter(e => !k || e.k === k);
-        $('#cal-cnt').textContent = items.length;
-        $('#cal-b').innerHTML = items.map(e => {
+        const sec = selSec?.value || '';
+        const k = selType.value || '';
+        const q = inpQ?.value || '';
+        const matchQ = compileSubQueryMatcher(q);
+        const items = calIndex.filter(entry => {
+          if (sec && !matchesCalSector(entry, sec)) return false;
+          if (k && entry.e.k !== k) return false;
+          return matchQ(entry.hay, entry.uid);
+        });
+        syncCalUrl();
+        clrBtn?.classList.toggle('hide', !sec && !k && !q.trim());
+        $('#cal-cnt').textContent = items.length.toLocaleString('pl-PL');
+        $('#cal-b').innerHTML = items.length ? items.map(({ e }) => {
           const left = diffDays(TODAY, e.d);
           const leftTxt = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : `za ${left} d`);
           return `<tr>
@@ -6564,9 +7318,18 @@ window.__BOOT_APP__ = function () {
           <td class="small muted" style="white-space:nowrap">${KL[e.k] || e.k}</td>
           <td class="small">${e.proc ? `<a href="#/eu/${encodeURIComponent(e.proc)}"><b>${esc(e.t)}</b></a>` : `<a class="ext-link" href="${esc(e.u)}" target="_blank" rel="noopener"><b>${esc(e.t)}</b> ${ICO_EXT}</a>`}</td>
         </tr>`;
-        }).join('');
+        }).join('') : '<tr><td colspan="3" class="small muted">Brak nadchodzących terminów dla wybranego filtra.</td></tr>';
       };
-      $('#cal-k').onchange = render;
+
+      selSec?.addEventListener('change', render);
+      selType.addEventListener('change', render);
+      inpQ?.addEventListener('input', render);
+      clrBtn?.addEventListener('click', () => {
+        if (selSec) selSec.value = '';
+        selType.value = '';
+        if (inpQ) inpQ.value = '';
+        render();
+      });
       render();
     }, 0);
     return `<div class="view"><div class="wrap">
@@ -6577,7 +7340,21 @@ window.__BOOT_APP__ = function () {
         <p class="subtitle small">Nadchodzące terminy transpozycji dyrektyw, daty stosowania rozporządzeń UE i końce otwartych konsultacji KE.</p>
       </div>
       <div class="fbar">
-        <select id="cal-k" aria-label="Filtruj typ terminów"><option value="">Wszystkie typy</option><option value="transposition">Transpozycja dyrektyw</option><option value="consultation">Konsultacje KE</option><option value="eu_apply">Stosowanie aktów UE</option></select>
+        <select id="cal-sec" aria-label="Filtruj sektor terminów">
+          <option value="" ${!initSec ? 'selected' : ''}>Wszystkie sektory</option>
+          <option value="przemysl" ${initSec === 'przemysl' ? 'selected' : ''}>Przemysł &amp; Produkt</option>
+          <option value="cyber" ${initSec === 'cyber' ? 'selected' : ''}>Cyber &amp; Produkty Cyfrowe</option>
+          <option value="esg" ${initSec === 'esg' ? 'selected' : ''}>ESG &amp; Energia</option>
+          <option value="finanse" ${initSec === 'finanse' ? 'selected' : ''}>Finanse &amp; Płatności</option>
+        </select>
+        <select id="cal-k" aria-label="Filtruj typ terminów">
+          <option value="" ${!initType ? 'selected' : ''}>Wszystkie typy</option>
+          <option value="transposition" ${initType === 'transposition' ? 'selected' : ''}>Transpozycja dyrektyw</option>
+          <option value="consultation" ${initType === 'consultation' ? 'selected' : ''}>Konsultacje KE</option>
+          <option value="eu_apply" ${initType === 'eu_apply' ? 'selected' : ''}>Stosowanie aktów UE</option>
+        </select>
+        <input type="text" id="cal-q" aria-label="Szukaj w terminach" value="${esc(initQ)}" placeholder="Filtruj: CBAM, PPWR, NIS2, dyrektywa…" style="flex:1;min-width:200px">
+        <button type="button" id="cal-clr" class="btn sm hide">Wyczyść</button>
         <span class="mono xs muted">Zdarzeń: <b id="cal-cnt" style="color:var(--ink)"></b></span>
       </div>
       <div class="list-panel tablewrap"><table class="ed"><thead><tr><th>Data</th><th>Typ</th><th>Zdarzenie</th></tr></thead><tbody id="cal-b"></tbody></table></div>
@@ -6647,7 +7424,7 @@ window.__BOOT_APP__ = function () {
     </div></div>`;
   }
 
-  /* ---------- SECTOR RADARS (#/radar/przemysl & #/radar/cyber) + 1-PAGE BRIEF PDF (#/brief/:scope) ---------- */
+  /* ---------- SECTOR RADARS (#/radar/przemysl, cyber, esg, finanse) + BRIEF PDF (#/brief/:scope) ---------- */
   const RADAR_DEFS = {
     przemysl: {
       slug: 'przemysl',
@@ -6659,7 +7436,7 @@ window.__BOOT_APP__ = function () {
       tags: [
         { id: 'all', label: 'Wszystkie' },
         { id: 'PPWR / ROP', label: 'PPWR / ROP', rx: /(?<![\p{L}\p{N}])ppwr(?![\p{L}\p{N}])|2025\/40|2022\/0396|32025R0040|2026\/429|32026D0429|2026\/0399|52026PC1162|circular economy|gospodarce o obiegu zamkniętym|(?<![\p{L}\p{N}])uc100(?![\p{L}\p{N}])|opakowan|packaging and packaging waste|kaucyjn|rozszerzon.*odpowiedzialnoś.*producent/iu },
-        { id: 'CBAM', label: 'CBAM', rx: /(?<![\p{L}\p{N}])cbam(?![\p{L}\p{N}])|2023\/956|32023R0956|2025\/2083|dostosowywania cen na granicach/iu },
+        { id: 'CBAM', label: 'CBAM', rx: /(?<![\p{L}\p{N}])cbam(?![\p{L}\p{N}])|2023\/956|32023R0956|2021\/0214|2025\/2083|(?<![\p{L}\p{N}])uc38(?![\p{L}\p{N}])|\bdruk\s+1855\b|dostosowywania cen na granicach/iu },
         { id: 'ESPR', label: 'ESPR', rx: /(?<![\p{L}\p{N}])espr(?![\p{L}\p{N}])|2024\/1781|32024R1781|ecodesign for sustainable|ekoprojekt/iu },
         { id: 'EUDR', label: 'EUDR', rx: /(?<![\p{L}\p{N}])eudr(?![\p{L}\p{N}])|2023\/1115|32023R1115|deforestation|wylesian/iu },
         { id: 'REACH / CLP', label: 'REACH / CLP', rx: /(?<![\p{L}\p{N}])reach(?![\p{L}\p{N}])|1907\/2006|32006R1907|1272\/2008|32008R1272|(?<![\p{L}\p{N}])clp(?![\p{L}\p{N}])|chemikali|substancj.*chemiczn/iu },
@@ -6689,6 +7466,7 @@ window.__BOOT_APP__ = function () {
         { id: 'AI Act', label: 'AI Act', rx: /2024\/1689|32024R1689|artificial intelligence|sztucznej inteligencji|(?<![\p{L}\p{N}])uc71(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])gpai(?![\p{L}\p{N}])|ai office/iu },
         { id: 'NIS2 / KSC', label: 'NIS2 / KSC', rx: /2022\/2555|32022L2555|2020\/0359|(?<![\p{L}\p{N}])nis\s?2(?![\p{L}\p{N}])|krajow.*system.*cyberbezpieczeństw|(?<![\p{L}\p{N}])uc32(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])ksc(?![\p{L}\p{N}])/iu },
         { id: 'DORA', label: 'DORA', rx: /(?<![\p{L}\p{N}])dora(?![\p{L}\p{N}])|2022\/2554|32022R2554|2020\/0266|operacyjnej odporności cyfrowej/iu },
+        { id: 'ENISA / Cyber Act', label: 'ENISA / Cyber Act', rx: /(?<![\p{L}\p{N}])enisa(?![\p{L}\p{N}])|2019\/881|32019R0881|cybersecurity act|(?<![\p{L}\p{N}])eucc(?![\p{L}\p{N}])|certyfikacj.*cyberbezpieczeństw/iu },
       ],
       presetUids: ['eu:2022/0272/COD', 'eu:2021/0106/COD', 'eu:2020/0359/COD', 'eu:2020/0266/COD', 'wp:UC71', 'sejm:1955'],
       deadlines2027: [
@@ -6748,10 +7526,19 @@ window.__BOOT_APP__ = function () {
   };
 
   const RADAR_ORDER = ['przemysl', 'cyber', 'esg', 'finanse'];
+  const RADAR_CONCEPT_MAP = {
+    przemysl: { ppwr: 'PPWR / ROP', cea: 'PPWR / ROP', kaucja: 'PPWR / ROP', cbam: 'CBAM', espr: 'ESPR', eudr: 'EUDR', baterie: 'Baterie', reach: 'REACH / CLP', clp: 'REACH / CLP' },
+    cyber: { cra: 'CRA', ai_act: 'AI Act', nis2: 'NIS2 / KSC', dora: 'DORA' },
+    esg: { csrd: 'CSRD / Omnibus', csddd: 'CSDDD', ets: 'ETS / ETS2', red3: 'RED III / OZE', epbd: 'EPBD / EED', fgazy: 'F-gazy' },
+    finanse: { mica: 'MiCA', aml: 'AML / AMLA', psd3: 'PSD3 / PSR', crr3: 'CRR3 / CRD6', fida: 'FiDA / RIS', dora: 'DORA' },
+  };
 
+  const radarDataCache = new Map();
   function getRadarData(slug) {
     const cfg = RADAR_DEFS[slug] || RADAR_DEFS.przemysl;
+    if (radarDataCache.has(cfg.slug)) return radarDataCache.get(cfg.slug);
     const tagDefs = cfg.tags.filter(t => t.id !== 'all');
+    const conceptMap = RADAR_CONCEPT_MAP[cfg.slug] || {};
     const matchTags = (text) => {
       const matched = [];
       for (const td of tagDefs) if (td.rx.test(text)) matched.push(td.id);
@@ -6760,20 +7547,27 @@ window.__BOOT_APP__ = function () {
 
     const items = [];
     for (const it of ALL) {
+      if (it.kind === 'min' || it.kind === 'guid' || it.kind === 'hys') continue;
       const isPl = it.kind === 'wp' || it.kind === 'sejm';
       // Exclude non-binding Sejm appeals/reports from sectoral Polish legislative tracks
       if (it.kind === 'sejm' && !polishActKind(it.raw).isBill) continue;
       const blob = it.kind === 'sec'
         ? `${it.code} ${it.raw.cm || ''} ${it.title} ${it.titleEn || ''} ${it.raw.base || ''} ${it.raw.bTitle || ''}`
         : (isPl
-          ? `${it.code} ${it.title} ${(it.raw.eu || []).join(' ')}`
+          ? `${it.code} ${it.title} ${it.raw.wp || ''} ${(it.raw.eu || []).join(' ')} ${it.raw.g || ''} ${it.raw.sn?.desc || ''}`
           : `${it.code} ${it.raw.com || ''} ${it.title} ${it.titleEn || ''}`);
       // Exclude horizontal Public Procurement Act (2026/0265/COD) & known Polish false positives
       if (/\b2026\/0265\/COD\b|Public Procurement Act|on public contracts and concessions/i.test(blob)) continue;
-      if (isPl && PL_SECTOR_EXCL.test(blob)) continue;
+      if (isPl && PL_SECTOR_EXCL.test(`${it.code} ${it.title}`)) continue;
       // Unconditionally exclude EHDS (Reg. 2025/327, Committee C131500) from Cyber radar
       if (cfg.slug === 'cyber' && /2025\/327|32025R0327|2022\/0140\/COD|\bC131500\b|HealthData@EU|MyHealth@EU|European Health Data Space|europejskiej przestrzeni danych dotyczących zdrowia/i.test(blob)) continue;
       const rTags = matchTags(blob);
+      if (it.conceptIds) {
+        for (const cid of it.conceptIds) {
+          const mappedTag = conceptMap[cid];
+          if (mappedTag && !rTags.includes(mappedTag)) rTags.push(mappedTag);
+        }
+      }
       if (rTags.length) {
         items.push({
           ...it,
@@ -6788,7 +7582,8 @@ window.__BOOT_APP__ = function () {
     const euTech = items.filter(i => i.kind === 'sec' || i.kind === 'eu');
     const plBills = items.filter(i => i.kind === 'wp' || i.kind === 'sejm');
     const ministerial = (D.ministerial || []).filter(m => m.sector === cfg.sector);
-    const guidance = (D.guidance || []).filter(g => g.sector === cfg.sector);
+    // Allow cross-sector guidance (e.g. DORA guidelines visible in both Cyber & Finanse, ENISA in Cyber)
+    const guidance = (D.guidance || []).filter(g => g.sector === cfg.sector || matchTags(`${g.org || ''} ${g.tag || ''} ${g.t || ''}`).length > 0);
     const signals = (D.signals || []).filter(s => s.sector === cfg.sector);
     const changelog = (D.changelog || [])
       .filter(c => c.sector === cfg.sector && !/\b2026\/0265\/COD\b/i.test(`${c.code} ${c.t}`) && !((c.uid?.startsWith('wp:') || c.uid?.startsWith('sejm:')) && PL_SECTOR_EXCL.test(`${c.code} ${c.t}`)))
@@ -6814,7 +7609,9 @@ window.__BOOT_APP__ = function () {
       return !seenDl.has(k) && seenDl.add(k);
     }).sort((a, b) => a.d.localeCompare(b.d));
 
-    return { cfg, items, euTech, plBills, ministerial, guidance, signals, changelog, deadlines, openCons };
+    const out = { cfg, items, euTech, plBills, ministerial, guidance, signals, changelog, deadlines, openCons };
+    radarDataCache.set(cfg.slug, out);
+    return out;
   }
 
   function renderAlertFormHTML(scopeLabel, formId) {
@@ -6846,6 +7643,7 @@ window.__BOOT_APP__ = function () {
     let activeTab = 'changes';
     const daysByTab = { changes: 90, eu: 0, pl: 0 };
     let showNoise = false;
+    let openOnly = false;
     const limits = { changes: 12, eu: 12, pl: 12, min: 10 };
 
     window.__radarPreset = cfg.presetUids;
@@ -6896,18 +7694,21 @@ window.__BOOT_APP__ = function () {
       const chVis = showNoise ? chAll : chAll.filter(c => !c.noise);
 
       const euAll = filterTag(euTech, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title} ${x.raw.base || ''}`)
-        .filter(x => withinDays(x.date, daysByTab.eu));
+        .filter(x => withinDays(x.date, daysByTab.eu))
+        .filter(x => !openOnly || x.open);
       const euNoiseCount = euAll.filter(x => x.isNoise).length;
       const euVis = showNoise ? euAll : euAll.filter(x => !x.isNoise);
       const guidVis = filterTag(guidance, g => [g.tag], g => `${g.tag} ${g.org} ${g.t}`)
         .filter(g => withinDays(g.d, daysByTab.eu));
 
       const plRaw = filterTag(plBills, x => x.rTags || [x.rTag], x => `${(x.rTags || [x.rTag]).join(' ')} ${x.code} ${x.title}`)
-        .filter(x => withinDays(x.date, daysByTab.pl));
+        .filter(x => withinDays(x.date, daysByTab.pl))
+        .filter(x => !openOnly || x.open);
       const sejmInPl = new Set(plRaw.filter(x => x.kind === 'sejm').map(x => x.raw?.n).filter(Boolean));
       const plVis = plRaw.filter(x => !(x.kind === 'wp' && x.raw?.sj && sejmInPl.has(x.raw.sj)));
       const minVis = (activeTag === 'all' ? ministerial : filterTag(ministerial, m => [m.org], m => `${m.org} ${m.code} ${m.t}`))
-        .filter(m => withinDays(m.d, daysByTab.pl));
+        .filter(m => withinDays(m.d, daysByTab.pl))
+        .filter(m => !openOnly || m.kind !== 'ordinance');
 
       return { sigScoped, dlScoped, chVis, chNoiseCount, euVis, euNoiseCount, guidVis, plVis, minVis };
     }
@@ -6938,20 +7739,26 @@ window.__BOOT_APP__ = function () {
       }).join('')}</div>`;
     }
 
-    function renderPeriodSubbar(curDays, countText, noiseCount = 0) {
+    function renderPeriodSubbar(curDays, countText, opts = {}) {
+      const { showNoiseControl = false, noiseCount = 0, showOpenControl = false } = opts;
       const periods = [
         { d: 7, l: '7 dni' },
         { d: 30, l: '30 dni' },
         { d: 90, l: '90 dni' },
         { d: 0, l: 'Wszystkie' },
       ];
+      const noiseDis = noiseCount === 0;
       return `<div class="radar-subbar">
         <div class="seg-group" role="group" aria-label="Zakres czasu">
           ${periods.map(p => `<button type="button" class="seg-btn ${curDays === p.d ? 'on' : ''}" data-days="${p.d}">${p.l}</button>`).join('')}
         </div>
         <div class="radar-subbar-right">
-          ${noiseCount > 0 ? `<label class="noise-toggle">
-            <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''}>
+          ${showOpenControl ? `<label class="noise-toggle">
+            <input type="checkbox" id="radar-open-toggle" ${openOnly ? 'checked' : ''}>
+            <span>Tylko w toku</span>
+          </label>` : ''}
+          ${showNoiseControl ? `<label class="noise-toggle ${noiseDis ? 'is-disabled' : ''}" ${noiseDis ? 'title="Brak decyzji indywidualnych w bieżącym filtrze"' : ''}>
+            <input type="checkbox" id="radar-noise-toggle" ${showNoise ? 'checked' : ''} ${noiseDis ? 'disabled' : ''}>
             <span>Decyzje indywidualne (${noiseCount})</span>
           </label>` : ''}
           <span class="mono xs muted">${countText}</span>
@@ -6963,7 +7770,7 @@ window.__BOOT_APP__ = function () {
       if (activeTab === 'changes') {
         const shown = sc.chVis.slice(0, limits.changes);
         const curD = daysByTab.changes;
-        return `${renderPeriodSubbar(curD, plPlural(sc.chVis.length, 'zmiana', 'zmiany', 'zmian'), sc.chNoiseCount)}
+        return `${renderPeriodSubbar(curD, plPlural(sc.chVis.length, 'zmiana', 'zmiany', 'zmian'), { showNoiseControl: true, noiseCount: sc.chNoiseCount })}
         ${shown.length ? `<div class="list-panel">
           ${shown.map(c => {
             const tagCls = c.changeType === 'revision' ? 'rev' : (c.changeType === 'published' ? 'pub' : (isCyber ? 'eu' : ''));
@@ -6981,15 +7788,15 @@ window.__BOOT_APP__ = function () {
               ${watchBtn ? `<div class="lrow-act">${watchBtn}</div>` : ''}
             </div>`;
           }).join('')}
-          ${sc.chVis.length > shown.length ? `<button type="button" class="list-foot-btn" data-more="changes">Więcej (${shown.length} / ${sc.chVis.length})</button>` : ''}
+          ${sc.chVis.length > shown.length ? `<button type="button" class="list-foot-btn" data-more="changes">Pokaż więcej zmian (wyświetlono ${shown.length} z ${sc.chVis.length})</button>` : ''}
         </div>` : `<div class="box subtle small muted">Brak zmian${curD ? ` w ostatnich ${curD} dniach` : ''} dla wybranego filtra.${sc.chNoiseCount ? ' Możesz włączyć powyżej decyzje indywidualne lub wybrać zakres „Wszystkie”.' : ' Wybierz szerszy zakres czasu powyżej.'}</div>`}`;
       }
 
       if (activeTab === 'eu') {
         const shownActs = sc.euVis.slice(0, limits.eu);
         const curD = daysByTab.eu;
-        const cntTxt = `${plPlural(sc.euVis.length, 'akt', 'akty', 'aktów')}${sc.guidVis.length ? ` · ${plPlural(sc.guidVis.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : ''}`;
-        return `${renderPeriodSubbar(curD, cntTxt, sc.euNoiseCount)}
+        const cntTxt = `${plPlural(sc.euVis.length, 'akt', 'akty', 'aktów')}${sc.guidVis.length ? ` + ${plPlural(sc.guidVis.length, 'wytyczna', 'wytyczne', 'wytycznych')}` : ''}`;
+        return `${renderPeriodSubbar(curD, cntTxt, { showNoiseControl: true, noiseCount: sc.euNoiseCount, showOpenControl: true })}
         <div class="${sc.guidVis.length ? 'mb-3' : ''}">
           <div class="feed-col-head" style="margin-bottom:8px"><h3>Akty UE</h3><span class="mono xs muted">${sc.euVis.length}</span></div>
           ${shownActs.length ? `<div class="list-panel">
@@ -7011,8 +7818,8 @@ window.__BOOT_APP__ = function () {
                 <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button></div>
               </div>`;
             }).join('')}
-            ${sc.euVis.length > shownActs.length ? `<button type="button" class="list-foot-btn" data-more="eu">Więcej (${shownActs.length} / ${sc.euVis.length})</button>` : ''}
-          </div>` : `<div class="box subtle small muted">Brak aktów UE${curD ? ` z ostatnich ${curD} dni` : ''} dla tego filtra.${curD ? ' Przełącz zakres na „Wszystkie”.' : ''}</div>`}
+            ${sc.euVis.length > shownActs.length ? `<button type="button" class="list-foot-btn" data-more="eu">Pokaż więcej aktów (wyświetlono ${shownActs.length} z ${sc.euVis.length})</button>` : ''}
+          </div>` : `<div class="box subtle small muted">Brak aktów UE${openOnly ? ' w toku' : ''}${curD ? ` z ostatnich ${curD} dni` : ''} dla tego filtra.${(curD || openOnly) ? ' Zmień zakres czasu lub odznacz „Tylko w toku”.' : ''}</div>`}
         </div>
         ${sc.guidVis.length ? `<div>
           <div class="feed-col-head" style="margin-bottom:8px"><h3>Wytyczne i portale UE</h3><span class="mono xs muted">${sc.guidVis.length}</span></div>
@@ -7029,8 +7836,8 @@ window.__BOOT_APP__ = function () {
       const shownBills = sc.plVis.slice(0, limits.pl);
       const shownMins = sc.minVis.slice(0, limits.min);
       const curD = daysByTab.pl;
-      const plCntTxt = `${plPlural(sc.plVis.length, 'ustawa', 'ustawy', 'ustaw')}${sc.minVis.length ? ` · ${plPlural(sc.minVis.length, 'rozp.', 'rozp.', 'rozp.')}` : ''}`;
-      return `${renderPeriodSubbar(curD, plCntTxt, 0)}
+      const plCntTxt = `${plPlural(sc.plVis.length, 'ustawa', 'ustawy', 'ustaw')}${sc.minVis.length ? ` + ${plPlural(sc.minVis.length, 'rozp.', 'rozp.', 'rozp.')}` : ''}`;
+      return `${renderPeriodSubbar(curD, plCntTxt, { showOpenControl: true })}
       <div class="mb-3">
         <div class="feed-col-head" style="margin-bottom:8px"><h3>Ustawy (RM · Sejm)</h3><span class="mono xs muted">${sc.plVis.length}</span></div>
         ${shownBills.length ? `<div class="list-panel">
@@ -7049,8 +7856,8 @@ window.__BOOT_APP__ = function () {
               <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button></div>
             </div>`;
           }).join('')}
-          ${sc.plVis.length > shownBills.length ? `<button type="button" class="list-foot-btn" data-more="pl">Więcej (${shownBills.length} / ${sc.plVis.length})</button>` : ''}
-        </div>` : `<div class="box subtle small muted">Brak projektów ustaw${curD ? ` z ostatnich ${curD} dni` : ''} dla tego filtra.${curD ? ' Przełącz zakres na „Wszystkie”.' : ''}</div>`}
+          ${sc.plVis.length > shownBills.length ? `<button type="button" class="list-foot-btn" data-more="pl">Pokaż więcej ustaw (wyświetlono ${shownBills.length} z ${sc.plVis.length})</button>` : ''}
+        </div>` : `<div class="box subtle small muted">Brak projektów ustaw${openOnly ? ' w toku' : ''}${curD ? ` z ostatnich ${curD} dni` : ''} dla tego filtra.${(curD || openOnly) ? ' Zmień zakres czasu lub odznacz „Tylko w toku”.' : ''}</div>`}
       </div>
       <div>
         <div class="feed-col-head" style="margin-bottom:8px"><h3>Rozporządzenia ministerialne</h3><span class="mono xs muted">${sc.minVis.length}</span></div>
@@ -7073,8 +7880,8 @@ window.__BOOT_APP__ = function () {
               </div>
             </div>`;
           }).join('')}
-          ${sc.minVis.length > shownMins.length ? `<button type="button" class="list-foot-btn" data-more="min">Więcej (${shownMins.length} / ${sc.minVis.length})</button>` : ''}
-        </div>` : `<div class="box subtle small muted">Brak rozporządzeń ministerialnych${curD ? ` z ostatnich ${curD} dni` : ''} dla tego filtra.</div>`}
+          ${sc.minVis.length > shownMins.length ? `<button type="button" class="list-foot-btn" data-more="min">Pokaż więcej rozporządzeń (wyświetlono ${shownMins.length} z ${sc.minVis.length})</button>` : ''}
+        </div>` : `<div class="box subtle small muted">Brak rozporządzeń ministerialnych${openOnly ? ' w toku' : ''}${curD ? ` z ostatnich ${curD} dni` : ''} dla tego filtra.</div>`}
       </div>`;
     }
 
@@ -7088,6 +7895,12 @@ window.__BOOT_APP__ = function () {
       if (nt) nt.addEventListener('change', () => {
         showNoise = nt.checked;
         limits.changes = 12; limits.eu = 12;
+        renderDynamic();
+      });
+      const ot = $('#radar-open-toggle');
+      if (ot) ot.addEventListener('change', () => {
+        openOnly = ot.checked;
+        limits.eu = 12; limits.pl = 12; limits.min = 10;
         renderDynamic();
       });
       $$('#radar-body [data-more]').forEach(b => b.addEventListener('click', () => {
@@ -7630,8 +8443,10 @@ window.__BOOT_APP__ = function () {
   window.__openDrawer = () => { renderDrawer(); $('#overlay').classList.add('open'); $('#drawer').classList.add('open'); };
   window.__closeDrawer = () => { $('#overlay').classList.remove('open'); $('#drawer').classList.remove('open'); };
 
+  let lastRoutedHash = '';
   function route() {
     routeSeq++;
+    lastRoutedHash = location.hash;
     window.__closeDrawer();
     const h = location.hash.replace(/^#\/?/, '');
     const [path, q] = h.split('?');
@@ -7674,10 +8489,10 @@ window.__BOOT_APP__ = function () {
       html = vOverdue(q);
     } else if (r === 'konsultacje') {
       pageTitle = `Konsultacje KE · ${brand}`;
-      html = vConsult();
+      html = vConsult(q);
     } else if (r === 'kalendarz') {
       pageTitle = `Terminy · ${brand}`;
-      html = vCalendar();
+      html = vCalendar(q);
     } else if (r === 'zrodla') {
       pageTitle = `Źródła i RODO · ${brand}`;
       html = vSources(q);
@@ -7696,6 +8511,9 @@ window.__BOOT_APP__ = function () {
 
   window.__SIGNA_INTERNALS__ = {
     runSearch,
+    computeFacetCounts,
+    matchesSearchFacets,
+    compileSubQueryMatcher,
     plStem,
     enStem,
     formatProseSentence,
@@ -7711,6 +8529,9 @@ window.__BOOT_APP__ = function () {
     vSearch,
     vRadar,
     vBrief,
+    vConsult,
+    vCalendar,
+    vOverdue,
     searchState,
     euStatus,
     wplipKind,
@@ -7720,6 +8541,7 @@ window.__BOOT_APP__ = function () {
     getRadarData,
     RADAR_DEFS,
     ALL,
+    comitNormalized,
     euById,
     wpByNum,
     sjByNum,
@@ -7745,7 +8567,9 @@ window.__BOOT_APP__ = function () {
       if (inp) { e.preventDefault(); inp.focus(); }
     }
   });
-  window.addEventListener('hashchange', route);
+  const onNavChange = () => { if (location.hash !== lastRoutedHash) route(); };
+  window.addEventListener('hashchange', onNavChange);
+  window.addEventListener('popstate', onNavChange);
   if (!window.__SIGNA_HEADLESS__) {
     route();
     const warmVocab = () => { try { getSearchVocab(); } catch {} };

@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, vRadar, vBrief, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, computeFacetCounts, compileSubQueryMatcher, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, vRadar, vBrief, vConsult, vCalendar, vOverdue, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, comitNormalized, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -583,6 +583,102 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   }
   const appSrc2 = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
   check('v6.2', 'vRadar uses renderPeriodSubbar consistently on Zmiany, UE and Polska tabs', (appSrc2.match(/renderPeriodSubbar\(/g) || []).length >= 4, 'renderPeriodSubbar not called on all 3 tabs');
+
+  // v7: Faceted Search, ALL index accuracy, Konsultacje/Kalendarz/Opóźnienia & 4 Radars filter parity
+  const validActTypes = new Set(['dir', 'reg', 'dec', 'del', 'impl', 'guidance', 'pl_bill', 'pl_reg', 'pl_other']);
+  const orphanActTypes = ALL.filter(a => !validActTypes.has(a.actTypeKey));
+  check('v7', '100% of ALL records map to an explicit Rodzaj (#f-type) option (0% orphans)', orphanActTypes.length === 0, `orphans=${orphanActTypes.length} (${orphanActTypes.slice(0, 5).map(a => `${a.uid}:${a.actTypeKey}`).join(', ')})`);
+
+  const wpUc101 = ALL.find(a => a.uid === 'wp:UC101');
+  const wpUc155 = ALL.find(a => a.uid === 'wp:UC155');
+  check('v7', 'WPLiP UC101 syncs live Sejm stage (pl_prez) & status from linked Druk 3444', Boolean(wpUc101 && wpUc101.stageKey === 'pl_prez' && wpUc101.open && /Prezydent/i.test(wpUc101.stTxt)), wpUc101 ? `${wpUc101.stageKey}|${wpUc101.open}|${wpUc101.stTxt}` : 'missing wp:UC101');
+  check('v7', 'WPLiP UC155 syncs live Sejm status (published/Podpisana) from linked Druk 3261', Boolean(wpUc155 && wpUc155.stageKey === 'published' && /Podpisana|Ustawa/i.test(wpUc155.stTxt)), wpUc155 ? `${wpUc155.stageKey}|${wpUc155.open}|${wpUc155.stTxt}` : 'missing wp:UC155');
+
+  const euOjOpen = ALL.filter(a => a.kind === 'eu' && a.raw?.act && a.open && a.stageKey === 'vacatio');
+  const vacatioRes = runSearch({ stage: 'vacatio' });
+  check('v7', 'Published EU acts in vacatio legis have stageKey=vacatio & open=false (0 polluted open drafts)', euOjOpen.length === 0 && vacatioRes.length > 0, `euOjOpen=${euOjOpen.length}, vacatio=${vacatioRes.length}`);
+
+  const activeOpenConsultCnt = (dataset.openConsultations || []).filter(o => o.end && o.end >= TODAY).length;
+  const consultRes = runSearch({ stage: 'consult' });
+  check('v7', `stage="consult" covers all ${activeOpenConsultCnt} live open Have Your Say consultations`, consultRes.length >= activeOpenConsultCnt, `got ${consultRes.length}, expected >= ${activeOpenConsultCnt}`);
+
+  const euAllDel = runSearch({ scope: 'eu_all', actType: 'del' });
+  check('v7', 'scope="eu_all" + actType="del" returns delegated acts (>250, not 0)', euAllDel.length > 250, `got ${euAllDel.length}`);
+
+  const topicCbam = runSearch({ topic: 'concept:cbam' });
+  check('v7', 'topic="concept:cbam" returns EU CBAM, Level-2 acts & Polish Druk 1855/UC38', Boolean(
+    topicCbam.some(r => r.it.uid === 'eu:2021/0214/COD') &&
+    topicCbam.some(r => r.it.kind === 'sec') &&
+    topicCbam.some(r => r.it.uid === 'sejm:1855' || r.it.uid === 'wp:UC38')
+  ), `uids=${topicCbam.slice(0, 8).map(r => r.it.uid).join(',')}`);
+
+  const topicIndustry = runSearch({ topic: 'sector:przemysl' });
+  check('v7', 'topic="sector:przemysl" returns rich cross-register industrial corpus (>100)', topicIndustry.length > 100, `got ${topicIndustry.length}`);
+
+  const ongoingYr = runSearch({ year: 'ongoing' });
+  const guidOngoing = ongoingYr.filter(r => r.it.kind === 'guid').length;
+  check('v7', 'year="ongoing" includes undated EU guidance & ministerial items', ongoingYr.length >= 25 && guidOngoing >= 20, `ongoing=${ongoingYr.length}, guid=${guidOngoing}`);
+
+  const secEuPl = ALL.filter(a => a.kind === 'sec' && a.hasEuPlLink).length;
+  check('v7', 'Level-2 (sec) acts inherit hasEuPlLink from Polish-implemented base EU acts', secEuPl > 100, `secEuPl=${secEuPl}`);
+
+  const facetSejm = computeFacetCounts(ALL, { q: '', topic: '', scope: 'sejm', stage: '', actType: '', year: '', org: '', dg: '' });
+  check('v7', 'computeFacetCounts disables impossible EU stages on scope="sejm" while preserving PL counts', Boolean(
+    facetSejm.stage.eu_work === 0 &&
+    facetSejm.stage.eu_trilogue === 0 &&
+    facetSejm.stage.pl_sejm > 0 &&
+    facetSejm.actType.del === 0 &&
+    facetSejm.actType.pl_bill > 0 &&
+    facetSejm.actType.pl_other > 0
+  ), `eu_work=${facetSejm.stage.eu_work}, pl_sejm=${facetSejm.stage.pl_sejm}, pl_other=${facetSejm.actType.pl_other}`);
+
+  const searchHtmlV7 = vSearch('');
+  check('v7', 'vSearch renders 6 wide dropdowns (#f-topic, #f-scope, #f-stage, #f-type, #f-year, #f-sort) with hot & vacatio options', Boolean(
+    /id="f-topic"/.test(searchHtmlV7) &&
+    /value="eu_all"/.test(searchHtmlV7) &&
+    /value="pl_all"/.test(searchHtmlV7) &&
+    /value="hot"/.test(searchHtmlV7) &&
+    /value="vacatio"/.test(searchHtmlV7) &&
+    /value="dec"/.test(searchHtmlV7) &&
+    /value="pl_other"/.test(searchHtmlV7) &&
+    /value="ongoing"/.test(searchHtmlV7)
+  ), 'missing v7 dropdowns or options in vSearch HTML');
+
+  // Konsultacje: no .slice(0, 140) cap + CBAM returns hits in both Akty UE and Komitologia + 3 open categories
+  check('v7', 'vConsult removes silent .slice(0, 140) truncation on D.secondaryActs', !/secondaryActs\s*\|\|\s*\[\]\)\.slice\(0,\s*140\)/.test(appSrc2), 'found .slice(0, 140) in src/app.js');
+  const cbamSubMatch = compileSubQueryMatcher('CBAM');
+  const secCbamHits = (dataset.secondaryActs || []).filter(s => cbamSubMatch('', 'sec:' + (s.id || s.c))).length;
+  const cmCbamHits = comitNormalized.filter(c => cbamSubMatch('', 'sec:' + c.id)).length;
+  check('v7', 'Konsultacje CBAM search finds all CBAM secondary acts (>5) and comitology drafts (>2)', secCbamHits > 5 && cmCbamHits > 2, `secCbamHits=${secCbamHits}, cmCbamHits=${cmCbamHits}`);
+  const consultHtml = vConsult('');
+  check('v7', 'Konsultacje Otwarte renders 3rd category "Komunikaty, wytyczne i inne" & Wyczyść controls', Boolean(
+    /value="other"/.test(consultHtml) &&
+    /id="sec-clr"/.test(consultHtml) &&
+    /id="cm-clr"/.test(consultHtml)
+  ), 'missing v7 consult controls');
+
+  // Kalendarz: sector filter + text search + NO .ics export (per user request #64)
+  const calHtml = vCalendar('');
+  check('v7', 'Kalendarz renders #cal-sec sector filter & #cal-q search without re-introducing .ics export', Boolean(
+    /id="cal-sec"/.test(calHtml) &&
+    /id="cal-q"/.test(calHtml) &&
+    !/\.ics/i.test(calHtml)
+  ), 'Kalendarz controls mismatch or .ics leaked');
+
+  // Opóźnienia: #ov-tw uses noise-toggle styling instead of hiding on TSUE
+  const ovHtml = vOverdue('tab=tsue');
+  check('v7', 'Opóźnienia keeps #ov-tw in DOM with .noise-toggle class', /id="ov-tw" class="noise-toggle"/.test(ovHtml), 'missing #ov-tw noise-toggle');
+
+  // Radars: Polish CBAM in Przemysł, ENISA/Cyber Act pill + DORA guidance in Cyber, always-visible noise toggle
+  const rdPrzem = getRadarData('przemysl');
+  const plCbamHits = rdPrzem.plBills.filter(b => (b.rTags || [b.rTag]).includes('CBAM'));
+  check('v7', 'Radar Przemysł -> CBAM includes Polish CBAM bill (Druk 1855 / UC38)', plCbamHits.some(b => b.uid === 'sejm:1855' || b.uid === 'wp:UC38'), `plCbam=${plCbamHits.map(b => b.uid).join(',')}`);
+  const rdCyber = getRadarData('cyber');
+  const cyberHasEnisaPill = rdCyber.cfg.tags.some(t => t.id === 'ENISA / Cyber Act');
+  const cyberDoraGuid = rdCyber.guidance.filter(g => /dora/i.test(`${g.tag} ${g.t}`));
+  check('v7', 'Radar Cyber includes ENISA / Cyber Act pill and cross-sector DORA guidance', cyberHasEnisaPill && cyberDoraGuid.length > 0, `enisaPill=${cyberHasEnisaPill}, doraGuid=${cyberDoraGuid.length}`);
+  const radarCyberHtml = vRadar('cyber', '');
+  check('v7', 'vRadar always keeps #radar-noise-toggle in DOM (disabled when 0, never disappearing)', /id="radar-noise-toggle"/.test(radarCyberHtml), 'radar-noise-toggle missing on Cyber changes tab');
 }
 
 /* ==========================================================================

@@ -1688,8 +1688,8 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
 }
 .filter-toolbar {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
 }
 .fctrl {
   display: flex;
@@ -1704,6 +1704,23 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
   color: var(--muted);
   padding-left: 2px;
 }
+.fselect option:disabled { color: #94A3B8; }
+.f-reset-note {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #075985;
+  background: #F0F9FF;
+  border: 1px solid #BAE6FD;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.noise-toggle.is-disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.noise-toggle.is-disabled input { cursor: not-allowed; }
 .fselect {
   width: 100%;
   height: 38px;
@@ -3690,7 +3707,6 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
   /* Full Search (#/projekty) — Mobile Cards & 2-col Filter Grid */
   .filter-panel { padding: 12px; }
   .filter-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .filter-toolbar .fctrl:last-child { grid-column: 1 / -1; }
   .fselect { font-size: 14px; height: 40px; }
   .results-head { display: none; }
   .rrow {
