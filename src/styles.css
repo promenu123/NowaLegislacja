@@ -772,8 +772,8 @@ mark.hl {
 }
 .results-head {
   display: grid;
-  grid-template-columns: 148px minmax(0, 1fr) 216px 146px;
-  gap: 18px;
+  grid-template-columns: 134px minmax(0, 1fr) 172px 110px;
+  gap: 14px;
   padding: 10px 18px;
   font: 600 11px/1 var(--font-mono);
   text-transform: uppercase;
@@ -787,8 +787,8 @@ mark.hl {
 .results-list { margin-bottom: 32px; }
 .rrow {
   display: grid;
-  grid-template-columns: 148px minmax(0, 1fr) 216px 146px;
-  gap: 18px;
+  grid-template-columns: 134px minmax(0, 1fr) 172px 110px;
+  gap: 14px;
   align-items: start;
   padding: 15px 18px;
   border-bottom: 1px solid var(--line);
@@ -874,11 +874,9 @@ mark.hl {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
   padding-top: 1px;
   min-width: 0;
 }
-.rrow-actions > .muted { flex-shrink: 0; line-height: 1; }
 .status-txt {
   display: inline-flex;
   align-items: flex-start;
@@ -3437,8 +3435,8 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
 /* ---------- RESPONSIVE MOBILE & TABLET LAYOUT (zero desktop side-effects) ---------- */
 @media (max-width: 1024px) {
   .results-head, .rrow {
-    grid-template-columns: 136px minmax(0, 1fr) 176px 136px;
-    gap: 14px;
+    grid-template-columns: 128px minmax(0, 1fr) 154px 108px;
+    gap: 12px;
   }
 }
 @media (max-width: 900px) {

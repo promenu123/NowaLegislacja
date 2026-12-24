@@ -3649,7 +3649,6 @@ window.__BOOT_APP__ = function () {
           </div>
           <div class="rrow-actions">
             <button type="button" class="rrow-watch-btn ${watched ? 'on' : ''}" data-w="${esc(it.uid)}" data-w-label="+ Obserwuj" onclick="event.preventDefault();event.stopPropagation();window.__toggleWatch('${esc(it.uid)}')">${watched ? 'Obserwujesz ✓' : '+ Obserwuj'}</button>
-            <span class="muted">${it.ext ? ICO_EXT : '→'}</span>
           </div>
         </a>`;
         }).join('');
