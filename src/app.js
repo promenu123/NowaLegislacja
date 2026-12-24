@@ -3905,8 +3905,8 @@ window.__BOOT_APP__ = function () {
     return `<div class="view">
       <section class="lp-hero">
         <div class="lp-hero-bg" aria-hidden="true">
-          <video class="lp-hero-video" autoplay muted loop playsinline preload="auto" poster="assets/media/hero-eu-poster.jpg" tabindex="-1">
-            <source src="assets/media/hero-eu.mp4" type="video/mp4">
+          <video class="lp-hero-video" autoplay muted loop playsinline preload="auto" poster="assets/media/hero-eu-poster.jpg?v=2" tabindex="-1">
+            <source src="assets/media/hero-eu.mp4?v=2" type="video/mp4">
           </video>
           <div class="lp-hero-scrim"></div>
         </div>
