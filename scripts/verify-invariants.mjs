@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, computeFacetCounts, compileSubQueryMatcher, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, vRadar, vBrief, vConsult, vCalendar, vOverdue, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, comitNormalized, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, computeFacetCounts, compileSubQueryMatcher, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, vRadar, vBrief, vConsult, vCalendar, vOverdue, vAbout, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, comitNormalized, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -679,6 +679,25 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   check('v7', 'Radar Cyber includes ENISA / Cyber Act pill and cross-sector DORA guidance', cyberHasEnisaPill && cyberDoraGuid.length > 0, `enisaPill=${cyberHasEnisaPill}, doraGuid=${cyberDoraGuid.length}`);
   const radarCyberHtml = vRadar('cyber', '');
   check('v7', 'vRadar always keeps #radar-noise-toggle in DOM (disabled when 0, never disappearing)', /id="radar-noise-toggle"/.test(radarCyberHtml), 'radar-noise-toggle missing on Cyber changes tab');
+
+  // O nas (#/o-nas): harmonized portraits, sector-only bios (zero employer names), top-right header link
+  const aboutHtml = vAbout();
+  const fJakubOk = fs.existsSync(path.join(ROOT, 'src', 'media', 'founder-jakub.jpg')) && fs.statSync(path.join(ROOT, 'src', 'media', 'founder-jakub.jpg')).size > 10000;
+  const fLiliOk = fs.existsSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')) && fs.statSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')).size > 10000;
+  check('About', 'Both founder portraits exist in src/media/ and are > 10 KB', fJakubOk && fLiliOk, `jakub=${fJakubOk}, lilianna=${fLiliOk}`);
+  check('About', 'vAbout() renders both founders, photos, LinkedIn links & 0 employer names (Google/EY)', Boolean(
+    /Lilianna Krawczyk/.test(aboutHtml) &&
+    /Jakub Kaczmara/.test(aboutHtml) &&
+    /assets\/media\/founder-lilianna\.jpg/.test(aboutHtml) &&
+    /assets\/media\/founder-jakub\.jpg/.test(aboutHtml) &&
+    /linkedin\.com\/in\/lilianna-krawczyk-7268b0185/.test(aboutHtml) &&
+    /linkedin\.com\/in\/jakub-kaczmara-89267b154/.test(aboutHtml) &&
+    !/\b(Google|EY|Ernst\s*&\s*Young)\b/i.test(aboutHtml)
+  ), 'vAbout content or employer-name guard failed');
+  check('About', 'Header places O nas link on top right (.header-right) and in footer', Boolean(
+    /class="header-right"[\s\S]{0,200}href="#\/o-nas"/.test(buildSrc) &&
+    /class="footer-col-h">Informacje<\/div>[\s\S]{0,120}href="#\/o-nas"/.test(buildSrc)
+  ), 'O nas missing from .header-right or footer in scripts/build.mjs');
 }
 
 /* ==========================================================================

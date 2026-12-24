@@ -128,10 +128,13 @@ function renderShell({ standalone }) {
         <a href="#/radar/finanse" data-r="radar/finanse">Finanse</a>
         <a href="#/kalendarz" data-r="kalendarz">Terminy</a>
       </nav>
-      <button type="button" class="watch-pill" onclick="window.__openDrawer()">
-        <span>Obserwowane</span>
-        <span class="watch-count" id="watch-count">0</span>
-      </button>
+      <div class="header-right">
+        <a class="header-link" href="#/o-nas" data-r="o-nas">O nas</a>
+        <button type="button" class="watch-pill" onclick="window.__openDrawer()">
+          <span>Obserwowane</span>
+          <span class="watch-count" id="watch-count">0</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -160,6 +163,7 @@ function renderShell({ standalone }) {
       </div>
       <div class="footer-col">
         <div class="footer-col-h">Informacje</div>
+        <a href="#/o-nas">O nas</a>
         <a href="#/zrodla">Źródła i RODO</a>
         <a href="#/zrodla?sekcja=rodo">Prywatność</a>
         ${config.contactEmail ? `<a href="mailto:${config.contactEmail}">${config.contactEmail}</a>` : ''}
