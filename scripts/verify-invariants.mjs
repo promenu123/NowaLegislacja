@@ -680,20 +680,23 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   const radarCyberHtml = vRadar('cyber', '');
   check('v7', 'vRadar always keeps #radar-noise-toggle in DOM (disabled when 0, never disappearing)', /id="radar-noise-toggle"/.test(radarCyberHtml), 'radar-noise-toggle missing on Cyber changes tab');
 
-  // O nas (#/o-nas): harmonized portraits, sector-only bios (zero employer names), top-right header link
+  // O nas (#/o-nas): harmonized portraits, concise sector-only bios (zero employer names, no LinkedIn/stats), vertical stack
   const aboutHtml = vAbout();
   const fJakubOk = fs.existsSync(path.join(ROOT, 'src', 'media', 'founder-jakub.jpg')) && fs.statSync(path.join(ROOT, 'src', 'media', 'founder-jakub.jpg')).size > 10000;
   const fLiliOk = fs.existsSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')) && fs.statSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')).size > 10000;
   check('About', 'Both founder portraits exist in src/media/ and are > 10 KB', fJakubOk && fLiliOk, `jakub=${fJakubOk}, lilianna=${fLiliOk}`);
-  check('About', 'vAbout() renders both founders, photos, LinkedIn links & 0 employer names (Google/EY)', Boolean(
+  check('About', 'vAbout() renders concise single-line title, both founders, vertical .about-stack, and 0 employer/LinkedIn/stats noise', Boolean(
+    /<h1>Regulacje UE i Polski\. Bez szumu\.<\/h1>/.test(aboutHtml) &&
     /Lilianna Krawczyk/.test(aboutHtml) &&
     /Jakub Kaczmara/.test(aboutHtml) &&
     /assets\/media\/founder-lilianna\.jpg/.test(aboutHtml) &&
     /assets\/media\/founder-jakub\.jpg/.test(aboutHtml) &&
-    /linkedin\.com\/in\/lilianna-krawczyk-7268b0185/.test(aboutHtml) &&
-    /linkedin\.com\/in\/jakub-kaczmara-89267b154/.test(aboutHtml) &&
+    /class="about-stack"/.test(aboutHtml) &&
+    !/linkedin\.com/i.test(aboutHtml) &&
+    !/Prawo regulacyjne × inżynieria danych/i.test(aboutHtml) &&
+    !/class="about-stats"/.test(aboutHtml) &&
     !/\b(Google|EY|Ernst\s*&\s*Young)\b/i.test(aboutHtml)
-  ), 'vAbout content or employer-name guard failed');
+  ), 'vAbout tightened layout or employer-name/LinkedIn/stats guard failed');
   check('About', 'Header places O nas link on top right (.header-right) and in footer', Boolean(
     /class="header-right"[\s\S]{0,200}href="#\/o-nas"/.test(buildSrc) &&
     /class="footer-col-h">Informacje<\/div>[\s\S]{0,120}href="#\/o-nas"/.test(buildSrc)

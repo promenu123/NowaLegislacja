@@ -7426,24 +7426,26 @@ window.__BOOT_APP__ = function () {
 
   function vAbout() {
     const contactEmail = CFG.contactEmail && !/\[UZUPEŁNIJ/i.test(CFG.contactEmail) ? CFG.contactEmail : 'kontakt@signaradar.pl';
-    const totalCases = ALL.length.toLocaleString('pl-PL');
-    const liIcon = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z"/></svg>`;
     const founders = [
       {
         name: 'Lilianna Krawczyk',
-        role: 'Prawo UE, ESG i proces legislacyjny',
+        role: 'Prawo UE, ESG i legislacja',
         photo: 'assets/media/founder-lilianna.jpg',
-        linkedin: 'https://www.linkedin.com/in/lilianna-krawczyk-7268b0185/',
-        bio: 'Prawniczka z wieloletnim doświadczeniem w doradztwie regulacyjnym w obszarze zrównoważonego rozwoju (ESG), energetyki oraz unijnego procesu legislacyjnego. Specjalizuje się w regulacjach raportowania niefinansowego i prawa produktowego UE (m.in. CSRD, CSDDD, pakiet Omnibus, PPWR i system kaucyjny). Absolwentka prawa na Uniwersytecie Warszawskim oraz finansów międzynarodowych w SGH; uczestniczy w pracach Grupy Roboczej ds. ESG w ramach Platformy Zrównoważonych Finansów przy Ministerstwie Finansów.',
-        tags: ['Prawo UE i ESG', 'Energetyka i klimat', 'Legislacja', 'UW · SGH'],
+        points: [
+          'Wieloletnie doradztwo w obszarze ESG, energetyki i prawa produktowego UE (CSRD, CSDDD, Omnibus, PPWR, system kaucyjny).',
+          'Członkini Grupy Roboczej ds. ESG w Platformie Zrównoważonych Finansów przy Ministerstwie Finansów.',
+          'Prawo na Uniwersytecie Warszawskim (z wyróżnieniem) oraz Finanse międzynarodowe w SGH.',
+        ],
       },
       {
         name: 'Jakub Kaczmara',
         role: 'Dane, architektura i operacje',
         photo: 'assets/media/founder-jakub.jpg',
-        linkedin: 'https://www.linkedin.com/in/jakub-kaczmara-89267b154/',
-        bio: 'Odpowiada za architekturę baz danych, automatyczną integrację rejestrów UE i RP oraz rozwój operacyjny platformy. Ma wieloletnie doświadczenie w obszarze strategii, operacji, analityki biznesowej i systemów danych zdobyte w sektorach technologii chmurowych, doradztwa, przemysłu, e-commerce oraz adtech. Absolwent Szkoły Głównej Handlowej w Warszawie (Metody Ilościowe i Systemy Informacyjne) oraz Informatyki i Ekonometrii na Uniwersytecie Warszawskim.',
-        tags: ['Architektura danych', 'Strategia i operacje', 'Rejestry i API', 'SGH · UW'],
+        points: [
+          'Architektura baz danych, automatyczna integracja rejestrów UE i RP oraz operacje produktowe.',
+          'Strategia, operacje (EMEA) i analityka danych w sektorach: chmura, doradztwo, przemysł, e-commerce i adtech.',
+          'Metody Ilościowe i Systemy Informacyjne (SGH) oraz Informatyka i Ekonometria (UW).',
+        ],
       },
     ];
 
@@ -7451,34 +7453,14 @@ window.__BOOT_APP__ = function () {
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'O nas' }])}
 
       <section class="about-hero">
-        <div class="about-eyebrow">O nas · ${esc(CFG.brand || 'Signa')}</div>
-        <h1>Prawo UE i Polski z jednego źródła prawdy.</h1>
-        <p class="about-lead">${esc(CFG.brand || 'Signa')} powstała z połączenia praktyki legislacyjnej w prawie unijnym z inżynierią danych. Zamiast kilkunastu rozproszonych rejestrów w Brukseli i Warszawie dajemy zespołom compliance, prawnym i zarządom jeden uporządkowany obraz całego procesu.</p>
+        <div class="about-eyebrow">O nas</div>
+        <h1>Regulacje UE i Polski. Bez szumu.</h1>
+        <p class="about-lead">Łączymy praktykę prawa unijnego z inżynierią danych — od konsultacji w Brukseli po Dziennik Ustaw w jednym miejscu.</p>
       </section>
 
-      <section class="about-stats" aria-label="Skala danych Signa">
-        <div class="about-stat">
-          <div class="about-stat-n">${totalCases}</div>
-          <div class="about-stat-l">monitorowanych spraw z UE i Polski</div>
-        </div>
-        <div class="about-stat">
-          <div class="about-stat-n">4</div>
-          <div class="about-stat-l">radary: Przemysł, Cyber, ESG, Finanse</div>
-        </div>
-        <div class="about-stat">
-          <div class="about-stat-n">12+</div>
-          <div class="about-stat-l">oficjalnych rejestrów i otwartych API</div>
-        </div>
-        <div class="about-stat">
-          <div class="about-stat-n">2× dziennie</div>
-          <div class="about-stat-l">automatyczna synchronizacja i walidacja</div>
-        </div>
-      </section>
-
-      <section class="about-sec">
+      <section class="about-sec" style="margin-top:8px">
         <div class="about-sec-head">
           <h2>Twórcy</h2>
-          <span class="about-sec-sub">Prawo regulacyjne × inżynieria danych</span>
         </div>
         <div class="about-founders">
           ${founders.map(f => `<article class="founder-card">
@@ -7486,32 +7468,26 @@ window.__BOOT_APP__ = function () {
               <img class="founder-photo" src="${esc(f.photo)}" alt="${esc(f.name)} — ${esc(f.role)}" width="720" height="720" loading="eager">
             </div>
             <div class="founder-body">
-              <div class="founder-head">
-                <div>
-                  <h3 class="founder-name">${esc(f.name)}</h3>
-                  <div class="founder-role">${esc(f.role)}</div>
-                </div>
-                <a class="founder-li" href="${esc(f.linkedin)}" target="_blank" rel="noopener" aria-label="Profil LinkedIn: ${esc(f.name)}">${liIcon}<span>LinkedIn</span></a>
-              </div>
-              <p class="founder-bio">${esc(f.bio)}</p>
-              <div class="founder-tags">${f.tags.map(t => `<span class="founder-tag">${esc(t)}</span>`).join('')}</div>
+              <h3 class="founder-name">${esc(f.name)}</h3>
+              <div class="founder-role">${esc(f.role)}</div>
+              <ul class="founder-points">${f.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
             </div>
           </article>`).join('')}
         </div>
       </section>
 
       <section class="about-sec">
-        <div class="about-pillars">
-          <div class="about-pillar">
+        <div class="about-stack">
+          <div class="about-block">
             <h3>Dlaczego powstała ${esc(CFG.brand || 'Signa')}</h3>
-            <p>Kluczowe obowiązki dla firm — od PPWR i CBAM po CRA, AI Act czy MiCA — nie kończą się na unijnym rozporządzeniu. Rozstrzygają się w aktach delegowanych, komitologii Komisji Europejskiej oraz w polskich ustawach wykonawczych. Łączymy te warstwy automatycznie, bez ręcznego przeklikiwania kilkunastu stron urzędowych.</p>
+            <p>O realnych obowiązkach dla firm nie decyduje samo rozporządzenie UE, lecz akty delegowane, komitologia Komisji Europejskiej i polskie ustawy wykonawcze. ${esc(CFG.brand || 'Signa')} spina te warstwy w jedną oś czasu i eliminuje ręczne śledzenie kilkunastu urzędowych portali.</p>
           </div>
-          <div class="about-pillar">
-            <h3>Standard rzetelności</h3>
+          <div class="about-block">
+            <h3>Standard danych</h3>
             <ul class="about-list">
-              <li>Wyłącznie źródła pierwotne: EUR-Lex / CELLAR, RegDel, Komitologia KE, Have Your Say, KPRM, RCL, Sejm RP i Dziennik Ustaw.</li>
-              <li>Jawny poziom pewności powiązań między rejestrami oraz bezpośrednie linki do oficjalnych dokumentów źródłowych.</li>
-              <li>Niezależny serwis informacyjny — przejrzyste zasady danych i brak ciasteczek śledzących.</li>
+              <li><b>Wyłącznie źródła pierwotne:</b> EUR-Lex (CELLAR), RegDel, Rejestr Komitologii KE, Have Your Say, KPRM, RCL, Sejm RP i Dziennik Ustaw.</li>
+              <li><b>Jawny poziom weryfikacji:</b> każde powiązanie między rejestrami ma znacznik pewności i bezpośredni link do dokumentu źródłowego.</li>
+              <li><b>Kontrola jakości:</b> ponad 280 automatycznych testów spójności procedur, dat i linków przed każdą aktualizacją.</li>
             </ul>
           </div>
         </div>
@@ -7519,13 +7495,12 @@ window.__BOOT_APP__ = function () {
 
       <section class="about-cta">
         <div>
-          <div class="about-cta-t">Chcesz porozmawiać o konkretnym obszarze regulacji lub dostępie dla zespołu?</div>
-          <div class="about-cta-s">Napisz bezpośrednio lub sprawdź metodologię i listę rejestrów źródłowych.</div>
+          <div class="about-cta-t">Pytania o konkretny obszar regulacji lub dostęp dla zespołu?</div>
+          <div class="about-cta-s">Napisz bezpośrednio lub sprawdź pełną listę rejestrów źródłowych.</div>
         </div>
         <div class="about-cta-acts">
           <a class="btn dark sm" href="mailto:${esc(contactEmail)}">${esc(contactEmail)}</a>
           <a class="btn sm" href="#/zrodla">Źródła i RODO →</a>
-          <a class="btn sm" href="#/projekty">Wyszukiwarka →</a>
         </div>
       </section>
     </div></div>`;
