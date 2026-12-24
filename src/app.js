@@ -2288,15 +2288,20 @@ window.__BOOT_APP__ = function () {
     const subEl = $('#contact-modal-sub');
     if (!ov || !mod || !body) return;
     const isFix = opts.mode === 'correction';
-    if (titleEl) titleEl.textContent = isFix ? 'Zgłoś korektę danych' : 'Porozmawiajmy o Signa';
+    const isAccess = opts.mode === 'access';
+    if (titleEl) {
+      titleEl.textContent = opts.title || (isFix ? 'Zgłoś korektę danych' : (isAccess ? 'Odblokuj pełny dostęp' : 'Porozmawiajmy o Signa'));
+    }
     if (subEl) {
-      subEl.textContent = isFix
+      subEl.textContent = opts.sub || (isFix
         ? 'Wskaż nieścisłość w etapach, datach lub linkach — sprawdzimy i poprawimy bazę.'
-        : 'Zostaw kontakt — odezwiemy się bezpośrednio w sprawie dostępu, alertów lub konkretnego sektora.';
+        : (isAccess
+          ? 'Aby zobaczyć pełną listę spraw i otrzymywać alerty, wypełnij krótki formularz.'
+          : 'Zostaw kontakt — odezwiemy się bezpośrednio w sprawie dostępu, alertów lub konkretnego sektora.'));
     }
     body.innerHTML = renderContactFormHtml({
       idPrefix: 'modal-c',
-      sourceLabel: opts.source || (isFix ? 'Zgłoszenie korekty' : 'Okno kontaktowe'),
+      sourceLabel: opts.source || (isFix ? 'Zgłoszenie korekty' : (isAccess ? 'Pokaż więcej (bramka dostępu)' : 'Okno kontaktowe')),
       defaultArea: opts.area || 'Cały serwis',
       defaultNote: opts.note || '',
       context: opts.context || '',
@@ -2304,7 +2309,7 @@ window.__BOOT_APP__ = function () {
     });
     ov.classList.add('open');
     mod.classList.add('open');
-    trackEvent('contact_modal_open', { source: opts.source || 'modal' });
+    trackEvent(isAccess ? 'access_gate_open' : 'contact_modal_open', { source: opts.source || 'modal', area: opts.area || 'Cały serwis' });
     setTimeout(() => body.querySelector('input[name="email"]')?.focus(), 50);
   }
   function closeContactModal() {
@@ -4442,7 +4447,12 @@ window.__BOOT_APP__ = function () {
         moreWrap.innerHTML = res.length > searchState.limit
           ? `<button type="button" class="btn" id="btn-more">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${res.length.toLocaleString('pl-PL')})</button>`
           : '';
-        $('#btn-more')?.addEventListener('click', () => { searchState.limit += 30; renderResults(false); });
+        $('#btn-more')?.addEventListener('click', () => window.__openContactModal({
+          mode: 'access',
+          source: 'Wyszukiwarka — Pokaż więcej',
+          area: detectedArea,
+          note: prefillNote,
+        }));
       }
 
       let qTimer = null;
@@ -7811,7 +7821,12 @@ window.__BOOT_APP__ = function () {
           moreEl.innerHTML = rows.length > shown.length
             ? `<button type="button" class="btn" id="sec-more-btn">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${rows.length.toLocaleString('pl-PL')})</button>`
             : '';
-          $('#sec-more-btn')?.addEventListener('click', () => { secLimit += 50; renderSec(); });
+          $('#sec-more-btn')?.addEventListener('click', () => window.__openContactModal({
+            mode: 'access',
+            source: 'Konsultacje / Akty UE — Pokaż więcej',
+            area: 'Cały serwis',
+            note: q.trim() ? `Interesuje mnie pełna lista aktów UE dla zapytania: „${q.trim()}”.` : '',
+          }));
         }
       };
 
@@ -7830,7 +7845,12 @@ window.__BOOT_APP__ = function () {
           moreEl.innerHTML = rows.length > shown.length
             ? `<button type="button" class="btn" id="cm-more-btn">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${rows.length.toLocaleString('pl-PL')})</button>`
             : '';
-          $('#cm-more-btn')?.addEventListener('click', () => { cmLimit += 50; renderComit(); });
+          $('#cm-more-btn')?.addEventListener('click', () => window.__openContactModal({
+            mode: 'access',
+            source: 'Komitologia KE — Pokaż więcej',
+            area: 'Cały serwis',
+            note: q.trim() ? `Interesuje mnie pełna lista komitologii KE dla zapytania: „${q.trim()}”.` : '',
+          }));
         }
       };
 
@@ -8657,10 +8677,15 @@ window.__BOOT_APP__ = function () {
         limits.eu = 12; limits.pl = 12; limits.min = 10;
         renderDynamic();
       });
+      const radarAreaLbl = ({ przemysl: 'Przemysł & Produkt', cyber: 'Cyber & AI', esg: 'ESG & Energia', finanse: 'Finanse' })[cfg.slug] || 'Cały serwis';
       $$('#radar-body [data-more]').forEach(b => b.addEventListener('click', () => {
-        const key = b.dataset.more;
-        limits[key] = (limits[key] || 12) + 20;
-        renderDynamic();
+        const tagNote = activeTag && activeTag !== 'all' ? ` (pakiet: ${activeTag})` : '';
+        window.__openContactModal({
+          mode: 'access',
+          source: `Radar ${cfg.shortTitle} — Pokaż więcej (${b.dataset.more || 'lista'})`,
+          area: radarAreaLbl,
+          note: `Interesuje mnie pełny dostęp do sektora ${cfg.shortTitle}${tagNote}.`,
+        });
       }));
     }
 
