@@ -3897,8 +3897,8 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
 }
 .about-lead-card { padding: 28px 32px; }
 .lead-eyebrow {
-  font: 700 11.5px/1 var(--font-mono);
-  letter-spacing: .09em;
+  font: 700 11.5px/1.35 var(--font-sans);
+  letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--brand-primary);
   margin-bottom: 10px;

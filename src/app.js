@@ -2158,18 +2158,17 @@ window.__BOOT_APP__ = function () {
       </div>
 
       <div class="cf-field">
-        <label class="cf-lbl" for="${uidAttr}-msg">Wiadomość lub pytanie <span class="cf-opt">(opcjonalnie)</span></label>
+        <label class="cf-lbl" for="${uidAttr}-msg">Zostaw wiadomość <span class="cf-opt">(opcjonalnie)</span></label>
         <textarea class="cf-textarea" id="${uidAttr}-msg" name="message" rows="${compact ? 2 : 3}" placeholder="Np. interesuje mnie PPWR, testy dla zespołu albo krótki feedback">${esc(defaultNote)}</textarea>
       </div>
 
       <label class="cf-consent">
         <input type="checkbox" name="consent" required>
-        <span>Wyrażam zgodę na kontakt e-mail z ${esc(CFG.brand || 'Signa')} w sprawie tego zgłoszenia (art. 6 ust. 1 lit. a RODO). <a href="#/zrodla?sekcja=rodo">Prywatność</a></span>
+        <span>Zgadzam się na kontakt e-mail od ${esc(CFG.brand || 'Signa')}. <a href="#/zrodla?sekcja=rodo">Prywatność</a></span>
       </label>
 
       <div class="cf-foot">
         <button type="submit" class="btn dark cf-submit" data-orig="Wyślij wiadomość →">Wyślij wiadomość →</button>
-        <span class="cf-hint">Odpowiadamy bezpośrednio jako twórcy Signa.</span>
       </div>
       <div class="cf-status hide" data-contact-msg role="status" aria-live="polite"></div>
     </form>`;
@@ -4064,8 +4063,8 @@ window.__BOOT_APP__ = function () {
         <div class="wrap">
           <div class="lead-card">
             <div class="lead-copy">
-              <div class="lead-eyebrow">Kontakt i wczesny dostęp</div>
-              <h2>Zainteresowany Signą dla swojej firmy?</h2>
+              <div class="lead-eyebrow">Aby uzyskać pełny dostęp, wypełnij formularz</div>
+              <h2>Zainteresowany?</h2>
               <p>Zostaw e-mail, jeśli chcesz dostawać alerty regulacyjne, przetestować platformę w zespole lub porozmawiać o konkretnym obszarze prawa UE i Polski.</p>
               <a class="lead-about-link" href="#/o-nas">Poznaj twórców →</a>
             </div>
