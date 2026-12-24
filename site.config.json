@@ -18,7 +18,7 @@
   },
   "analytics": {
     "provider": "umami",
-    "umamiWebsiteId": "",
+    "umamiWebsiteId": "56f103a1-0737-49c0-85d4-50c37d253f53",
     "umamiScriptUrl": "https://cloud.umami.is/script.js",
     "goatcounterCode": "",
     "domains": "signaradar.pl",
