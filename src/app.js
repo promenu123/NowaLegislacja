@@ -731,15 +731,15 @@ window.__BOOT_APP__ = function () {
   function prezTextLink(sj, sn, opts) {
     const allowT3 = opts?.allowT3 !== false;
     // P0-2: accept ONLY statutory Dz.U. (DU/...) ELIs — never Monitor Polski (MP/...)!
-    if (sj?.eli && /^DU\//i.test(sj.eli)) return { url: dzuPdfUrl(sj.eli), label: 'Podpisany tekst (PDF)' };
+    if (sj?.eli && /^DU\//i.test(sj.eli)) return { url: dzuPdfUrl(sj.eli), label: 'Tekst (PDF)' };
     if (sn?.veto) {
       const vp = sn.vetoPr ? sejmPrintUrl(sn.vetoPr) : '';
-      return vp ? { url: vp, label: `Wniosek o weto (Druk ${sn.vetoPr})` } : { url: '', label: '' };
+      return vp ? { url: vp, label: `Weto · Druk ${sn.vetoPr}` } : { url: '', label: '' };
     }
     if (sn?.tk) return { url: '', label: '' };
     if (allowT3 && sn?.t3 && sj?.n) {
       const u = sejmPassedActUrl(sj.n, sn.t3);
-      if (u) return { url: u, label: sn?.prez ? 'Podpisany tekst' : 'Tekst dla Prezydenta' };
+      if (u) return { url: u, label: sn?.prez ? 'Podpisany tekst' : 'Tekst ustawy' };
     }
     return { url: '', label: '' };
   }
@@ -2844,7 +2844,7 @@ window.__BOOT_APP__ = function () {
       const stateTxt = STEP_STATE_ARIA[s.s] || s.s;
       const ariaLbl = `Etap ${s.idx}: ${s.n} — ${stateTxt}${s.meta ? ', ' + s.meta : ''}${dtText ? ', ' + dtText : ''}`;
       const linkHtml = s.url
-        ? `<a class="plink" href="${esc(s.url)}" ${s.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(s.linkLabel || 'Zobacz')} ${s.ext ? ICO_EXT : '→'}</a>`
+        ? `<div class="plink-wrap"><a class="plink" href="${esc(s.url)}" ${s.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(s.linkLabel || 'Zobacz')} ${s.ext ? ICO_EXT : '→'}</a></div>`
         : '';
       return `<div class="pstep ${s.s} ${s.url ? 'clickable' : ''}" role="listitem" aria-label="${esc(ariaLbl)}">
         <div class="pnode" aria-hidden="true">${node}</div>
@@ -2929,6 +2929,22 @@ window.__BOOT_APP__ = function () {
 
   function renderPathSection({ title = 'Ścieżka legislacyjna', regBarHtml = '', tracks = [], footHtml = '', pipeId = '' }) {
     const mode = pathModePref === 'vertical' ? 'vertical' : 'horizontal';
+    const allSteps = tracks.flatMap(tr => tr.steps || []);
+    const hasState = st => allSteps.some(s => s.s === st);
+    const hasParallelEu = tracks.some(tr => {
+      const ep = (tr.steps || []).find(s => s.n === 'Parlament UE');
+      const con = (tr.steps || []).find(s => s.n === 'Rada UE');
+      return ep && con && ((ep.s === 'cur' && con.s === 'cur') || (ep.s === 'cur' && con.s === 'done') || (ep.s === 'done' && con.s === 'cur'));
+    });
+    const legendItems = [
+      `<span class="pl-key"><i class="pl-dot done" aria-hidden="true">✓</i>Zakończony</span>`,
+      `<span class="pl-key"><i class="pl-dot cur" aria-hidden="true"></i>W toku</span>`,
+      `<span class="pl-key"><i class="pl-dot pend" aria-hidden="true"></i>Oczekuje</span>`,
+    ];
+    if (hasState('amend') || hasState('sen-back')) legendItems.push(`<span class="pl-key"><i class="pl-dot amend" aria-hidden="true">↩</i>Poprawki / zwrot</span>`);
+    if (hasState('late')) legendItems.push(`<span class="pl-key"><i class="pl-dot late" aria-hidden="true">!</i>Opóźnienie / blokada</span>`);
+    if (hasState('na')) legendItems.push(`<span class="pl-key"><i class="pl-dot na" aria-hidden="true">–</i>Nie dotyczy</span>`);
+
     return `<section class="ed-sec">
       <div class="ed-sec-head">
         <div class="ed-sec-title"><h2>${esc(title)}</h2></div>
@@ -2939,16 +2955,26 @@ window.__BOOT_APP__ = function () {
       </div>
       <div class="atoz-card" style="margin-top:0">
         ${regBarHtml}
-        ${tracks.map((tr, i) => `<div class="track-block" ${i === 0 ? 'style="margin-top:0;padding-top:0;border-top:0"' : ''}>
-          ${tr.title || tr.note || tr.provHtml ? `<div class="track-head">
+        ${tracks.map((tr, i) => {
+          const noteStr = String(tr.note || '').trim();
+          const inlineNote = noteStr && noteStr.length <= 36 ? noteStr : '';
+          const subNote = noteStr && noteStr.length > 36 ? noteStr : '';
+          return `<div class="track-block" ${i === 0 ? 'style="margin-top:0;padding-top:0;border-top:0"' : ''}>
+          ${tr.title || inlineNote || tr.provHtml ? `<div class="track-head">
             <span class="track-title ${tr.eu ? 'eu' : ''}">${esc(tr.title || '')}</span>
-            <span class="track-head-right">${tr.provHtml || ''}${tr.note ? `<span class="track-note">${esc(tr.note)}</span>` : ''}</span>
+            ${(tr.provHtml || inlineNote) ? `<span class="track-head-right">${tr.provHtml || ''}${inlineNote ? `<span class="track-note">${esc(inlineNote)}</span>` : ''}</span>` : ''}
           </div>` : ''}
+          ${subNote ? `<div class="track-subnote">${esc(subNote)}</div>` : ''}
           <div ${pipeId && i === 0 ? `id="${esc(pipeId)}"` : ''}>
             <div class="track-horiz ${mode === 'horizontal' ? '' : 'hide'}">${renderStepTrack(tr.steps)}</div>
             <div class="track-vert ${mode === 'vertical' ? '' : 'hide'}">${renderStepTrackVertical(tr.steps)}</div>
           </div>
-        </div>`).join('')}
+        </div>`;
+        }).join('')}
+        <div class="path-legend" aria-label="Legenda etapów">
+          <div class="path-legend-keys">${legendItems.join('')}</div>
+          ${hasParallelEu ? `<span class="path-legend-hint">PE i Rada pracują równolegle w I czytaniu</span>` : ''}
+        </div>
         ${footHtml ? `<div class="atoz-foot">${footHtml}</div>` : ''}
       </div>
     </section>`;
@@ -3832,6 +3858,13 @@ window.__BOOT_APP__ = function () {
     // Build Treaty-Accurate Track 1 based on EU procedure code (COD vs CNS/APP vs NLE vs BUD)
     let trackEu = [];
     let trackEuTitle = '';
+    const hysStillOpen = !!(hys && hys.st === 'OPEN' && (!hys.ce || hys.ce >= TODAY));
+    const hysStep1State = hys ? (propDate ? 'done' : (hysStillOpen ? 'cur' : 'done')) : 'na';
+    const hysStep1Meta = !hys
+      ? 'brak konsultacji'
+      : (hysStillOpen && propDate && hys.ce
+        ? `${hys.fb ? hys.fb.toLocaleString('pl-PL') + ' opinii' : 'Have Your Say'} · uwagi do ${fmt(hys.ce)}`
+        : (hys.fb ? `${hys.fb.toLocaleString('pl-PL')} opinii` : 'Have Your Say'));
     if (pm.tp === 'COD') {
       // Art. 294 TFUE — Ordinary Legislative Procedure (EP 1st reading -> Council -> Trilogues/Conciliation -> Formal adoption -> OJ)
       const councilDone = inTrilogueOrLater || eu.fullCouncilMandate;
@@ -3847,8 +3880,8 @@ window.__BOOT_APP__ = function () {
       trackEu = [
         {
           idx: 1, n: 'Konsultacje KE',
-          s: hys ? (hys.st === 'OPEN' ? 'cur' : 'done') : 'na',
-          meta: hys ? (hys.fb ? `${hys.fb.toLocaleString('pl-PL')} opinii` : 'Have Your Say') : 'brak konsultacji',
+          s: hysStep1State,
+          meta: hysStep1Meta,
           d: hys?.cd || '',
           url: hys ? hysUrl(hys.id, L_LO) : '',
           linkLabel: hys ? 'Have Your Say' : '',
@@ -3927,10 +3960,10 @@ window.__BOOT_APP__ = function () {
       ];
       if (directRegNoPl) trackEu.push(directRegStep(8));
       trackEuTitle = directRegNoPl
-        ? `Ścieżka unijna (COD · art. 294 TFUE · 8 etapów · rozporządzenie bezpośrednie)`
+        ? `Ścieżka unijna · COD (art. 294 TFUE · 8 etapów · rozporządzenie)`
         : (showPlTrack
-          ? `Tor Unijny (COD · art. 294 TFUE · etapy 1–7)`
-          : `Ścieżka unijna (COD · art. 294 TFUE · 7 etapów)`);
+          ? `Tor Unijny · COD (art. 294 TFUE · etapy 1–7)`
+          : `Ścieżka unijna · COD (art. 294 TFUE · 7 etapów)`);
     } else if (pm.tp === 'CNS' || pm.tp === 'APP') {
       // Art. 289(2) TFUE — Special Legislative Procedure: NO trilogues! Council decides after EP opinion (CNS) or consent (APP)
       const epStepName = pm.tp === 'APP' ? 'Zgoda PE (APP)' : 'Opinia PE (CNS)';
@@ -3938,8 +3971,8 @@ window.__BOOT_APP__ = function () {
       trackEu = [
         {
           idx: 1, n: 'Konsultacje KE',
-          s: hys ? (hys.st === 'OPEN' ? 'cur' : 'done') : 'na',
-          meta: hys ? (hys.fb ? `${hys.fb.toLocaleString('pl-PL')} opinii` : 'Have Your Say') : 'brak konsultacji',
+          s: hysStep1State,
+          meta: hysStep1Meta,
           d: hys?.cd || '',
           url: hys ? hysUrl(hys.id, L_LO) : '',
           linkLabel: hys ? 'Have Your Say' : '',
@@ -5139,7 +5172,7 @@ window.__BOOT_APP__ = function () {
             : (isConstChange ? 'Wymagana większość 2/3 (art. 235)' : (isCode ? 'Tryb kodeksowy (art. 87–95 Reg. Sejmu)' : 'Prace w Sejmie'))))),
       d: vetoActive ? (sn?.veto || sejmPassDate) : sejmPassDate,
       url: (!stopped && passedActUrl) ? passedActUrl : '',
-      linkLabel: (!stopped && passedActUrl) ? 'Tekst po III czyt.' : '',
+      linkLabel: (!stopped && passedActUrl) ? 'Po III czyt.' : '',
       ext: true,
     });
     steps.push({
@@ -5529,8 +5562,8 @@ window.__BOOT_APP__ = function () {
       linkedWp?.u ? { url: linkedWp.u, label: `Wykaz RM (${linkedWp.n})` } : null,
     ]);
     const sjTrackTitle = pk.isBill
-      ? `Ścieżka legislacyjna w Polsce (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · ${pk.isBudget ? 'ustawa budżetowa' : (pk.isConstChange ? 'zmiana Konstytucji' : (pk.isUrgent ? 'tryb pilny' : (pk.isCode ? 'tryb kodeksowy' : (pk.isRatification ? 'ratyfikacja umowy' : ini.label))))})`
-      : `Przebieg sprawy w Sejmie RP (${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} · tryb nieustawodawczy)`;
+      ? `Ścieżka w Polsce · ${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} (${pk.isBudget ? 'ustawa budżetowa' : (pk.isConstChange ? 'zmiana Konstytucji' : (pk.isUrgent ? 'tryb pilny' : (pk.isCode ? 'tryb kodeksowy' : (pk.isRatification ? 'ratyfikacja umowy' : ini.label))))})`
+      : `Przebieg w Sejmie RP · ${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} (tryb nieustawodawczy)`;
     const sjFootHtml = `<span id="sj-foot"><b>Aktualny stan:</b> ${esc(initCurName)}${(!vetoTxtInit && sn?.dec) ? ' · ' + esc(sn.dec) : ''}.${initExtraNote ? ` <span class="muted">${esc(initExtraNote)}</span>` : ''}${sn?.gap ? ' <span class="muted">(API Sejmu pominęło część etapów pośrednich — status uzupełniono z danych końcowych.)</span>' : ''}</span>${pingPong ? '<span class="pingpong-note">↩ Ustawa wróciła z Senatu do Sejmu z uwagami</span>' : (vetoActive ? '<span class="pingpong-note">↩ Weto Prezydenta — Sejm może je odrzucić większością 3/5</span>' : '')}`;
 
     return `<div class="view"><div class="ed-wrap">
@@ -6925,6 +6958,8 @@ window.__BOOT_APP__ = function () {
     renderConceptBanner,
     suggestFuzzyTokens,
     findMatchRanges,
+    vEU,
+    vSejm,
     vWplip,
     vSearch,
     searchState,

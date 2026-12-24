@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, plStem, enStem, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, plStem, enStem, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSejm, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -483,6 +483,10 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   const navSearch = buildSrc.indexOf('data-r="projekty"');
   const navPrzemysl = buildSrc.indexOf('data-r="radar/przemysl"');
   check('UI', 'Top nav places Wyszukiwarka 2nd right after Start', navStart > 0 && navSearch > navStart && navPrzemysl > navSearch, `positions: start=${navStart}, search=${navSearch}, przemysl=${navPrzemysl}`);
+  const eu265Html = vEU('2026/0265/COD');
+  check('UI', 'EU 2026/0265/COD Step 1 Konsultacje KE is done (not cur) when Step 2 Wniosek KE is done', /pstep done clickable"[^>]*aria-label="Etap 1: Konsultacje KE/.test(eu265Html) && /path-legend/.test(eu265Html) && /PE i Rada pracują równolegle/.test(eu265Html), 'Step 1 state or legend missing on 2026/0265/COD');
+  const sj3146Html = vSejm('3146');
+  check('UI', 'Sejm 3146 moves long procedural note to .track-subnote (zero .track-head collision)', /class="track-subnote">Rozdz\. 5a/.test(sj3146Html) && !/class="track-note">Rozdz\. 5a/.test(sj3146Html), 'Sejm 3146 track-subnote missing');
 }
 
 /* ==========================================================================
