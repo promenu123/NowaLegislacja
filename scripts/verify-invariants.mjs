@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, plStem, enStem, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSejm, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSejm, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -487,6 +487,11 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   check('UI', 'EU 2026/0265/COD Step 1 Konsultacje KE is done (not cur) when Step 2 Wniosek KE is done', /pstep done clickable"[^>]*aria-label="Etap 1: Konsultacje KE/.test(eu265Html) && /path-legend/.test(eu265Html) && /PE i Rada pracują równolegle/.test(eu265Html), 'Step 1 state or legend missing on 2026/0265/COD');
   const sj3146Html = vSejm('3146');
   check('UI', 'Sejm 3146 moves long procedural note to .track-subnote (zero .track-head collision)', /class="track-subnote">Rozdz\. 5a/.test(sj3146Html) && !/class="track-note">Rozdz\. 5a/.test(sj3146Html), 'Sejm 3146 track-subnote missing');
+  check('UI', 'formatProseSentence capitalizes Polish prose & preserves eIDAS', formatProseSentence('projekt dotyczy zmian w ustawie') === 'Projekt dotyczy zmian w ustawie.' && formatProseSentence('środki ochrony') === 'Środki ochrony' && formatProseSentence('eIDAS 2.0 dotyczy portfela tożsamości').startsWith('eIDAS'), 'formatProseSentence mismatch');
+  const sj2722Html = vSejm('2722');
+  check('UI', 'Sejm 2722 W skrócie starts with capital letter (Projekt dotyczy…)', /id="sj-desc"><p[^>]*>Projekt dotyczy poprawy/.test(sj2722Html), 'Sejm 2722 description still lowercase');
+  const eu357Html = vEU('2026/0357/COD');
+  check('UI', 'EU 2026/0357/COD Procedura card displays concise COD · zwykła procedura without clipping redundancy', /title="COD · zwykła procedura">COD · zwykła procedura<\/div>/.test(eu357Html), 'EU Procedura card text unexpected');
 }
 
 /* ==========================================================================

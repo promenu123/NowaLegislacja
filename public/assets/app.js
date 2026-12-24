@@ -153,9 +153,19 @@ window.__BOOT_APP__ = function () {
     }
   }
 
-  /* Clean expandable full description (NEVER ends mid-sentence with "…") */
+  function formatProseSentence(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^[a-ząćęłńóśźż]/.test(s) && !/^e[A-Z]/.test(s)) {
+      s = s[0].toLocaleUpperCase('pl-PL') + s.slice(1);
+    }
+    if (s.length >= 20 && !/[.!?…)"”»]$/.test(s)) s += '.';
+    return s;
+  }
+
+  /* Clean expandable full description (NEVER ends mid-sentence with "…", always capitalized) */
   function renderDescription(fullText, sourceUrl, sourceLabel) {
-    const txt = String(fullText || '').trim();
+    const txt = formatProseSentence(fullText);
     if (!txt) return '';
     const linkHtml = sourceUrl
       ? `<a class="ext-link xs" style="margin-left:12px" href="${esc(sourceUrl)}" target="_blank" rel="noopener">${esc(sourceLabel || 'Pełne źródło')} ${ICO_EXT}</a>`
@@ -2980,6 +2990,32 @@ window.__BOOT_APP__ = function () {
     </section>`;
   }
 
+  function enhanceVerdictExpands(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.verdict-fv').forEach(el => {
+      const box = el.closest('.verdict-fact');
+      if (!box) return;
+      let btn = box.querySelector('.verdict-more-btn');
+      const isExpanded = el.classList.contains('expanded');
+      if (isExpanded) return;
+      const overflows = el.scrollHeight > el.clientHeight + 2;
+      el.classList.toggle('is-clamped', overflows);
+      if (overflows && !btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'verdict-more-btn';
+        btn.textContent = 'Rozwiń ↓';
+        btn.addEventListener('click', () => {
+          const open = el.classList.toggle('expanded');
+          btn.textContent = open ? 'Zwiń ↑' : 'Rozwiń ↓';
+        });
+        el.insertAdjacentElement('afterend', btn);
+      } else if (!overflows && btn) {
+        btn.remove();
+      }
+    });
+  }
+
   function renderVerdictCard({ tone = '', status = '', statusId = '', sub = '', subId = '', facts = [] }) {
     return `<div class="verdict-card">
       <div class="verdict-top">
@@ -4315,7 +4351,11 @@ window.__BOOT_APP__ = function () {
             sub: `Ostatni ruch: ${fmt(latestDate)}`,
             facts: [
               { k: 'Forma aktu', v: nature.label, s: isReg ? 'stosowanie bezpośrednie' : (isDir ? 'wymaga polskiej ustawy' : 'akt UE') },
-              { k: 'Procedura', v: pm.short, s: pm.tp === 'COD' ? 'art. 294 TFUE' : (pm.tp === 'BUD' ? 'art. 314 TFUE' : pm.tp) },
+              {
+                k: 'Procedura',
+                v: pm.tp === 'COD' ? 'COD · zwykła procedura' : (pm.tp === 'CNS' ? 'CNS · konsultacja z PE' : (pm.tp === 'APP' ? 'APP · zgoda PE' : (pm.tp === 'BUD' ? 'BUD · budżetowa' : 'NLE · nieustawodawcza'))),
+                s: pm.tp === 'COD' ? 'art. 294 TFUE' : (pm.tp === 'CNS' || pm.tp === 'APP' ? 'art. 289 ust. 2 TFUE' : (pm.tp === 'BUD' ? 'art. 314 TFUE' : 'szczególne podstawy TFUE')),
+              },
               {
                 k: 'Prowadzący',
                 v: hys?.dg ? dgName(hys.dg) : (pm.tp === 'NLE' && !lastEP ? 'Komisja i Rada UE' : 'Komisja, PE i Rada UE'),
@@ -5519,7 +5559,11 @@ window.__BOOT_APP__ = function () {
               .then(r => (r.ok && r.status !== 204) ? r.json() : null).catch(() => null)));
             if (mySeq !== routeSeq) return;
             const okCmts = cmts.filter(Boolean);
-            if (okCmts.length && $('#sj-who-v')) $('#sj-who-v').textContent = okCmts[0].name;
+            if (okCmts.length && $('#sj-who-v')) {
+              $('#sj-who-v').textContent = okCmts[0].name;
+              $('#sj-who-v').title = okCmts[0].name;
+              enhanceVerdictExpands($('#sj-who-v').closest('.verdict-card'));
+            }
             cmtWrap.innerHTML = okCmts.length ? okCmts.map(c => {
               const members = c.members || [];
               const chair = members.find(m => (m.function || '').toLowerCase() === 'przewodniczący');
@@ -6944,6 +6988,8 @@ window.__BOOT_APP__ = function () {
     document.title = pageTitle;
     $('#app').innerHTML = html;
     window.scrollTo(0, 0);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => enhanceVerdictExpands($('#app')));
+    else setTimeout(() => enhanceVerdictExpands($('#app')), 0);
     const navKey = r === 'radar'
       ? `radar/${RADAR_DEFS[parts[1]] ? parts[1] : 'przemysl'}`
       : (['eu', 'akt', 'wp', 'sejm'].includes(r) ? 'projekty' : (['kalendarz', 'konsultacje', 'opoznienia'].includes(r) ? 'kalendarz' : r));
@@ -6954,6 +7000,8 @@ window.__BOOT_APP__ = function () {
     runSearch,
     plStem,
     enStem,
+    formatProseSentence,
+    renderDescription,
     LEGAL_CONCEPTS,
     renderConceptBanner,
     suggestFuzzyTokens,
