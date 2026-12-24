@@ -1494,6 +1494,160 @@ async function resolveDirectRclLinks(wplip, sejm) {
   console.error(`  Direct RCL /projekt/{id} resolved: WPLiP=${wpResolved}/${wplip.length}, Sejm upgraded=${sjUpgraded} (live RM redirects: ${sjResolvedLive})`);
 }
 
+/* ---------- v6.1: CELLAR EP Adopted Texts (5YYYYAPNNNN) for COD/CNS/APP procedures ---------- */
+async function enrichEuEpAdoptedTexts(euMap) {
+  const targets = [...euMap.values()].filter(r => /\/(COD|CNS|APP)$/.test(r.id));
+  let matched = 0;
+  for (let i = 0; i < targets.length; i += 60) {
+    const vals = targets.slice(i, i + 60).map(r => `"${r.id}"^^xsd:string`).join(' ');
+    const rows = await sparql(P + `SELECT DISTINCT ?proc ?ap ?dt WHERE {
+      VALUES ?proc { ${vals} }
+      ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+      ?d cdm:dossier_contains_work ?w .
+      ?w cdm:resource_legal_id_celex ?ap .
+      OPTIONAL { ?w cdm:work_date_document ?dt }
+      FILTER(REGEX(STR(?ap), "^520[0-9]{2}AP"))
+    }`);
+    const bestByProc = new Map();
+    for (const r of rows) {
+      const pid = r.proc;
+      const ap = r.ap;
+      const dt = safeIso(r.dt);
+      const prev = bestByProc.get(pid);
+      if (!prev || (dt || '').localeCompare(prev.dt || '') > 0 || (dt === prev.dt && ap > prev.ap)) {
+        bestByProc.set(pid, { ap, dt });
+      }
+    }
+    for (const [pid, info] of bestByProc.entries()) {
+      const rec = euMap.get(pid);
+      if (!rec) continue;
+      rec.epAp = info.ap;
+      if (info.dt) rec.epApD = info.dt;
+      matched++;
+    }
+  }
+  console.error(`  CELLAR EP adopted texts (5YYYYAP): ${matched}/${targets.length} procedures`);
+}
+
+/* ---------- v6.1: Link RegDel delegated acts in consultation to matching open Have Your Say initiatives ---------- */
+function linkRegDelOpenConsultations(secondaryActs, openConsultations) {
+  const openDel = (openConsultations || []).filter(o => o.actType === 'REG_DEL' && o.u);
+  if (!openDel.length) return;
+  const STOP = new Set([
+    'commission', 'delegated', 'regulation', 'directive', 'decision', 'amending', 'supplementing',
+    'european', 'parliament', 'council', 'union', 'certain', 'rules', 'regarding', 'respect',
+    'establishing', 'laying', 'down', 'with', 'from', 'that', 'this', 'into', 'under', 'their',
+    'which', 'other', 'draft', 'act', 'acts', 'implementing', 'repealing', 'framework', 'common',
+    'concerning', 'relating', 'pursuant', 'article', 'annex', 'annexes', 'update', 'revision',
+  ]);
+  const tokSet = txt => new Set(
+    String(txt || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/)
+      .filter(w => w.length >= 4 && !STOP.has(w) && !/^20\d\d$/.test(w))
+      .map(w => w.replace(/(ies|ings|ing|ed|es|s)$/, m => (m === 'ies' ? 'y' : '')))
+      .filter(w => w.length >= 3)
+  );
+  const openMeta = openDel.map(o => ({ o, toks: tokSet(o.te || o.t || '') }));
+  let linked = 0;
+  for (const s of secondaryActs || []) {
+    if (s.k !== 'del' || s.st === 'PUBLISHED' || s.st === 'OBJECTED') continue;
+    const fbEv = (s.ev || []).find(([, tp]) => tp === 'DA_PUBLIC_FEEDBACK');
+    const fbDate = fbEv?.[0] || '';
+    const sToks = tokSet(`${s.te || s.t || ''} ${s.sum || ''}`);
+    if (sToks.size < 3) continue;
+    let best = null;
+    let bestScore = 0;
+    for (const { o, toks } of openMeta) {
+      if (s.dg && o.dg && s.dg !== o.dg) continue;
+      if (!toks.size) continue;
+      if (fbDate && o.end) {
+        const gap = Math.round((new Date(o.end + 'T00:00:00Z') - new Date(fbDate + 'T00:00:00Z')) / 86400000);
+        if (gap < 7 || gap > 75) continue;
+      }
+      let hit = 0;
+      for (const w of toks) if (sToks.has(w)) hit++;
+      const cov = hit / toks.size;
+      const minHit = fbDate ? 2 : 4;
+      const minCov = fbDate ? 0.35 : 0.65;
+      if (hit >= minHit && cov >= minCov && cov > bestScore) { bestScore = cov; best = o; }
+    }
+    if (best) {
+      s.hysId = best.id;
+      s.hysU = best.u;
+      if (best.end) s.hysEnd = best.end;
+      linked++;
+    }
+  }
+  console.error(`  RegDel <-> open Have Your Say (REG_DEL) linked: ${linked}/${openDel.length}`);
+}
+
+/* ---------- v6.1: Fetch latest active RCL stage directory (/projekt/{id}/katalog/{catId}) for open Radar & Golden Set bills ---------- */
+async function enrichRclActiveStages(wplip) {
+  const cachePath = path.join(DATA_DIR, 'rcl-stage-cache.json');
+  let cache = { byId: {} };
+  try {
+    if (fs.existsSync(cachePath)) cache = JSON.parse(fs.readFileSync(cachePath, 'utf8')) || { byId: {} };
+  } catch {}
+  if (!cache.byId) cache.byId = {};
+  const ov = loadCuratedOverrides();
+  const goldenWp = new Set(Object.keys(ov.wplip || {}));
+  const RADAR_RX = /cbam|ppwr|opakowa|kaucyjn|odpad|bateri|ekoprojekt|wylesiani|chemikali|reach|cyber|nis2|ksc|sztuczn\w*\s+inteligenc|dora|eidas|csrd|esg|ets|oze|energi|wodor|biometan|atom|klimat|podatk|ksef|\bvat\b|rachunkow|\bjpk\b|krypto|mica|praw[ao]\s+pracy|\bkrs\b|zamówie/i;
+  const TTL_MS = 7 * 86400 * 1000;
+  const now = Date.now();
+  const openWithRcl = (wplip || []).filter(w =>
+    w.rclU && /\/projekt\/\d+/.test(w.rclU) && w.st !== 'Zrealizowany' && w.st !== 'Wycofany'
+  );
+  // Prioritize Golden Set + EU-implementing bills + Radar keyword bills
+  const scored = openWithRcl.map(w => {
+    const isGolden = goldenWp.has(w.n) || w.n === 'UC100' || w.n === 'UC176';
+    const hasEu = (w.eu || []).length > 0 || /^UC/i.test(w.n || '');
+    const isRadar = RADAR_RX.test(`${w.n} ${w.t || ''} ${w.g || ''}`);
+    const prio = isGolden ? 3 : (hasEu && isRadar ? 2 : (isRadar || hasEu ? 1 : 0));
+    return { w, prio };
+  }).filter(x => x.prio > 0).sort((a, b) => b.prio - a.prio || (b.w.d || '').localeCompare(a.w.d || ''));
+
+  const MAX_LIVE = 75;
+  let cachedHits = 0, liveFetched = 0, enriched = 0, dirty = false;
+  for (const { w } of scored) {
+    const rid = extractRclId(w.rclU);
+    if (!rid) continue;
+    const ent = cache.byId[rid];
+    if (ent && ent.ts && (now - ent.ts) < TTL_MS) {
+      cachedHits++;
+      if (ent.stage && ent.url) { w.rclStage = ent.stage; w.rclStageU = ent.url; enriched++; }
+      continue;
+    }
+    if (liveFetched >= MAX_LIVE) continue;
+    await sleep(1050);
+    liveFetched++;
+    try {
+      const r = await fetch(`https://legislacja.rcl.gov.pl/projekt/${rid}`, {
+        headers: BROWSER_HTML_HEADERS,
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!r.ok) { cache.byId[rid] = { stage: '', url: '', ts: now }; dirty = true; continue; }
+      const html = await r.text();
+      const rx = new RegExp(`<a[^>]+href="(\\/projekt\\/${rid}\\/katalog\\/\\d+[^"]*)"[^>]*>([\\s\\S]*?)<\\/a>`, 'gi');
+      const kats = [];
+      let m;
+      while ((m = rx.exec(html)) !== null) {
+        const label = clean(m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+        if (label && !/^pokaż|^ukryj/i.test(label)) kats.push({ u: `https://legislacja.rcl.gov.pl${m[1]}`, label });
+      }
+      const last = kats[kats.length - 1] || null;
+      cache.byId[rid] = { stage: last?.label || '', url: last?.u || '', ts: now };
+      dirty = true;
+      if (last) { w.rclStage = last.label; w.rclStageU = last.u; enriched++; }
+    } catch {
+      cache.byId[rid] = { stage: '', url: '', ts: now };
+      dirty = true;
+    }
+  }
+  if (dirty) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
+  console.error(`  RCL active stage katalogs: ${enriched}/${scored.length} open Radar/Golden/EU bills (cached: ${cachedHits}, live: ${liveFetched})`);
+}
+
 /* ---------- P0-1 & P0-2: Enforce Authoritative EU<->Sejm Transposition Links (zero incidental citations, zero MP/ leaks) ---------- */
 async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
   const wpByNum = new Map(wplip.map(w => [w.n, w]));
@@ -1925,6 +2079,7 @@ async function main() {
     const outPath = path.join(DATA_DIR, 'dataset.json');
     const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
     applyCuratedOverridesAndProvenance(dataset);
+    dataset.calendar = (dataset.calendar || []).filter(c => !c.d || c.d >= TODAY);
     dataset.stats = dataset.stats || {};
     dataset.stats.euSejmLinked = (dataset.eu || []).filter(e => (e.sj || []).length > 0).length;
     fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
@@ -1984,6 +2139,67 @@ async function main() {
     buildSnapshotAndChangelog(dataset);
     fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
     console.error('DONE (--mvp-enrich):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB | Comitology:', dataset.comitology.length, '| Ministerial:', ministerial.length, '| Guidance:', guidance.length, '| Changelog:', dataset.changelog.length);
+    return;
+  }
+
+  if (process.argv.includes('--enrich-v61')) {
+    const outPath = path.join(DATA_DIR, 'dataset.json');
+    const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    const euMap = new Map((dataset.eu || []).map(r => [r.id, r]));
+    console.error('[v6.1] 1/4 Hydrating Sejm repPr / senRepPr / senDec on open & recent bills...');
+    const sjTargets = (dataset.sejm || []).filter(s => {
+      if ((s.typ || '').toLowerCase() !== 'projekt ustawy') return false;
+      if (!s.eli) return true;
+      return ['3261', '3444', '2599', '1889', '2644', '2865', '2722', '3146'].includes(String(s.n));
+    });
+    let sjUpdated = 0;
+    await mapPool(sjTargets, 10, async s => {
+      const det = await fetchJSON(`https://api.sejm.gov.pl/sejm/term10/processes/${s.n}`, 'application/json', 2, 15000);
+      if (!det) return;
+      let repPr = '', repD = '', senRepPr = '', senRepD = '', senDec = '', inSenCmt = false, inVeto = false, hasSenPos = false;
+      const walk = (arr, parentDate) => {
+        for (const st of arr || []) {
+          const dt = safeIso(st.date || parentDate);
+          const stype = st.stageType || '', sname = st.stageName || '', dec = st.decision || '';
+          if (stype === 'SenatePosition' || /Stanowisko Senatu/i.test(sname)) hasSenPos = true;
+          if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(sname)) inSenCmt = true;
+          if (stype === 'SenatePositionConsideration' || /Rozpatrywanie na forum Sejmu stanowiska Senatu/i.test(sname)) {
+            if (dec) senDec = dec;
+          }
+          if (stype === 'ToPresident' || stype === 'PresidentSignature') inSenCmt = false;
+          if (stype === 'Veto' || /weto|odmówił podpisania|ponownego rozpatrzenia/i.test(sname)) { inVeto = true; inSenCmt = false; }
+          if ((stype === 'CommitteeReport' || /Sprawozdanie komisji/i.test(sname)) && st.printNumber) {
+            if (!inVeto) {
+              if (hasSenPos || inSenCmt) { senRepPr = String(st.printNumber); if (dt) senRepD = dt; }
+              else { repPr = String(st.printNumber); if (dt) repD = dt; }
+            }
+          }
+          if (st.children?.length) walk(st.children, dt);
+        }
+      };
+      walk(det.stages || [], '');
+      if (s.sn) {
+        if (repPr) s.sn.repPr = repPr;
+        if (repD) s.sn.repD = repD;
+        if (senRepPr) s.sn.senRepPr = senRepPr;
+        if (senRepD) s.sn.senRepD = senRepD;
+        if (senDec) s.sn.senDec = senDec;
+        sjUpdated++;
+      }
+    });
+    console.error(`  Sejm repPr/senRepPr/senDec hydrated: ${sjUpdated}/${sjTargets.length}`);
+    console.error('[v6.1] 2/4 Enriching CELLAR EP adopted texts (5YYYYAP)...');
+    await enrichEuEpAdoptedTexts(euMap);
+    console.error('[v6.1] 3/4 Linking RegDel open consultations to Have Your Say...');
+    linkRegDelOpenConsultations(dataset.secondaryActs, dataset.openConsultations);
+    console.error('[v6.1] 4/4 Fetching active RCL stage directories for open Radar & Golden Set bills...');
+    await enrichRclActiveStages(dataset.wplip);
+    applyCuratedOverridesAndProvenance(dataset);
+    dataset.calendar = (dataset.calendar || []).filter(c => !c.d || c.d >= TODAY);
+    dataset.generated = new Date().toISOString();
+    dataset.today = TODAY;
+    fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
+    console.error('DONE (--enrich-v61):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB');
     return;
   }
 
@@ -2325,6 +2541,7 @@ async function main() {
       let lastVote = null, textAfter3 = '', senPrint = '', d3 = '', consult = '', urgent = det.urgencyStatus === 'URGENT' ? 1 : 0;
       let toPrez = '', prezSig = '', vetoDate = '', vetoPr = '', vetoRepPr = '', vetoRes = '', vetoResD = '';
       let tkPre = '', tkPost = '', hasSenPos = false, senDate = '', senPos = '', senBackDate = '', senDone = false, inVeto = false;
+      let repPr = '', repD = '', senRepPr = '', senRepD = '', senDec = '', inSenCmt = false;
       const walk = (arr, parentDate) => {
         for (const st of arr || []) {
           const dt = safeIso(st.date || parentDate);
@@ -2338,14 +2555,18 @@ async function main() {
           if ((stype === 'Reading3' || /III czytanie/i.test(sname)) && /uchwalono/i.test(dec || '')) d3 = dt || d3;
           if (stype === 'SenatePosition' || /Stanowisko Senatu/i.test(sname)) { hasSenPos = true; if (dt) senDate = dt; if (pos) senPos = pos; if (st.printNumber) senPrint = String(st.printNumber); }
           if (/przekazano Senatowi/i.test(sname) && dt && !senDate) senDate = dt;
-          if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(sname)) { if (dt) senBackDate = dt; }
-          if (stype === 'SenatePositionConsideration' || /Rozpatrywanie na forum Sejmu stanowiska Senatu/i.test(sname)) { if (dt) senBackDate = dt; if (/przyjęto|odrzucono|uchwalono/i.test(dec || '')) senDone = true; }
-          if (stype === 'ToPresident' || /przekazano Prezydentowi/i.test(sname)) { if (dt) toPrez = dt; senDone = true; }
-          if (stype === 'PresidentSignature' || /Prezydent podpisał/i.test(sname)) { if (dt) prezSig = dt; senDone = true; }
-          if (stype === 'Veto' || /weto|odmówił podpisania|ponownego rozpatrzenia/i.test(sname)) { inVeto = true; if (dt) vetoDate = dt; if (st.printNumber) vetoPr = String(st.printNumber); senDone = true; }
+          if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(sname)) { inSenCmt = true; if (dt) senBackDate = dt; }
+          if (stype === 'SenatePositionConsideration' || /Rozpatrywanie na forum Sejmu stanowiska Senatu/i.test(sname)) { if (dt) senBackDate = dt; if (dec) senDec = dec; if (/przyjęto|odrzucono|uchwalono/i.test(dec || '')) senDone = true; }
+          if (stype === 'ToPresident' || /przekazano Prezydentowi/i.test(sname)) { inSenCmt = false; if (dt) toPrez = dt; senDone = true; }
+          if (stype === 'PresidentSignature' || /Prezydent podpisał/i.test(sname)) { inSenCmt = false; if (dt) prezSig = dt; senDone = true; }
+          if (stype === 'Veto' || /weto|odmówił podpisania|ponownego rozpatrzenia/i.test(sname)) { inVeto = true; inSenCmt = false; if (dt) vetoDate = dt; if (st.printNumber) vetoPr = String(st.printNumber); senDone = true; }
           if (stype === 'PresidentToTribunal' || /Trybunału Konstytucyjnego/i.test(sname)) { senDone = true; if (prezSig || s.eli) { if (dt) tkPost = dt; } else { if (dt) tkPre = dt; } }
+          if ((stype === 'CommitteeReport' || /Sprawozdanie komisji/i.test(sname)) && st.printNumber) {
+            if (inVeto) { vetoRepPr = String(st.printNumber); if (!vetoRes || vetoRes === 'pending') vetoRes = 'committee_ready'; }
+            else if (hasSenPos || inSenCmt || senBackDate) { senRepPr = String(st.printNumber); if (dt) senRepD = dt; }
+            else { repPr = String(st.printNumber); if (dt) repD = dt; }
+          }
           if (inVeto) {
-            if ((stype === 'CommitteeReport' || /Sprawozdanie komisji/i.test(sname)) && st.printNumber) { vetoRepPr = String(st.printNumber); if (!vetoRes || vetoRes === 'pending') vetoRes = 'committee_ready'; }
             if ((stype === 'Voting' || /Głosowanie/i.test(sname) || /ponowne/i.test(sname)) && dec) {
               if (/nie uchwalono|odrzucono/i.test(dec)) { vetoRes = 'rejected'; vetoResD = dt; }
               else if (/uchwalono|przyjęto/i.test(dec)) { vetoRes = 'overridden'; vetoResD = dt; }
@@ -2361,7 +2582,7 @@ async function main() {
       const isRes = (s.typ || '').toLowerCase().includes('uchwał') || (s.typ || '').toLowerCase().includes('informacj');
       s.sn = {
         desc: clean(det.description || ''), rcl: det.rclNum || '', rclU: (s.sn?.rclU && /\/projekt\/\d+/.test(s.sn.rclU)) ? s.sn.rclU : (det.rclLink || ''),
-        t3: textAfter3, senPr: senPrint, cmts: [...cmts].slice(0, 3),
+        t3: textAfter3, repPr, repD, senRepPr, senRepD, senDec, senPr: senPrint, cmts: [...cmts].slice(0, 3),
         ld: flat.length ? flat[flat.length - 1][0] : (s.cd || s.d), ls: flat.length ? flat[flat.length - 1][1] : '',
         dec: flat.length ? (flat[flat.length - 1][2] || flat[flat.length - 1][3] || '') : '',
         d3, consult, urgent, sen: senDate, senPos, inSen: !!(d3 && !hasSenPos && !senDone && !s.eli && !isRes) ? 1 : 0,
@@ -2431,8 +2652,11 @@ async function main() {
     cal.sort((a, b) => a.d.localeCompare(b.d));
     dataset.calendar = cal.slice(0, 200);
 
-    // 7. Apply Golden Set curated overrides, compute Data Provenance, rebuild stats & changelog
-    console.error('[patch] 7/7 Applying curated overrides, Data Provenance & rebuilding changelog...');
+    // 7. Apply v6.1 enrichments, Golden Set curated overrides, compute Data Provenance, rebuild stats & changelog
+    console.error('[patch] 7/7 Applying v6.1 enrichments, curated overrides, Data Provenance & rebuilding changelog...');
+    await enrichEuEpAdoptedTexts(euMap);
+    linkRegDelOpenConsultations(dataset.secondaryActs, dataset.openConsultations);
+    await enrichRclActiveStages(dataset.wplip);
     dataset.eu = [...euMap.values()].sort((a, b) => (b.ld || b.d).localeCompare(a.ld || a.d));
     applyCuratedOverridesAndProvenance(dataset);
     dataset.generated = new Date().toISOString();
@@ -3103,6 +3327,7 @@ async function main() {
     let tkPre = '', tkPost = '', hasSenPos = false, senDate = '', senPos = '', senBackDate = '', senDone = false;
     let inVeto = false;
 
+    let repPr = '', repD = '', senRepPr = '', senRepD = '', senDec = '', inSenCmt = false;
     const walk = (arr, parentDate) => {
       for (const st of arr || []) {
         const dt = safeIso(st.date || parentDate);
@@ -3124,15 +3349,17 @@ async function main() {
           if (st.printNumber) senPrint = String(st.printNumber);
         }
         if (/przekazano Senatowi/i.test(sname) && dt && !senDate) senDate = dt;
-        if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(sname)) { if (dt) senBackDate = dt; }
+        if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(sname)) { inSenCmt = true; if (dt) senBackDate = dt; }
         if (stype === 'SenatePositionConsideration' || /Rozpatrywanie na forum Sejmu stanowiska Senatu/i.test(sname)) {
           if (dt) senBackDate = dt;
+          if (dec) senDec = dec;
           if (/przyjęto|odrzucono|uchwalono/i.test(dec || '')) senDone = true;
         }
-        if (stype === 'ToPresident' || /przekazano Prezydentowi/i.test(sname)) { if (dt) toPrez = dt; senDone = true; }
-        if (stype === 'PresidentSignature' || /Prezydent podpisał/i.test(sname)) { if (dt) prezSig = dt; senDone = true; }
+        if (stype === 'ToPresident' || /przekazano Prezydentowi/i.test(sname)) { inSenCmt = false; if (dt) toPrez = dt; senDone = true; }
+        if (stype === 'PresidentSignature' || /Prezydent podpisał/i.test(sname)) { inSenCmt = false; if (dt) prezSig = dt; senDone = true; }
         if (stype === 'Veto' || /weto|odmówił podpisania|ponownego rozpatrzenia/i.test(sname)) {
           inVeto = true;
+          inSenCmt = false;
           if (dt) vetoDate = dt;
           if (st.printNumber) vetoPr = String(st.printNumber);
           senDone = true;
@@ -3141,11 +3368,19 @@ async function main() {
           senDone = true;
           if (prezSig || s.eli) { if (dt) tkPost = dt; } else { if (dt) tkPre = dt; }
         }
-        if (inVeto) {
-          if ((stype === 'CommitteeReport' || /Sprawozdanie komisji/i.test(sname)) && st.printNumber) {
+        if ((stype === 'CommitteeReport' || /Sprawozdanie komisji/i.test(sname)) && st.printNumber) {
+          if (inVeto) {
             vetoRepPr = String(st.printNumber);
             if (!vetoRes || vetoRes === 'pending') vetoRes = 'committee_ready';
+          } else if (hasSenPos || inSenCmt || senBackDate) {
+            senRepPr = String(st.printNumber);
+            if (dt) senRepD = dt;
+          } else {
+            repPr = String(st.printNumber);
+            if (dt) repD = dt;
           }
+        }
+        if (inVeto) {
           if ((stype === 'Voting' || /Głosowanie/i.test(sname) || /ponowne/i.test(sname)) && dec) {
             if (/nie uchwalono|odrzucono/i.test(dec)) { vetoRes = 'rejected'; vetoResD = dt; }
             else if (/uchwalono|przyjęto/i.test(dec)) { vetoRes = 'overridden'; vetoResD = dt; }
@@ -3167,6 +3402,11 @@ async function main() {
       rcl: det.rclNum || '',
       rclU: det.rclLink || '',
       t3: textAfter3,
+      repPr,
+      repD,
+      senRepPr,
+      senRepD,
+      senDec,
       senPr: senPrint,
       cmts: [...cmts].slice(0, 3),
       ld: flat.length ? flat[flat.length - 1][0] : (s.cd || s.d),
@@ -3398,6 +3638,11 @@ async function main() {
     }
   }
   calendar.sort((a, b) => a.d.localeCompare(b.d));
+
+  console.error('9/9 Running v6.1 enrichments (EP adopted texts, RegDel consultations, active RCL stages)...');
+  await enrichEuEpAdoptedTexts(euMap);
+  linkRegDelOpenConsultations(secondaryActs, openList);
+  await enrichRclActiveStages(wplip);
 
   const euList = [...euMap.values()].sort((a, b) => (b.ld || b.d).localeCompare(a.ld || a.d));
 

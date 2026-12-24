@@ -33,6 +33,7 @@ jobs:
         with:
           path: |
             data/rcl-id-cache.json
+            data/rcl-stage-cache.json
             data/hys-com-cache-v5.json
             data/verified-links-cache.json
             data/snapshot-prev.json

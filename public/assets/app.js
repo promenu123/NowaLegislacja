@@ -721,8 +721,26 @@ window.__BOOT_APP__ = function () {
     if (!s || /-z$/i.test(s) || !/^\d/.test(s)) return '';
     return `https://orka.sejm.gov.pl/proc10.nsf/ustawy/${encodeURIComponent(s)}_u.htm`;
   }
-  function rclSearchUrl(num) {
-    return num ? `https://legislacja.rcl.gov.pl/lista?number=${encodeURIComponent(num)}` : 'https://legislacja.rcl.gov.pl/lista';
+  function consiliumShortRef(stCode) {
+    const m = String(stCode || '').match(/ST\s+(\d+)\s+(\d{4})/i);
+    return m ? `ST ${m[1]}/${m[2].slice(-2)}` : '';
+  }
+  function consiliumRegUrl(stCode) {
+    const m = String(stCode || '').match(/ST\s+(\d+)\s+(\d{4})/i);
+    if (!m) return '';
+    return `https://www.consilium.europa.eu/en/documents-publications/public-register/public-register-search/?DocumentNumber=${encodeURIComponent(m[1] + '/' + m[2].slice(-2))}`;
+  }
+  function epDoceoUrl(ref) {
+    const m = String(ref || '').trim().match(/^A(\d+)-(\d+)\/(\d{4})$/i);
+    if (!m) return '';
+    return `https://www.europarl.europa.eu/doceo/document/A-${m[1]}-${m[3]}-${m[2].padStart(4, '0')}_PL.html`;
+  }
+  function sejmHasAcceptedSenAmendments(sn, hasDU) {
+    if (!sn) return false;
+    if (!/wniósł poprawk|poprawki/i.test(sn.senPos || '')) return false;
+    if (/odrzucono\s+(wszystkie\s+)?poprawk/i.test(sn.senDec || '')) return false;
+    if (/przyjęto/i.test(sn.senDec || '')) return true;
+    return !!(sn.toPrez || sn.prez || hasDU);
   }
   function renderRegistryBar(items) {
     const seen = new Set();
@@ -747,9 +765,14 @@ window.__BOOT_APP__ = function () {
       return vp ? { url: vp, label: `Weto · Druk ${sn.vetoPr}` } : { url: '', label: '' };
     }
     if (sn?.tk) return { url: '', label: '' };
+    if (sejmHasAcceptedSenAmendments(sn, false)) {
+      const ap = sn.senRepPr ? sejmPrintUrl(sn.senRepPr) : (sn.senPr ? sejmPrintUrl(sn.senPr) : '');
+      const apNum = sn.senRepPr || sn.senPr || '';
+      if (ap) return { url: ap, label: `Poprawki · Druk ${apNum}` };
+    }
     if (allowT3 && sn?.t3 && sj?.n) {
       const u = sejmPassedActUrl(sj.n, sn.t3);
-      if (u) return { url: u, label: sn?.prez ? 'Podpisany tekst' : 'Tekst ustawy' };
+      if (u) return { url: u, label: sn?.prez ? 'Podpisany tekst' : 'Tekst po III czyt.' };
     }
     return { url: '', label: '' };
   }
@@ -2937,7 +2960,7 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
-  function renderPathSection({ title = 'Ścieżka legislacyjna', regBarHtml = '', tracks = [], footHtml = '', pipeId = '' }) {
+  function renderPathSection({ title = 'Ścieżka legislacyjna', regBarHtml = '', tracks = [], footHtml = '', pipeId = '', footId = '' }) {
     const mode = pathModePref === 'vertical' ? 'vertical' : 'horizontal';
     const allSteps = tracks.flatMap(tr => tr.steps || []);
     const hasState = st => allSteps.some(s => s.s === st);
@@ -2985,7 +3008,7 @@ window.__BOOT_APP__ = function () {
           <div class="path-legend-keys">${legendItems.join('')}</div>
           ${hasParallelEu ? `<span class="path-legend-hint">PE i Rada pracują równolegle w I czytaniu</span>` : ''}
         </div>
-        ${footHtml ? `<div class="atoz-foot">${footHtml}</div>` : ''}
+        ${footHtml ? `<div class="atoz-foot" ${footId ? `id="${esc(footId)}"` : ''}>${footHtml}</div>` : ''}
       </div>
     </section>`;
   }
@@ -3033,6 +3056,28 @@ window.__BOOT_APP__ = function () {
         </div>`).join('')}
       </div>` : ''}
     </div>`;
+  }
+
+  function renderCurrentTextBar({ id = '', tone = '', version = '', date = '', note = '', links = [] }) {
+    const seen = new Set();
+    const valid = (links || []).filter(l => {
+      if (!l || !l.url || !l.label || seen.has(l.url)) return false;
+      seen.add(l.url);
+      return true;
+    });
+    if (!valid.length) return id ? `<div id="${esc(id)}"></div>` : '';
+    const dtTxt = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? fmt(date) : (date || '');
+    const inner = `<div class="curtext-bar ${esc(tone)}" role="region" aria-label="Aktualna treść projektu lub aktu">
+      <div class="curtext-main">
+        <div class="curtext-k"><span>Aktualna treść</span>${dtTxt ? `<span class="curtext-date">· ${esc(dtTxt)}</span>` : ''}</div>
+        <div class="curtext-v">${esc(version)}</div>
+        ${note ? `<div class="curtext-note">${esc(note)}</div>` : ''}
+      </div>
+      <div class="curtext-links">
+        ${valid.map((l, idx) => `<a class="curtext-btn ${l.primary ?? idx === 0 ? 'primary' : ''}" href="${esc(l.url)}" ${l.ext === false ? '' : 'target="_blank" rel="noopener"'}>${esc(l.label)} ${l.ext === false ? '→' : ICO_EXT}</a>`).join('')}
+      </div>
+    </div>`;
+    return id ? `<div id="${esc(id)}">${inner}</div>` : inner;
   }
 
   function renderRadarSignalsV2(list, openId = '') {
@@ -3586,7 +3631,7 @@ window.__BOOT_APP__ = function () {
             <span class="rtype-badge ${esc(it.typeCls || '')}">${esc(it.typeLabel || 'Sprawa')}</span>
             <span class="rtype-code">${codeHtml}</span>
           </div>
-          <div style="min-width:0">
+          <div class="rrow-main">
             <div class="rrow-title">${titleHtml}</div>
             ${showEnSub ? `<div class="rrow-en">EN: ${terms.length ? highlightMatch(it.titleEn, terms) : esc(it.titleEn)}</div>` : ''}
             ${snipHtml ? `<div class="rrow-snip">${snipHtml}</div>` : ''}
@@ -3599,12 +3644,12 @@ window.__BOOT_APP__ = function () {
               ${it.kind === 'eu' && it.hasPl ? '<span class="rrow-chip pl">Wdrożenie w Polsce</span>' : ''}
             </div>
           </div>
-          <div class="rrow-right">
-            <div class="rrow-right-top">
-              <span class="status-txt"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
-              <span class="muted">${it.ext ? ICO_EXT : '→'}</span>
-            </div>
+          <div class="rrow-stage">
+            <span class="status-txt"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
+          </div>
+          <div class="rrow-actions">
             <button type="button" class="rrow-watch-btn ${watched ? 'on' : ''}" data-w="${esc(it.uid)}" data-w-label="+ Obserwuj" onclick="event.preventDefault();event.stopPropagation();window.__toggleWatch('${esc(it.uid)}')">${watched ? 'Obserwujesz ✓' : '+ Obserwuj'}</button>
+            <span class="muted">${it.ext ? ICO_EXT : '→'}</span>
           </div>
         </a>`;
         }).join('');
@@ -3738,7 +3783,7 @@ window.__BOOT_APP__ = function () {
       <div id="q-concept"></div>
       <div class="results-bar" id="q-bar" style="border-bottom:0;padding-bottom:10px"></div>
       <div class="list-panel">
-        <div class="results-head" id="q-head"><span>Typ dokumentu</span><span>Sprawa</span><span>Aktualny etap</span></div>
+        <div class="results-head" id="q-head"><span>Typ dokumentu</span><span>Sprawa</span><span>Aktualny etap</span><span>Obserwuj</span></div>
         <div class="results-list" id="q-list"></div>
       </div>
       <div class="load-more" id="q-more"></div>
@@ -3819,14 +3864,15 @@ window.__BOOT_APP__ = function () {
     const oeil = (pm.tp === 'NLE' && !lastEP) ? null : oeilUrl(x.id);
     const eurlexProp = `https://eur-lex.europa.eu/legal-content/${L_UP}/TXT/?uri=CELEX:${x.com}`;
     const eurlexAct = x.act ? `https://eur-lex.europa.eu/legal-content/${L_UP}/TXT/?uri=CELEX:${x.act}` : null;
+    const eurlexEpAp = x.epAp ? `https://eur-lex.europa.eu/legal-content/${L_UP}/TXT/?uri=CELEX:${encodeURIComponent(x.epAp)}` : '';
     const eurlexNimUrl = x.act ? `https://eur-lex.europa.eu/legal-content/PL/NIM/?uri=CELEX:${encodeURIComponent(x.act)}` : '';
     const ojDate = ev.find(([, c]) => c === 'PUB_OJ')?.[0] || (x.act ? x.ld : '');
     // Live OEIL check confirmed x.d (work_date_document) is the official Commission proposal adoption date (ADP_PROPLEG_byCOM is +1d interinstitutional transmission)
     const propEv = ev.find(([, c]) => c === 'ADP_PROPLEG_byCOM' || c === 'ADP_byCOM');
     const propDate = x.d || (propEv ? propEv[0] : '');
 
-    // P1-1: Step links hold strictly stage-specific primary documents (unique Consilium PDFs, COM/OJ CELEX, HYS).
-    // Generic procedure trackers (Law Tracker, OEIL, EUR-Lex procedure) live in the single card-level "Rejestry procedury" bar!
+    // P1-1 & v6.1: Step links hold stage-specific primary documents (Consilium PDF or honest Public Register ST ref, EP adopted text 5YYYYAP, COM/OJ CELEX, HYS).
+    // Generic trackers (Law Tracker, OEIL, EUR-Lex procedure) serve as non-duplicate fallbacks ONLY on active ('cur') stages that lack a dedicated document yet.
     const inTrilogueOrLater = ['ready_trilogue', 'trilogue', 'agree', 'formal', 'signed', 'adopted_unsigned', 'oj'].includes(eu.phase);
     const pastTrilogue = ['agree', 'formal', 'signed', 'adopted_unsigned', 'oj'].includes(eu.phase);
     const triShareCount = councilShareCount(x.tdoc);
@@ -3834,13 +3880,16 @@ window.__BOOT_APP__ = function () {
     const councilShared = isSharedCouncilDoc(x.cdoc);
     const hasUniqueCouncilPdf = !!(x.cdoc && x.cpdf && !councilShared);
     const hasUniqueTriPdf = !!(x.tdoc && x.tpdf && !triShared && (hasTrilogueAgree || pastTrilogue));
-    const councilDocUrl = hasUniqueCouncilPdf ? consiliumPdfUrl(x.cdoc) : '';
+    const councilRegFallback = (!hasUniqueCouncilPdf && x.cdoc && !councilShared) ? consiliumRegUrl(x.cdoc) : '';
+    const councilDocUrl = hasUniqueCouncilPdf ? consiliumPdfUrl(x.cdoc) : councilRegFallback;
     const councilDocLabel = hasUniqueCouncilPdf
       ? ((pm.tp === 'COD' && (eu.fullCouncilMandate || eu.partCouncilMandate)) ? 'Mandat Rady (PDF)' : 'Dokument Rady (PDF)')
-      : '';
-    // Avoid duplicating exact same Consilium PDF on both Council step and Trilogue step
-    const triLinkUrl = (hasUniqueTriPdf && (!hasUniqueCouncilPdf || x.tdoc !== x.cdoc)) ? consiliumPdfUrl(x.tdoc) : '';
-    const triLinkLabel = triLinkUrl ? 'Tekst poroz. (PDF)' : '';
+      : (councilRegFallback ? `Rejestr Rady (${consiliumShortRef(x.cdoc)})` : '');
+    const triRegFallback = (!hasUniqueTriPdf && x.tdoc && !triShared && (hasTrilogueAgree || pastTrilogue)) ? consiliumRegUrl(x.tdoc) : '';
+    const rawTriUrl = hasUniqueTriPdf ? consiliumPdfUrl(x.tdoc) : triRegFallback;
+    // Avoid duplicating exact same Consilium URL on both Council step and Trilogue step
+    const triLinkUrl = (rawTriUrl && rawTriUrl !== councilDocUrl) ? rawTriUrl : '';
+    const triLinkLabel = triLinkUrl ? (hasUniqueTriPdf ? 'Tekst poroz. (PDF)' : `Rejestr Rady (${consiliumShortRef(x.tdoc)})`) : '';
     const { triCouncilAgr, triEpAgr } = eu;
     const triAgreeMeta = (triCouncilAgr && triEpAgr)
       ? `Rada ${fmt(triCouncilAgr[0])} · PE ${fmt(triEpAgr[0])}`
@@ -3939,8 +3988,9 @@ window.__BOOT_APP__ = function () {
             ? (epStepEv ? evShort(epStepEv[1]) : 'Mandat PE')
             : (eu.epMandateRejected ? 'Mandat odrzucony na plenarnej' : (lastEP ? evShort(lastEP[1]) : 'oczekuje')),
           d: epStepEv ? epStepEv[0] : '',
-          url: '',
-          linkLabel: '',
+          url: eurlexEpAp || '',
+          linkLabel: eurlexEpAp ? 'Tekst przyjęty PE' : '',
+          ext: true,
         },
         {
           idx: 4, n: 'Rada UE',
@@ -4028,8 +4078,9 @@ window.__BOOT_APP__ = function () {
           s: eu.hasEpDecision || hasOJ || hasSigned || councilAdoptEv ? 'done' : (lastEP ? 'cur' : 'pend'),
           meta: lastEP ? evShort(lastEP[1]) : (pm.tp === 'APP' ? 'wymagana zgoda PE' : 'konsultacja (niewiążąca)'),
           d: lastEP ? lastEP[0] : '',
-          url: '',
-          linkLabel: '',
+          url: eurlexEpAp || '',
+          linkLabel: eurlexEpAp ? 'Stanowisko PE' : '',
+          ext: true,
         },
         {
           idx: 4, n: 'Przyjęcie w Radzie UE',
@@ -4060,11 +4111,11 @@ window.__BOOT_APP__ = function () {
       const isAnnualBud = /budżet ogólny|general budget/i.test(`${x.t} ${x.te}`) && !/korygując|amending budget|uruchomieni|mobilisation/i.test(`${x.t} ${x.te}`);
       let bIdx = 1;
       trackEu.push({ idx: bIdx++, n: isAnnualBud ? 'Projekt budżetu KE' : 'Wniosek KE (środki UE)', s: propDate ? 'done' : 'pend', meta: comHuman(x.com), d: propDate, url: eurlexProp, linkLabel: 'Tekst COM', ext: true });
-      trackEu.push({ idx: bIdx++, n: 'Stanowisko Rady UE', s: hasOJ || hasSigned || budCon ? 'done' : (lastCouncil ? 'cur' : 'pend'), meta: budCon ? 'Stanowisko Rady' : 'Rada UE', d: budCon ? budCon[0] : '', url: '', linkLabel: '' });
+      trackEu.push({ idx: bIdx++, n: 'Stanowisko Rady UE', s: hasOJ || hasSigned || budCon ? 'done' : (lastCouncil ? 'cur' : 'pend'), meta: budCon ? 'Stanowisko Rady' : 'Rada UE', d: budCon ? budCon[0] : '', url: councilDocUrl, linkLabel: councilDocLabel, ext: true });
       if (inConciliation || isAnnualBud) {
         trackEu.push({ idx: bIdx++, n: 'Komitet Pojednawczy', s: hasOJ || hasSigned || budSign ? 'done' : (inConciliation ? 'cur' : 'pend'), meta: '21 dni · wspólny projekt PE i Rady', d: '', url: '', linkLabel: '' });
       }
-      trackEu.push({ idx: bIdx++, n: isAnnualBud ? 'Zatwierdzenie i podpis PE' : 'Decyzja PE i Rady', s: hasOJ || hasSigned || budEp ? 'done' : (lastEP ? 'cur' : 'pend'), meta: budSign ? 'Podpis przewodniczącego PE' : (budEp ? 'Zatwierdzenie PE/Rady' : (isAnnualBud ? 'PE i Rada (14 dni)' : 'PE i Rada UE')), d: (budSign || budEp)?.[0] || '', url: '', linkLabel: '' });
+      trackEu.push({ idx: bIdx++, n: isAnnualBud ? 'Zatwierdzenie i podpis PE' : 'Decyzja PE i Rady', s: hasOJ || hasSigned || budEp ? 'done' : (lastEP ? 'cur' : 'pend'), meta: budSign ? 'Podpis przewodniczącego PE' : (budEp ? 'Zatwierdzenie PE/Rady' : (isAnnualBud ? 'PE i Rada (14 dni)' : 'PE i Rada UE')), d: (budSign || budEp)?.[0] || '', url: eurlexEpAp || '', linkLabel: eurlexEpAp ? 'Tekst PE' : '', ext: true });
       trackEu.push({ idx: bIdx++, n: 'Dz.Urz. UE', s: hasOJ ? 'done' : ((eu.phase === 'signed' || eu.phase === 'adopted_unsigned') ? 'cur' : 'pend'), meta: x.act ? actHuman(x.act) : ((eu.phase === 'signed' || eu.phase === 'adopted_unsigned') ? 'czeka na publikację' : (isAnnualBud ? 'Publikacja budżetu' : 'Publikacja decyzji')), d: ojDate, url: eurlexAct || '', linkLabel: eurlexAct ? 'Dz.Urz. UE' : '', ext: true });
       trackEuTitle = isAnnualBud
         ? `Procedura budżetu rocznego UE (BUD · art. 314 TFUE · ${plPlural(trackEu.length, 'etap', 'etapy', 'etapów')})`
@@ -4077,7 +4128,7 @@ window.__BOOT_APP__ = function () {
       let idx = 1;
       trackEu.push({ idx: idx++, n: 'Wniosek KE', s: propDate ? 'done' : 'pend', meta: comHuman(x.com), d: propDate, url: eurlexProp, linkLabel: 'Tekst COM', ext: true });
       if (hasEpInNle) {
-        trackEu.push({ idx: idx++, n: isTreatyConsent ? 'Zgoda PE (art. 218 TFUE)' : 'Zgoda / opinia PE', s: eu.hasEpDecision || hasOJ || hasSigned || councilAdoptEv ? 'done' : 'cur', meta: isTreatyConsent && !eu.hasEpDecision ? 'zgoda PE bez poprawek' : evShort(lastEP[1]), d: lastEP[0], url: '', linkLabel: '' });
+        trackEu.push({ idx: idx++, n: isTreatyConsent ? 'Zgoda PE (art. 218 TFUE)' : 'Zgoda / opinia PE', s: eu.hasEpDecision || hasOJ || hasSigned || councilAdoptEv ? 'done' : 'cur', meta: isTreatyConsent && !eu.hasEpDecision ? 'zgoda PE bez poprawek' : evShort(lastEP[1]), d: lastEP[0], url: eurlexEpAp || '', linkLabel: eurlexEpAp ? 'Stanowisko PE' : '', ext: true });
       }
       trackEu.push({
         idx: idx++, n: 'Prace w Radzie UE',
@@ -4123,6 +4174,29 @@ window.__BOOT_APP__ = function () {
           st.d = '';
         }
       }
+    } else {
+      // v6.1: Ensure zero empty active ('cur') stages on EU track without repeating the same href across steps
+      const usedEuUrls = new Set(trackEu.map(st => st.url).filter(Boolean));
+      const claimEu = u => (u && !usedEuUrls.has(u) ? (usedEuUrls.add(u), u) : '');
+      for (const st of trackEu) {
+        if (st.s !== 'cur' || st.url) continue;
+        if (/Parlament|PE/i.test(st.n)) {
+          const u = claimEu(oeil) || claimEu(procUrl) || claimEu(ltUrl);
+          if (u) { st.url = u; st.linkLabel = u === oeil ? 'Prace w PE (OEIL)' : 'Karta procedury'; st.ext = true; }
+        } else if (/Rada|Radzie/i.test(st.n)) {
+          const u = claimEu(ltUrl) || claimEu(procUrl);
+          if (u) { st.url = u; st.linkLabel = u === ltUrl ? 'Prace w Radzie' : 'Procedura EUR-Lex'; st.ext = true; }
+        } else if (/Trilogi|Pojednawczy/i.test(st.n)) {
+          const u = claimEu(ltUrl) || claimEu(procUrl);
+          if (u) { st.url = u; st.linkLabel = 'Przebieg trilogów'; st.ext = true; }
+        } else if (/Przyjęcie formalne/i.test(st.n)) {
+          const u = claimEu(procUrl) || claimEu(ltUrl) || claimEu(oeil);
+          if (u) { st.url = u; st.linkLabel = u === procUrl ? 'Procedura EUR-Lex' : 'Karta procedury'; st.ext = true; }
+        } else if (/Dz\.Urz\.|Wejście w życie/i.test(st.n)) {
+          const u = claimEu(eurlexAct) || claimEu(ltUrl) || claimEu(procUrl);
+          if (u) { st.url = u; st.linkLabel = u === eurlexAct ? 'Tekst (EUR-Lex)' : 'Status publikacji'; st.ext = true; }
+        }
+      }
     }
 
     // Track 2 (+ parallel Polish sub-tracks when multiple independent Polish implementing processes exist!)
@@ -4150,10 +4224,12 @@ window.__BOOT_APP__ = function () {
       const pingPong = !!(sn && (sn.sen || sn.senBack) && sn.senBack && !senDone);
       const inSen = !!(sn && (sn.inSen || (sn.sen && !sn.senBack && !senDone)));
       const stoppedSj = sj ? sejmStoppedReason(sj, sn) : '';
-      const rawRclUrl = sn?.rclU || wp?.rclU || '';
+      const rawRclUrl = (!sj && !wpIsDone && !wpIsWdw && wp?.rclStageU) ? wp.rclStageU : (sn?.rclU || wp?.rclU || '');
       const rclIsDirect = /\/projekt\/|getIdFromLegislacja/i.test(rawRclUrl);
       const rclUrl = claimUrl(rawRclUrl);
+      const rclLbl = (!sj && !wpIsDone && !wpIsWdw && wp?.rclStageU && rclUrl === wp.rclStageU) ? 'Etap w RCL' : 'Karta RCL';
       const senPrUrl = (sn?.senPr && sejmPrintUrl(sn.senPr)) ? claimUrl(sejmPrintUrl(sn.senPr)) : '';
+      const senActiveUrl = (!senPrUrl && inSen && sj && sn?.t3) ? claimUrl(sejmPassedActUrl(sj.n, sn.t3)) : '';
       const rawPrez = prezTextLink(sj, sn);
       const prezUrl = claimUrl(rawPrez.url);
       const prezLabel = prezUrl ? rawPrez.label : '';
@@ -4169,7 +4245,7 @@ window.__BOOT_APP__ = function () {
       if (!sj && wp && wpKind?.kind === 'reg') {
         const steps = [
           { idx: plStartIdx, n: 'Wykaz RM', s: 'done', meta: wp.n, d: wp.d || '', url: claimUrl('#/wp/' + encodeURIComponent(wp.n)), linkLabel: wp.n },
-          { idx: plStartIdx + 1, n: 'Konsultacje i RCL', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'cur'), meta: wpIsWdw ? 'Wycofany' : (rclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL'), d: '', url: rclUrl, linkLabel: rclUrl ? 'Karta RCL' : '', ext: true },
+          { idx: plStartIdx + 1, n: 'Konsultacje i RCL', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'cur'), meta: wpIsWdw ? 'Wycofany' : (wp.rclStage || (rclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL')), d: '', url: rclUrl, linkLabel: rclUrl ? rclLbl : '', ext: true },
           { idx: plStartIdx + 2, n: 'Przyjęcie przez RM', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'pend'), meta: wpIsDone ? 'Rozporządzenie przyjęte' : (wpIsWdw ? 'Wycofany' : (wp.pl ? 'plan: ' + trunc(wp.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
           { idx: plStartIdx + 3, n: 'Dziennik Ustaw', s: (isDir && x.nim > 0) ? 'done' : (wpIsWdw ? 'na' : (isLate ? 'late' : 'pend')), meta: (isDir && x.nim > 0) ? `Zgłoszenia NIM: ${x.nim}` : (wpIsDone ? 'nr Dz.U. poza Wykazem RM' : (dl ? 'do ' + fmt(dl) : 'po podpisie Prezesa RM')), d: '', url: nimFallbackUrl, linkLabel: nimFallbackUrl ? 'EUR-Lex NIM' : '', ext: true },
         ];
@@ -4209,10 +4285,10 @@ window.__BOOT_APP__ = function () {
         {
           idx: plStartIdx + 1, n: 'Konsultacje i RCL',
           s: (sj && sj.ini !== 'r' && !wp) ? 'na' : (rmDone ? 'done' : (wpIsWdw ? 'na' : (wp ? 'cur' : (isLate ? 'late' : 'pend')))),
-          meta: (sj && sj.ini !== 'r' && !wp) ? 'poza RCL (projekt pozarządowy)' : (sn?.rcl || (wpIsWdw ? 'Wycofany' : (wp ? (rclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL') : ''))),
+          meta: (sj && sj.ini !== 'r' && !wp) ? 'poza RCL (projekt pozarządowy)' : (sn?.rcl || (wpIsWdw ? 'Wycofany' : (wp ? (wp.rclStage || (rclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL')) : ''))),
           d: '',
           url: (sj && sj.ini !== 'r' && !wp) ? '' : rclUrl,
-          linkLabel: ((sj && sj.ini !== 'r' && !wp) || !rclUrl) ? '' : 'Karta RCL',
+          linkLabel: ((sj && sj.ini !== 'r' && !wp) || !rclUrl) ? '' : rclLbl,
           ext: true,
         },
         {
@@ -4236,8 +4312,8 @@ window.__BOOT_APP__ = function () {
           s: (wdwNoBill || stoppedSj) ? 'na' : (pingPong ? 'sen-back' : (senDone ? 'done' : (inSen ? 'cur' : 'pend'))),
           meta: (wdwNoBill || stoppedSj) ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (inSen ? 'W Senacie' : (senDone ? 'Zakończony' : ''))))),
           d: (wdwNoBill || stoppedSj) ? '' : (sn?.sen || ''),
-          url: (wdwNoBill || stoppedSj) ? '' : senPrUrl,
-          linkLabel: (!wdwNoBill && !stoppedSj && senPrUrl) ? 'Uchwała Senatu' : '',
+          url: (wdwNoBill || stoppedSj) ? '' : (senPrUrl || senActiveUrl),
+          linkLabel: (!wdwNoBill && !stoppedSj) ? (senPrUrl ? 'Uchwała Senatu' : (senActiveUrl ? 'Tekst w Senacie' : '')) : '',
           ext: true,
         },
         {
@@ -4323,13 +4399,73 @@ window.__BOOT_APP__ = function () {
 
     const euDocsPrimary = [
       eurlexAct ? { t: `Opublikowany tekst aktu (${actHuman(x.act)})`, m: 'EUR-Lex · Dz.Urz. UE (wersja PL)', u: eurlexAct, b: 'EUR-Lex' } : null,
-      { t: `Wniosek Komisji Europejskiej (${comHuman(x.com)})`, m: 'EUR-Lex · tekst wniosku', u: eurlexProp, b: 'EUR-Lex' },
-      hasUniqueCouncilPdf ? { t: `${councilDocLabel} — ${x.cdoc}`, m: 'Rada UE · plik PDF', u: consiliumPdfUrl(x.cdoc), b: 'PDF' } : null,
-      hasUniqueTriPdf && (!hasUniqueCouncilPdf || x.tdoc !== x.cdoc) ? { t: `Tekst porozumienia — ${x.tdoc}`, m: 'Rada UE · plik PDF', u: consiliumPdfUrl(x.tdoc), b: 'PDF' } : null,
+      eurlexEpAp ? { t: `Tekst przyjęty przez Parlament Europejski (${x.epAp})`, m: `EUR-Lex · rezolucja ustawodawcza PE${x.epApD ? ' · ' + fmt(x.epApD) : ''}`, u: eurlexEpAp, b: 'Tekst PE' } : null,
+      { t: `Wniosek Komisji Europejskiej (${comHuman(x.com)})`, m: 'EUR-Lex · tekst pierwotny wniosku KE', u: eurlexProp, b: 'EUR-Lex' },
+      hasUniqueCouncilPdf ? { t: `${councilDocLabel} — ${x.cdoc}`, m: 'Rada UE · plik PDF', u: consiliumPdfUrl(x.cdoc), b: 'PDF' } : (councilRegFallback ? { t: `Dokument Rady UE w rejestrze publicznym (${x.cdoc})`, m: 'Rejestr Publiczny Rady UE · consilium.europa.eu', u: councilRegFallback, b: 'Rada UE' } : null),
+      hasUniqueTriPdf && (!hasUniqueCouncilPdf || x.tdoc !== x.cdoc) ? { t: `Tekst porozumienia — ${x.tdoc}`, m: 'Rada UE · plik PDF', u: consiliumPdfUrl(x.tdoc), b: 'PDF' } : (triRegFallback && triRegFallback !== councilRegFallback ? { t: `Porozumienie trilogów w rejestrze Rady (${x.tdoc})`, m: 'Rejestr Publiczny Rady UE · consilium.europa.eu', u: triRegFallback, b: 'Rada UE' } : null),
       hys ? { t: `Konsultacje publiczne #${hys.id} (${hys.fb ? hys.fb.toLocaleString('pl-PL') + ' opinii' : 'Have Your Say'})`, m: hys.t, u: hysUrl(hys.id, L_LO), b: 'HYS' } : null,
       ltUrl ? { t: `Karta procedury ${x.id} w EU Law Tracker`, m: 'Oficjalny rejestr międzyinstytucjonalny UE', u: ltUrl, b: 'Rejestr' } : null,
       oeil ? { t: `Karta procedury ${x.id} w OEIL (Parlament UE)`, m: 'Posiedzenia komisji, poprawki i głosowania PE', u: oeil, b: 'OEIL' } : null,
     ].filter(Boolean);
+
+    // Model Dwóch Warstw: „Aktualna treść (najnowsza dostępna wersja)” dla procedury UE
+    const euCurTextCfg = (() => {
+      if (hasOJ && eurlexAct) {
+        return {
+          tone: 'ok',
+          version: `Opublikowany akt w Dzienniku Urzędowym UE (${actHuman(x.act)})`,
+          date: ojDate,
+          note: isReg ? 'Rozporządzenie obowiązuje bezpośrednio w Polsce — sprawdź datę stosowania poniżej.' : (isDir ? 'Dyrektywa wymaga wdrożenia w Polsce w terminie transpozycji.' : ''),
+          links: [
+            { url: eurlexAct, label: 'Tekst w Dz.Urz. UE (PL)', primary: true },
+            (isDir && eurlexNimUrl) ? { url: eurlexNimUrl, label: 'Zgłoszenia PL (NIM)' } : null,
+          ],
+        };
+      }
+      if (eurlexEpAp) {
+        return {
+          version: `Tekst przyjęty przez Parlament Europejski (${x.epAp})`,
+          date: x.epApD || lastFormal?.[0] || '',
+          note: hasSigned ? 'Akt podpisany przez PE i Radę — oczekuje na numer i publikację w Dz.Urz. UE.' : 'Najnowsza przyjęta wersja tekstu z głosowania plenarnego PE w EUR-Lex.',
+          links: [
+            { url: eurlexEpAp, label: 'Tekst przyjęty PE (PL)', primary: true },
+            triLinkUrl ? { url: triLinkUrl, label: triLinkLabel } : { url: eurlexProp, label: 'Wniosek pierwotny (COM)' },
+          ],
+        };
+      }
+      if (triLinkUrl) {
+        return {
+          tone: 'warn',
+          version: `Porozumienie wstępne trilogów (${x.tdoc})`,
+          date: triAgreeDate,
+          note: 'Uzgodniony tekst po trilogach — przed formalnym głosowaniem lub publikacją w Dz.Urz. UE.',
+          links: [
+            { url: triLinkUrl, label: triLinkLabel, primary: true },
+            { url: eurlexProp, label: 'Wniosek pierwotny (COM)' },
+          ],
+        };
+      }
+      if (councilDocUrl) {
+        return {
+          version: `${councilDocLabel || 'Stanowisko Rady UE'} (${x.cdoc})`,
+          date: lastCouncil?.[0] || '',
+          note: 'Stanowisko / mandat Rady UE względem pierwotnego wniosku Komisji Europejskiej.',
+          links: [
+            { url: councilDocUrl, label: councilDocLabel, primary: true },
+            { url: eurlexProp, label: 'Wniosek pierwotny (COM)' },
+          ],
+        };
+      }
+      return {
+        version: `Wniosek Komisji Europejskiej — wersja pierwotna (${comHuman(x.com)})`,
+        date: propDate,
+        note: 'Najnowszy pełny skonsolidowany tekst projektu dostępny obecnie w EUR-Lex.',
+        links: [
+          { url: eurlexProp, label: 'Tekst wniosku COM (PL)', primary: true },
+          oeil ? { url: oeil, label: 'Prace w PE (OEIL)' } : null,
+        ],
+      };
+    })();
 
     const secTotalCnt = secActs.length + linkedComit.length;
 
@@ -4363,6 +4499,7 @@ window.__BOOT_APP__ = function () {
               },
             ],
           })}
+          ${renderCurrentTextBar({ id: 'eu-curtext', ...euCurTextCfg })}
           ${renderSignalsForUid(uid)}
         </section>
 
@@ -4427,7 +4564,7 @@ window.__BOOT_APP__ = function () {
           <div class="ed-sec-head">
             <div class="ed-sec-title"><h2>Dokumenty${secTotalCnt ? ` i akty wykonawcze (${secTotalCnt})` : ''}</h2></div>
           </div>
-          <div class="doc-list">
+          <div class="doc-list" id="eu-docs-list">
             ${euDocsPrimary.map(doc => `<a class="doc-item" href="${esc(doc.u)}" target="_blank" rel="noopener">
               <div><div class="doc-item-t">${esc(doc.t)}</div><div class="doc-item-m">${esc(doc.m)}</div></div>
               <span class="doc-ext-tag">${esc(doc.b)} ${ICO_EXT}</span>
@@ -4599,7 +4736,8 @@ window.__BOOT_APP__ = function () {
       const scrEndIso = isUrgentPub ? addMonthsIso(dAdp || pastDate, parseScrutinyMonths(s.sc)) : '';
       const urgentScrutinyActive = !!(isUrgentPub && !scrFinEv && (!scrEndIso || scrEndIso > TODAY));
       const notYetAdopted = isPlanned || (!isPublished && !isObjected && !isScrutiny && !dAdp && s.st !== 'SCRUTINY_FINISHED');
-      const fbOpen = !!(dFb && notYetAdopted && diffDays(dFb, TODAY) >= 0 && diffDays(dFb, TODAY) <= 28);
+      const hasOpenHys = !!(s.hysU && (!s.hysEnd || s.hysEnd >= TODAY) && notYetAdopted);
+      const fbOpen = !!(hasOpenHys || (dFb && notYetAdopted && diffDays(dFb, TODAY) >= 0 && diffDays(dFb, TODAY) <= 35));
 
       steps.push(
         {
@@ -4614,10 +4752,11 @@ window.__BOOT_APP__ = function () {
         {
           idx: 2, n: 'Konsultacje (4 tyg.)',
           s: fbOpen ? 'cur' : (dFb ? 'done' : (notYetAdopted ? 'pend' : 'na')),
-          meta: fbOpen ? 'Trwają konsultacje (Have Your Say)' : (dFb ? 'Have Your Say' : (isUrgentPub ? 'tryb pilny (wyłączenie)' : (notYetAdopted ? 'przed przyjęciem' : 'brak wpisu / wyłączenie'))),
+          meta: fbOpen ? (s.hysEnd ? `Trwają konsultacje do ${fmt(s.hysEnd)}` : 'Trwają konsultacje (Have Your Say)') : (dFb ? 'Have Your Say' : (isUrgentPub ? 'tryb pilny (wyłączenie)' : (notYetAdopted ? 'przed przyjęciem' : 'brak wpisu / wyłączenie'))),
           d: dFb,
-          url: '',
-          linkLabel: '',
+          url: s.hysU || '',
+          linkLabel: s.hysU ? 'Projekt w Have Your Say' : '',
+          ext: true,
         },
         {
           idx: 3, n: 'Przyjęcie przez KE',
@@ -4797,7 +4936,27 @@ window.__BOOT_APP__ = function () {
           : 'Procedura sprawdzająca (art. 5 rozporządzenia 182/2011): przy pozytywnej opinii komitetu KE przyjmuje akt; przy braku opinii (no opinion) KE co do zasady może go przyjąć (z wyjątkami z art. 5 ust. 4 — m.in. podatki, usługi finansowe, zdrowie/bezpieczeństwo — które kieruje się do Komitetu Odwoławczego z art. 6); opinia negatywna blokuje przyjęcie bez zmiany projektu lub odwołania.');
     }
 
+    // v6.1: Ensure zero empty active ('cur') stages on secondary-act tracks without duplicating hrefs across steps
+    const usedSecUrls = new Set(steps.map(st => st.url).filter(Boolean));
+    const claimSec = u => (u && !usedSecUrls.has(u) ? (usedSecUrls.add(u), u) : '');
+    const revs = s.revs || [];
+    const latestRevU = revs.length ? (revs[revs.length - 1]?.u || '') : '';
+    for (const stStep of steps) {
+      if (stStep.s !== 'cur' || stStep.url) continue;
+      if (/Konsultacje/i.test(stStep.n) && s.hysU) {
+        const u = claimSec(s.hysU);
+        if (u) { stStep.url = u; stStep.linkLabel = 'Projekt w Have Your Say'; stStep.ext = true; continue; }
+      }
+      const u = claimSec(regUrl) || claimSec(latestRevU) || claimSec(s.u) || claimSec(eurlexUrl) || claimSec(safeBaseCelexUrl);
+      if (u) {
+        stStep.url = u;
+        stStep.linkLabel = u === regUrl ? 'Karta RegDel' : (u === eurlexUrl ? 'Dz.Urz. UE' : (u === safeBaseCelexUrl ? 'Akt bazowy' : 'Karta w Rejestrze'));
+        stStep.ext = true;
+      }
+    }
+
     const secRegBarHtml = renderRegistryBar([
+      s.hysU ? { url: s.hysU, label: `Have Your Say #${s.hysId || ''}`.trim() } : null,
       regUrl ? { url: regUrl, label: `Rejestr RegDel #${s.regId}` } : null,
       s.u ? { url: s.u, label: 'Rejestr Komitologii' } : null,
       eurlexUrl ? { url: eurlexUrl, label: 'EUR-Lex (Dz.Urz. UE)' } : null,
@@ -4815,11 +4974,60 @@ window.__BOOT_APP__ = function () {
     const docIdPart = s.cc || s.c;
     const regSuffix = (s.regId && !new RegExp(`regdel\\s*#?${s.regId}`, 'i').test(docIdPart || '')) ? ` · REGDEL #${s.regId}` : '';
 
-    const revs = s.revs || [];
     const annexes = s.annexes || [];
     const siblings = (s.isComit && s.base && s.base.length > 25)
       ? comitNormalized.filter(o => o.id !== s.id && o.cm === s.cm && o.base.slice(0, 60) === s.base.slice(0, 60)).slice(0, 5)
       : [];
+
+    const secCurTextCfg = (() => {
+      if (isPublished && eurlexUrl) {
+        return {
+          tone: 'ok',
+          version: `Opublikowany tekst w Dzienniku Urzędowym UE (${actHuman(s.c)})`,
+          date: pastDate,
+          links: [
+            { url: eurlexUrl, label: 'Tekst w Dz.Urz. UE (PL)', primary: true },
+            regUrl ? { url: regUrl, label: `Karta RegDel #${s.regId}` } : null,
+          ],
+        };
+      }
+      if (s.hysU) {
+        return {
+          tone: 'warn',
+          version: `Projekt aktu w konsultacjach publicznych Have Your Say${s.hysId ? ' (#' + s.hysId + ')' : ''}`,
+          date: evDate(/DA_PUBLIC_FEEDBACK/) || pastDate,
+          note: s.hysEnd ? `Konsultacje otwarte do ${fmt(s.hysEnd)} — pełny projekt aktu i załączniki dostępne w karcie Have Your Say.` : 'Pełny projekt aktu i załączniki dostępne w karcie Have Your Say.',
+          links: [
+            { url: s.hysU, label: 'Projekt w Have Your Say', primary: true },
+            regUrl ? { url: regUrl, label: `Karta RegDel #${s.regId}` } : null,
+          ],
+        };
+      }
+      if (s.isComit && (latestRevU || s.u)) {
+        const latestRev = revs.length ? revs[revs.length - 1] : null;
+        return {
+          version: latestRev ? `Najnowsza rewizja projektu w komitecie (${latestRev.doc})` : `Projekt aktu wykonawczego w Rejestrze Komitologii (${s.c})`,
+          date: latestRev?.d || pastDate,
+          note: s.cm ? `Komitet ${s.cm} · ${comitOpPl(s.op, s.pt, s.stTxt)}.` : '',
+          links: [
+            { url: latestRevU || s.u, label: 'Otwórz w Rejestrze Komitologii', primary: true },
+            (s.u && latestRevU && latestRevU !== s.u) ? { url: s.u, label: 'Karta główna projektu' } : null,
+          ],
+        };
+      }
+      if (regUrl) {
+        return {
+          version: `Dokumentacja i projekty aktu w rejestrze RegDel (#${s.regId})`,
+          date: pastDate || planDate,
+          note: isScrutiny ? 'Akt przyjęty przez KE — trwa okres kontroli (prawa sprzeciwu) PE i Rady UE.' : 'Projekt w przygotowaniu w rejestrze aktów delegowanych KE.',
+          links: [
+            { url: regUrl, label: `Karta RegDel #${s.regId}`, primary: true },
+            baseCelexUrl ? { url: baseCelexUrl, label: `Akt bazowy (${s.base})` } : null,
+          ],
+        };
+      }
+      return { version: '', links: [] };
+    })();
 
     return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Akty Poziomu 2', href: '#/projekty?scope=sec' }, { label: docIdPart }])}
@@ -4853,6 +5061,7 @@ window.__BOOT_APP__ = function () {
               },
             ],
           })}
+          ${renderCurrentTextBar(secCurTextCfg)}
         </section>
 
         ${renderPathSection({
@@ -4926,6 +5135,10 @@ window.__BOOT_APP__ = function () {
             <div class="ed-sec-title"><h2>Dokumenty</h2></div>
           </div>
           <div class="doc-list">
+            ${s.hysU ? `<a class="doc-item" href="${esc(s.hysU)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Projekt aktu w konsultacjach Have Your Say${s.hysId ? ' (#' + s.hysId + ')' : ''}</div><div class="doc-item-m">${s.hysEnd ? 'Otwarte konsultacje do ' + fmt(s.hysEnd) : 'Komisja Europejska · Have Your Say'}</div></div>
+              <span class="doc-ext-tag">HYS ${ICO_EXT}</span>
+            </a>` : ''}
             ${regUrl ? `<a class="doc-item" href="${esc(regUrl)}" target="_blank" rel="noopener">
               <div><div class="doc-item-t">Rejestr Aktów Delegowanych (RegDel #${s.regId})</div><div class="doc-item-m">KE · PE · Rada UE</div></div>
               <span class="doc-ext-tag">RegDel ${ICO_EXT}</span>
@@ -4969,11 +5182,47 @@ window.__BOOT_APP__ = function () {
 
   /* Enhanced Live HowTheyVote card rendered in right sidebar: 27 EU Member States grid + Poland highlight + EP groups */
   const voteCache = new Map();
+  function injectEpDoceoLink(procId, ref, refUrl, dt) {
+    if (!ref || !refUrl) return;
+    const rec = euById.get(procId);
+    const docsEl = $('#eu-docs-list');
+    if (docsEl && !docsEl.querySelector(`a[href="${refUrl}"]`)) {
+      const a = document.createElement('a');
+      a.className = 'doc-item';
+      a.href = refUrl;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.innerHTML = `<div><div class="doc-item-t">Sprawozdanie Parlamentu Europejskiego (${esc(ref)})</div><div class="doc-item-m">Europarl Doceo · tekst sprawozdania komisji / PE (PL)${dt ? ' · ' + fmt(dt) : ''}</div></div><span class="doc-ext-tag">Europarl ${ICO_EXT}</span>`;
+      docsEl.prepend(a);
+    }
+    const ctEl = $('#eu-curtext');
+    if (ctEl && rec && !rec.act && !rec.epAp && !ctEl.querySelector(`a[href="${refUrl}"]`)) {
+      const linksWrap = ctEl.querySelector('.curtext-links');
+      if (linksWrap) {
+        const btn = document.createElement('a');
+        btn.className = 'curtext-btn';
+        btn.href = refUrl;
+        btn.target = '_blank';
+        btn.rel = 'noopener';
+        btn.innerHTML = `Sprawozdanie PE (${esc(ref)}) ${ICO_EXT}`;
+        linksWrap.appendChild(btn);
+      }
+    }
+  }
   async function loadLiveVotesSidebar(procId) {
     const mySeq = routeSeq;
     const slot = $('#eu-side-vote');
     if (!slot) return;
-    if (voteCache.has(procId)) { slot.innerHTML = voteCache.get(procId); return; }
+    if (voteCache.has(procId)) {
+      const cached = voteCache.get(procId);
+      if (cached && typeof cached === 'object') {
+        slot.innerHTML = cached.html || '';
+        if (cached.ref && cached.refUrl) injectEpDoceoLink(procId, cached.ref, cached.refUrl, cached.dt);
+      } else {
+        slot.innerHTML = cached || '';
+      }
+      return;
+    }
     const q = procId.replace(/\/([A-Z]+)$/, '($1)');
     try {
       const r1 = await fetchTimeout(`https://howtheyvote.eu/api/votes?q=${encodeURIComponent(q)}&page_size=5`, 7000);
@@ -4981,11 +5230,15 @@ window.__BOOT_APP__ = function () {
       const j1 = await r1.json();
       if (mySeq !== routeSeq) return;
       const main = (j1.results || []).find(v => v.is_main) || (j1.results || [])[0];
-      if (!main) { voteCache.set(procId, ''); return; }
+      if (!main) { voteCache.set(procId, { html: '' }); return; }
       const r2 = await fetchTimeout(`https://howtheyvote.eu/api/votes/${main.id}`, 7000);
       if (mySeq !== routeSeq || !r2.ok) return;
       const d = await r2.json();
       if (mySeq !== routeSeq) return;
+
+      const ref = String(main.reference || d.reference || '').trim();
+      const refUrl = epDoceoUrl(ref);
+      const voteDt = (d.timestamp || '').slice(0, 10);
 
       // Overall Parliament totals
       const allTot = d.stats?.total || { FOR: 0, AGAINST: 0, ABSTENTION: 0, DID_NOT_VOTE: 0 };
@@ -5074,7 +5327,7 @@ window.__BOOT_APP__ = function () {
       const useTotal = (allTot.FOR + allTot.AGAINST + allTot.ABSTENTION) > 0;
       const html = renderVoteCardHTML({
         title: useTotal ? `Głosowanie w PE (27 państw)` : `Głosowanie w PE (Polska · ${pl.length})`,
-        date: (d.timestamp || '').slice(0, 10),
+        date: voteDt,
         yes: useTotal ? allTot.FOR : plTot.FOR,
         no: useTotal ? allTot.AGAINST : plTot.AGAINST,
         abstain: useTotal ? allTot.ABSTENTION : plTot.ABSTENTION,
@@ -5082,9 +5335,10 @@ window.__BOOT_APP__ = function () {
         extUrl: `https://howtheyvote.eu/votes/${d.id}`, extLabel: 'HowTheyVote',
         detailsHtml: countryGridHtml + partiesHtml + groupsHtml,
       });
-      voteCache.set(procId, html);
+      voteCache.set(procId, { html, ref, refUrl, dt: voteDt });
       const curSlot = $('#eu-side-vote');
       if (curSlot) curSlot.innerHTML = html;
+      if (ref && refUrl) injectEpDoceoLink(procId, ref, refUrl, voteDt);
     } catch { /* quietly omit if offline */ }
   }
 
@@ -5101,23 +5355,25 @@ window.__BOOT_APP__ = function () {
 
     if (!pk.isBill) {
       // Non-bill Sejm matters (uchwała, informacja, lista kandydatów, sprawozdanie, wniosek)
-      // P1-1: Generic PrzebiegProc.xsp lives in card-level "Rejestry procedury" bar; steps hold only primary documents!
       const isUchwala = (x.typ || '').toLowerCase().includes('uchwał') || /^uchwała sejmu\b/i.test(x.t || '');
       const hasSenMp = !!(sn?.senEli && /^(DU|MP)\/\d{4}\/\d+$/i.test(sn.senEli));
       const senMpUrl = hasSenMp ? dzuUrl(sn.senEli) : '';
+      const step2State = stopped ? 'na' : (x.p || hasDU ? 'done' : 'cur');
       const steps = [
         { idx: 1, n: ini.step1, s: 'done', meta: printUrl ? `Druk ${x.n}` : `Sprawa ${x.n}`, d: x.d, url: printUrl || '', linkLabel: printUrl ? `Druk ${x.n}` : '', ext: true },
-        { idx: 2, n: isUchwala ? 'Uchwała Sejmu' : 'Rozpatrzenie w Sejmie', s: stopped ? 'na' : (x.p || hasDU ? 'done' : 'cur'), meta: stopped || (x.p || hasDU ? (isUchwala ? 'Uchwała podjęta' : 'Zakończono') : 'Prace w Sejmie'), d: x.cd || sn?.ld || '', url: '', linkLabel: '' },
+        { idx: 2, n: isUchwala ? 'Uchwała Sejmu' : 'Rozpatrzenie w Sejmie', s: step2State, meta: stopped || (x.p || hasDU ? (isUchwala ? 'Uchwała podjęta' : 'Zakończono') : 'Prace w Sejmie'), d: x.cd || sn?.ld || '', url: step2State === 'cur' ? sejmUrl : '', linkLabel: step2State === 'cur' ? 'Przebieg i druki' : '', ext: true },
       ];
       if (pk.needsSenConsent) {
         const senConsentDone = hasSenMp || hasDU;
+        const senStepState = stopped ? 'na' : (senConsentDone ? 'done' : (x.p ? 'cur' : 'pend'));
+        const senFallbackUrl = (senStepState === 'cur' && !senMpUrl && step2State !== 'cur') ? sejmUrl : '';
         steps.push({
           idx: steps.length + 1, n: 'Zgoda Senatu',
-          s: stopped ? 'na' : (senConsentDone ? 'done' : (x.p ? 'cur' : 'pend')),
+          s: senStepState,
           meta: stopped ? 'nie dotyczy' : (hasSenMp ? `Zgoda wyrażona (${sn.senDu})` : (hasDU ? 'Zakończone (ogłoszono)' : 'wymagana zgoda Senatu RP')),
           d: stopped ? '' : (sn?.senProm || x.prom || ''),
-          url: (!stopped && senMpUrl) ? senMpUrl : '',
-          linkLabel: (!stopped && senMpUrl) ? 'Uchwała Senatu (M.P.)' : '',
+          url: (!stopped && (senMpUrl || senFallbackUrl)) ? (senMpUrl || senFallbackUrl) : '',
+          linkLabel: (!stopped && senMpUrl) ? 'Uchwała Senatu (M.P.)' : (senFallbackUrl ? 'Przebieg sprawy' : ''),
           ext: true,
         });
       }
@@ -5146,34 +5402,40 @@ window.__BOOT_APP__ = function () {
     const inSen = !stopped && !!(sn?.inSen || (hasSen && !hasSenBack && !senDone));
     const prezDone = !!(sn?.prez || hasDU);
     const senRejected = /odrzucił/i.test(senPos);
+    const senAmended = sejmHasAcceptedSenAmendments(sn, hasDU);
     const passedActUrl = sn?.t3 ? sejmPassedActUrl(x.n, sn.t3) : '';
-    const pLink = prezTextLink(x, sn, { allowT3: !passedActUrl });
+    const repPrintUrl = (sn?.repPr && String(sn.repPr) !== String(x.n)) ? sejmPrintUrl(sn.repPr) : '';
+    const senRepPrintUrl = (sn?.senRepPr && String(sn.senRepPr) !== String(x.n)) ? sejmPrintUrl(sn.senRepPr) : '';
     const rawSenPrintUrl = sn?.senPr ? sejmPrintUrl(sn.senPr) : '';
     const senPrintUrl = (rawSenPrintUrl && rawSenPrintUrl !== printUrl) ? rawSenPrintUrl : '';
+    // Keep t3 on Prezydent (when no Senate amendments and not yet in Dz.U.) OR on Senat (when currently inSen), moving Sejm to CommitteeReport so zero duplicate hrefs occur!
+    const prezUsesT3 = !stopped && !hasDU && !vetoDate && !tkPre && !senAmended && (prezDone || sn?.toPrez || senDone) && !!passedActUrl;
+    const senUsesT3 = !stopped && inSen && !senPrintUrl && !!passedActUrl;
+    const pLink = prezTextLink(x, sn, { allowT3: prezUsesT3 || !passedActUrl });
     const sejmPassDate = sn?.d3 || (!hasSen && !senDone && !vetoDate && !tkPre ? (x.cd || sn?.ld || x.d) : x.d);
     const eifFuture = !!(x.eif && x.eif > TODAY);
-    const rawRclUrl = sn?.rclU || linkedWp?.rclU || (linkedWp ? rclSearchUrl(linkedWp.n) : '');
-    const rclIsDirect = /\/projekt\/|getIdFromLegislacja/i.test(rawRclUrl);
+    const rawRclUrl = sn?.rclU || linkedWp?.rclU || '';
+    const isRatNoWpRcl = !!(isGov && pk.isRatification && !linkedWp && !sn?.rcl && !rawRclUrl);
 
     const steps = [];
     if (isGov) {
       steps.push({
-        idx: 1, n: 'Wykaz RM', s: 'done',
-        meta: linkedWp ? linkedWp.n : 'Projekt rządu',
-        d: linkedWp?.d || '',
-        url: linkedWp ? '#/wp/' + encodeURIComponent(linkedWp.n) : '',
-        linkLabel: linkedWp ? linkedWp.n : '',
+        idx: 1, n: 'Wykaz RM', s: isRatNoWpRcl ? 'na' : 'done',
+        meta: isRatNoWpRcl ? 'poza WPLiP (ratyfikacja)' : (linkedWp ? linkedWp.n : 'Projekt rządu'),
+        d: isRatNoWpRcl ? '' : (linkedWp?.d || ''),
+        url: (!isRatNoWpRcl && linkedWp) ? '#/wp/' + encodeURIComponent(linkedWp.n) : '',
+        linkLabel: (!isRatNoWpRcl && linkedWp) ? linkedWp.n : '',
       });
       steps.push({
-        idx: 2, n: 'Konsultacje i RCL', s: 'done',
-        meta: sn?.rcl || 'RCL',
-        url: rawRclUrl,
-        linkLabel: rawRclUrl ? (rclIsDirect ? 'Karta RCL' : 'Szukaj w RCL') : '',
+        idx: 2, n: 'Konsultacje i RCL', s: isRatNoWpRcl ? 'na' : 'done',
+        meta: isRatNoWpRcl ? 'poza RCL (ratyfikacja)' : (sn?.rcl || 'RCL'),
+        url: isRatNoWpRcl ? '' : rawRclUrl,
+        linkLabel: (!isRatNoWpRcl && rawRclUrl) ? 'Karta RCL' : '',
         ext: true,
       });
       steps.push({
         idx: 3, n: 'Przyjęcie przez RM', s: 'done',
-        meta: 'Projekt skierowany do Sejmu',
+        meta: isRatNoWpRcl ? 'Wniosek ratyfikacyjny RM' : 'Projekt skierowany do Sejmu',
         d: x.d || '',
         url: printUrl || '',
         linkLabel: printUrl ? `Druk ${x.n}` : '',
@@ -5200,9 +5462,32 @@ window.__BOOT_APP__ = function () {
           ? ((sn?.toPrez || senDone) ? 'Podpis 7 dni (tryb pilny · art. 123)' : 'termin 7 dni (art. 123)')
           : (sn?.toPrez || (senDone && !prezDone) ? 'Czeka na podpis (21 dni)' : 'oczekuje')));
 
+    const sejmStepState = stopped ? 'na' : ((pingPong || vetoActive) ? 'amend' : (hasSen || inSen || senDone || x.p ? 'done' : 'cur'));
+    let sejmStepUrl = '';
+    let sejmStepLbl = '';
+    if (!stopped) {
+      if (vetoActive) {
+        const vetoRepUrl = sn?.vetoRepPr ? sejmPrintUrl(sn.vetoRepPr) : '';
+        if (vetoRepUrl) { sejmStepUrl = vetoRepUrl; sejmStepLbl = `Komisja · Druk ${sn.vetoRepPr}`; }
+        else if (passedActUrl) { sejmStepUrl = passedActUrl; sejmStepLbl = 'Po III czyt.'; }
+        else { sejmStepUrl = sejmUrl; sejmStepLbl = 'Przebieg i druki'; }
+      } else if (pingPong) {
+        if (senRepPrintUrl) { sejmStepUrl = senRepPrintUrl; sejmStepLbl = `Komisja · Druk ${sn.senRepPr}`; }
+        else if (passedActUrl) { sejmStepUrl = passedActUrl; sejmStepLbl = 'Po III czyt.'; }
+        else { sejmStepUrl = sejmUrl; sejmStepLbl = 'Przebieg i druki'; }
+      } else if (sejmStepState === 'cur') {
+        if (repPrintUrl) { sejmStepUrl = repPrintUrl; sejmStepLbl = `Sprawozdanie · Druk ${sn.repPr}`; }
+        else { sejmStepUrl = sejmUrl; sejmStepLbl = 'Przebieg i druki'; }
+      } else if (senUsesT3 || prezUsesT3) {
+        if (repPrintUrl) { sejmStepUrl = repPrintUrl; sejmStepLbl = `Komisja · Druk ${sn.repPr}`; }
+      } else if (passedActUrl) {
+        sejmStepUrl = passedActUrl; sejmStepLbl = 'Po III czyt.';
+      }
+    }
+
     steps.push({
       idx: b + 1, n: 'Sejm',
-      s: stopped ? 'na' : ((pingPong || vetoActive) ? 'amend' : (hasSen || inSen || senDone || x.p ? 'done' : 'cur')),
+      s: sejmStepState,
       meta: stopped || (vetoActive
         ? (vetoRes === 'committee_ready' ? 'Weto w Sejmie · sprawozdanie komisji' : 'Rozpatrzenie weta (większość 3/5)')
         : (pingPong
@@ -5211,10 +5496,13 @@ window.__BOOT_APP__ = function () {
             ? (isConstChange ? 'Uchwalona (większość 2/3)' : 'Uchwalona (III czyt.)')
             : (isConstChange ? 'Wymagana większość 2/3 (art. 235)' : (isCode ? 'Tryb kodeksowy (art. 87–95 Reg. Sejmu)' : 'Prace w Sejmie'))))),
       d: vetoActive ? (sn?.veto || sejmPassDate) : sejmPassDate,
-      url: (!stopped && passedActUrl) ? passedActUrl : '',
-      linkLabel: (!stopped && passedActUrl) ? 'Po III czyt.' : '',
+      url: sejmStepUrl,
+      linkLabel: sejmStepLbl,
       ext: true,
     });
+
+    const senStepUrl = stopped ? '' : (senPrintUrl || (senUsesT3 ? passedActUrl : (inSen && sejmStepUrl !== sejmUrl ? sejmUrl : '')));
+    const senStepLbl = stopped ? '' : (senPrintUrl ? 'Uchwała Senatu' : (senUsesT3 ? 'Tekst w Senacie' : (senStepUrl ? 'Przebieg w Senacie' : '')));
     steps.push({
       idx: b + 2, n: 'Senat',
       s: stopped ? 'na' : (pingPong ? 'sen-back' : (senDone ? 'done' : (inSen ? 'cur' : 'pend'))),
@@ -5222,14 +5510,19 @@ window.__BOOT_APP__ = function () {
         ? (senRejected ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki')
         : (hasSenBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(senPos) ? 'Bez poprawek' : (inSen ? 'W Senacie' : (senDone ? 'Zakończony' : senWaitMeta))))),
       d: stopped ? '' : (sn?.sen || ''),
-      url: stopped ? '' : senPrintUrl,
-      linkLabel: (!stopped && senPrintUrl) ? 'Uchwała Senatu' : '',
+      url: senStepUrl,
+      linkLabel: senStepLbl,
       ext: true,
     });
-    const safePrezUrl = (pLink.url && pLink.url !== printUrl && pLink.url !== senPrintUrl && pLink.url !== passedActUrl && pLink.url !== dzuPage) ? pLink.url : '';
+
+    const prezStepState = stopped ? 'na' : ((vetoFallen || vetoActive || tkPre) ? 'late' : (prezDone ? 'done' : ((vetoOverridden || (senDone && !prezDone)) ? 'cur' : 'pend')));
+    const safePrezUrl = (pLink.url && pLink.url !== printUrl && pLink.url !== senPrintUrl && pLink.url !== sejmStepUrl && pLink.url !== senStepUrl && pLink.url !== dzuPage) ? pLink.url : '';
+    const prezFallbackUrl = (!safePrezUrl && prezStepState === 'cur' && sejmStepUrl !== sejmUrl && senStepUrl !== sejmUrl) ? sejmUrl : '';
+    const finalPrezUrl = (!stopped && (prezDone || sn?.toPrez || vetoDate || tkPre || senDone)) ? (safePrezUrl || prezFallbackUrl) : '';
+    const finalPrezLbl = finalPrezUrl ? (safePrezUrl ? pLink.label : 'Przebieg procesu') : '';
     steps.push({
       idx: b + 3, n: 'Prezydent',
-      s: stopped ? 'na' : ((vetoFallen || vetoActive || tkPre) ? 'late' : (prezDone ? 'done' : ((vetoOverridden || (senDone && !prezDone)) ? 'cur' : 'pend'))),
+      s: prezStepState,
       meta: stopped ? 'nie dotyczy' : (vetoFallen
         ? 'Weto (Sejm nie odrzucił)'
         : (vetoActive
@@ -5240,8 +5533,8 @@ window.__BOOT_APP__ = function () {
               ? 'Skierowana do TK (art. 122 ust. 3)'
               : (prezDone ? (tkPost ? 'Podpisana · TK następcza' : 'Podpisana') : prezWaitMeta))))),
       d: stopped ? '' : (vetoDate || (tkPre ? sn.tk : '') || sn?.prez || sn?.toPrez || ''),
-      url: (!stopped && (prezDone || sn?.toPrez || vetoDate || tkPre || senDone)) ? safePrezUrl : '',
-      linkLabel: (!stopped && safePrezUrl && (prezDone || sn?.toPrez || vetoDate || tkPre || senDone)) ? pLink.label : '',
+      url: finalPrezUrl,
+      linkLabel: finalPrezLbl,
       ext: true,
     });
     steps.push({
@@ -5258,6 +5551,115 @@ window.__BOOT_APP__ = function () {
       ext: true,
     });
     return { pingPong, vetoActive, vetoFallen, tkPre, stopped, steps };
+  }
+
+  function buildSejmCurrentText({ x, sn, pk, built, sejmUrl, printUrl, dzuPage, dzuPdf }) {
+    const isMP = !!(x.eli && x.eli.startsWith('MP/'));
+    const hasBillDU = !!(x.eli && /^DU\//i.test(x.eli));
+    const hasDU = pk.isBill ? hasBillDU : !!(x.du);
+    const pubLoc = isMP ? 'Monitorze Polskim' : 'Dzienniku Ustaw';
+    const pubShort = isMP ? 'M.P.' : 'Dz.U.';
+    const passedActUrl = sn?.t3 ? sejmPassedActUrl(x.n, sn.t3) : '';
+    const senPrUrl = sn?.senPr ? sejmPrintUrl(sn.senPr) : '';
+    const senRepUrl = sn?.senRepPr ? sejmPrintUrl(sn.senRepPr) : '';
+    const repUrl = (sn?.repPr && String(sn.repPr) !== String(x.n)) ? sejmPrintUrl(sn.repPr) : '';
+    const vetoPrUrl = sn?.vetoPr ? sejmPrintUrl(sn.vetoPr) : '';
+    const vetoRepUrl = sn?.vetoRepPr ? sejmPrintUrl(sn.vetoRepPr) : '';
+    const senAmended = sejmHasAcceptedSenAmendments(sn, hasDU);
+    const senDone = !!(sn?.senDone || sn?.toPrez || sn?.prez || sn?.veto || built.tkPre || hasDU);
+    const inSen = !built.stopped && !!(sn?.inSen || (sn?.sen && !sn?.senBack && !senDone));
+
+    if (hasDU && (dzuPage || dzuPdf)) {
+      return {
+        tone: 'ok',
+        version: `Ogłoszony tekst w ${pubLoc} (${x.du})`,
+        date: x.prom || '',
+        note: x.eif ? (x.eif > TODAY ? `Wejście w życie: ${fmt(x.eif)} (vacatio legis).` : `Obowiązuje od ${fmt(x.eif)}.`) : '',
+        links: [
+          dzuPage ? { url: dzuPage, label: `${pubShort} — tekst oficjalny`, primary: true } : null,
+          dzuPdf ? { url: dzuPdf, label: `Plik PDF (${pubShort})` } : null,
+        ],
+      };
+    }
+    if (pk.isBill && (built.vetoActive || built.vetoFallen)) {
+      return {
+        tone: 'warn',
+        version: built.vetoFallen ? 'Ustawa zawetowana (weto podtrzymane przez Sejm)' : `Weto Prezydenta RP${sn?.vetoPr ? ' (Druk ' + sn.vetoPr + ')' : ''}`,
+        date: sn?.veto || '',
+        note: built.vetoFallen ? 'Sejm nie odrzucił weta większością 3/5 — ustawa nie wchodzi w życie.' : 'Sejm może odrzucić weto Prezydenta większością 3/5 głosów.',
+        links: [
+          vetoPrUrl ? { url: vetoPrUrl, label: `Weto (Druk ${sn.vetoPr})`, primary: true } : null,
+          vetoRepUrl ? { url: vetoRepUrl, label: `Sprawozdanie (Druk ${sn.vetoRepPr})` } : null,
+          passedActUrl ? { url: passedActUrl, label: 'Tekst po III czytaniu' } : null,
+        ],
+      };
+    }
+    if (pk.isBill && built.pingPong) {
+      return {
+        tone: 'warn',
+        version: 'Tekst po III czytaniu + poprawki Senatu (w Sejmie)',
+        date: sn?.senRepD || sn?.senBack || sn?.sen || '',
+        note: 'Sejm rozpatruje uchwałę Senatu — tekst końcowy powstanie dopiero po głosowaniu nad poprawkami.',
+        links: [
+          passedActUrl ? { url: passedActUrl, label: 'Tekst po III czytaniu', primary: true } : null,
+          senPrUrl ? { url: senPrUrl, label: `Poprawki Senatu (Druk ${sn.senPr})` } : null,
+          senRepUrl ? { url: senRepUrl, label: `Sprawozdanie komisji (Druk ${sn.senRepPr})` } : null,
+        ],
+      };
+    }
+    if (pk.isBill && !built.stopped && !inSen && (sn?.toPrez || sn?.prez || senDone) && senAmended) {
+      const amendPrintLabel = sn?.senRepPr
+        ? `Przyjęte poprawki (Druk ${sn.senRepPr})`
+        : (sn?.senPr ? `Poprawki Senatu (Druk ${sn.senPr})` : '');
+      const amendPrintUrl = senRepUrl || senPrUrl;
+      const bothRef = (sn?.senPr && sn?.senRepPr && sn.senPr !== sn.senRepPr)
+        ? ` (uchwała Senatu: Druk ${sn.senPr}, sprawozdanie komisji: Druk ${sn.senRepPr})`
+        : '';
+      return {
+        tone: 'warn',
+        version: sn?.prez
+          ? 'Ustawa podpisana: tekst po III czytaniu + przyjęte poprawki Senatu'
+          : 'U Prezydenta RP: tekst po III czytaniu + przyjęte poprawki Senatu',
+        date: sn?.prez || sn?.toPrez || sn?.senRepD || sn?.senBack || sn?.sen || sn?.d3 || '',
+        note: `Plik po III czytaniu nie zawiera późniejszych poprawek Senatu${bothRef} — tekst ujednolicony ogłasza RCL w Dzienniku Ustaw.`,
+        links: [
+          passedActUrl ? { url: passedActUrl, label: 'Tekst bazowy po III czyt.', primary: true } : null,
+          amendPrintUrl ? { url: amendPrintUrl, label: amendPrintLabel } : null,
+          (senPrUrl && senRepUrl && senPrUrl !== senRepUrl) ? { url: senPrUrl, label: `Uchwała Senatu (Druk ${sn.senPr})` } : null,
+        ],
+      };
+    }
+    if (pk.isBill && !built.stopped && (inSen || sn?.toPrez || sn?.prez || senDone) && passedActUrl) {
+      return {
+        version: sn?.prez
+          ? 'Podpisany tekst ustawy (po III czytaniu · bez poprawek Senatu)'
+          : (inSen ? 'Tekst ustawy przekazany Senatowi (po III czytaniu)' : 'Tekst ustawy u Prezydenta RP (po III czytaniu · bez poprawek Senatu)'),
+        date: sn?.prez || sn?.toPrez || sn?.d3 || '',
+        note: inSen ? 'Ustawa uchwalona przez Sejm w III czytaniu — oczekuje na stanowisko Senatu RP.' : 'Senat nie wprowadził poprawek — plik po III czytaniu odpowiada treści przekazanej Prezydentowi.',
+        links: [
+          { url: passedActUrl, label: 'Tekst ustawy po III czytaniu', primary: true },
+        ],
+      };
+    }
+    if (pk.isBill && repUrl) {
+      return {
+        version: `Tekst po komisji sejmowej — Sprawozdanie komisji (Druk ${sn.repPr})`,
+        date: sn?.repD || sn?.ld || '',
+        note: 'Sprawozdanie komisji zawiera tekst jednolity projektu z poprawkami przyjętymi w komisji.',
+        links: [
+          { url: repUrl, label: `Sprawozdanie (Druk ${sn.repPr})`, primary: true },
+          printUrl ? { url: printUrl, label: `Tekst pierwotny (Druk ${x.n})` } : null,
+        ],
+      };
+    }
+    return {
+      version: printUrl ? `Tekst pierwotny projektu (Druk ${x.n})` : `Dokumentacja sprawy nr ${x.n} w Sejmie RP`,
+      date: x.d || '',
+      note: pk.isBill ? 'Brak jeszcze sprawozdania komisji — aktualna wersja to pierwotny druk wniesiony do Sejmu.' : '',
+      links: [
+        { url: printUrl || sejmUrl, label: printUrl ? `Tekst pierwotny (Druk ${x.n})` : 'Karta sprawy (Sejm)', primary: true },
+      ],
+    };
   }
 
   function vSejm(numEnc) {
@@ -5367,8 +5769,9 @@ window.__BOOT_APP__ = function () {
         const reports = [];
         let lastVote = null;
         let textAfter3 = sn?.t3 || '', senPrint = sn?.senPr || '', d3 = sn?.d3 || '', consultD = sn?.consult || '';
+        let repPr = sn?.repPr || '', repD = sn?.repD || '', senRepPr = sn?.senRepPr || '', senRepD = sn?.senRepD || '', senDec = sn?.senDec || '';
         let prezSignD = '', toPrezD = '', vetoD = '', vetoPr = '', vetoRepPr = '', vetoRes = '', vetoResD = '', tkD = '', tkPostD = '';
-        let inVetoCommittee = false, senDate = '', senPos = '', senBackDate = '', senDone = false, has3rd = false, endStageName = '';
+        let inVetoCommittee = false, inSenCmt = false, hasSenPos = false, senDate = '', senPos = '', senBackDate = '', senDone = false, has3rd = false, endStageName = '';
         let urgent = sn?.urgent || (d.urgencyStatus === 'URGENT' ? 1 : 0);
 
         for (const stg of d.stages || []) {
@@ -5383,18 +5786,28 @@ window.__BOOT_APP__ = function () {
           if (tp === 'PublicConsultations' || tp === 'SocialConsultations' || /konsultacj.*społeczn/i.test(nm)) { if (dt && !consultD) consultD = dt; }
           if (/III czytanie/i.test(nm) && /uchwalono/i.test(dec)) { has3rd = true; if (dt) d3 = dt; }
           if (tp === 'SenatePosition' || /Stanowisko Senatu/i.test(nm)) {
+            hasSenPos = true;
             if (dt) senDate = dt; if (pos) senPos = pos; if (stg.printNumber) senPrint = String(stg.printNumber);
             if (/wniósł poprawk|odrzucił/i.test(pos)) senBackDate = dt || senBackDate;
             if (/nie wniósł poprawek/i.test(pos)) senDone = true;
           }
           if (/przekazano Senatowi/i.test(nm) && !senDate && dt) senDate = dt;
-          if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(nm)) { if (dt) senBackDate = dt; }
-          if (tp === 'SenatePositionConsideration' || /Rozpatrywanie na forum Sejmu stanowiska Senatu/i.test(nm)) { if (dt) senBackDate = dt; if (/przyjęto|odrzucono|uchwalono/i.test(dec)) senDone = true; }
-          if (tp === 'ToPresident' || /przekazano Prezydentowi/i.test(nm)) { if (dt) toPrezD = dt; senDone = true; }
-          if (tp === 'PresidentSignature' || /Prezydent podpisał/i.test(nm)) { if (dt) prezSignD = dt; senDone = true; }
-          if (tp === 'Veto' || /Wniosek Prezydenta \(weto\)|odmówił podpisania/i.test(nm)) { if (dt) vetoD = dt; if (stg.printNumber) vetoPr = String(stg.printNumber); senDone = true; }
+          if (/komisjach nad stanowiskiem Senatu|stanowiska Senatu|uchwałą Senatu|poprawk.*Senat/i.test(nm)) { inSenCmt = true; if (dt) senBackDate = dt; }
+          if (tp === 'SenatePositionConsideration' || /Rozpatrywanie na forum Sejmu stanowiska Senatu/i.test(nm)) {
+            if (dt) senBackDate = dt;
+            if (dec) senDec = dec;
+            if (/przyjęto|odrzucono|uchwalono/i.test(dec)) senDone = true;
+          }
+          if (tp === 'ToPresident' || /przekazano Prezydentowi/i.test(nm)) { inSenCmt = false; if (dt) toPrezD = dt; senDone = true; }
+          if (tp === 'PresidentSignature' || /Prezydent podpisał/i.test(nm)) { inSenCmt = false; if (dt) prezSignD = dt; senDone = true; }
+          if (tp === 'Veto' || /Wniosek Prezydenta \(weto\)|odmówił podpisania/i.test(nm)) { inSenCmt = false; if (dt) vetoD = dt; if (stg.printNumber) vetoPr = String(stg.printNumber); senDone = true; }
           if (tp === 'PresidentToTribunal' || /skierował ustawę do Trybunału Konstytucyjnego/i.test(nm)) { if (prezSignD || x.eli) tkPostD = dt || tkPostD; else tkD = dt || tkD; senDone = true; }
           if (/nad wnioskiem Prezydenta/i.test(nm)) inVetoCommittee = true;
+          if ((tp === 'CommitteeReport' || /Sprawozdanie komisji/i.test(nm)) && stg.printNumber) {
+            if (inVetoCommittee) vetoRepPr = String(stg.printNumber);
+            else if (hasSenPos || inSenCmt || senBackDate) { senRepPr = String(stg.printNumber); if (dt) senRepD = dt; }
+            else { repPr = String(stg.printNumber); if (dt) repD = dt; }
+          }
           if (tp === 'PresidentMotionConsideration' || (/wniosku Prezydenta/i.test(nm) && /forum Sejmu/i.test(nm))) {
             if (dt) vetoResD = dt;
             if (/nie uchwalon|odrzucon/i.test(dec)) vetoRes = 'rejected';
@@ -5406,7 +5819,11 @@ window.__BOOT_APP__ = function () {
             if (ch.reportFile) reports.push({ num: ch.printNumber || '', file: ch.reportFile, name: cnm || 'Sprawozdanie komisji', date: cdt });
             if (cdt) flat.push([cdt, cnm, cdec, cpos, ctp]);
             if (ch.voting) lastVote = ch.voting;
-            if (inVetoCommittee && (ctp === 'CommitteeReport' || /Sprawozdanie komisji/i.test(cnm)) && ch.printNumber) vetoRepPr = String(ch.printNumber);
+            if ((ctp === 'CommitteeReport' || /Sprawozdanie komisji/i.test(cnm)) && ch.printNumber) {
+              if (inVetoCommittee) vetoRepPr = String(ch.printNumber);
+              else if (hasSenPos || inSenCmt || senBackDate) { senRepPr = String(ch.printNumber); if (cdt) senRepD = cdt; }
+              else { repPr = String(ch.printNumber); if (cdt) repD = cdt; }
+            }
             if (/nie uchwalona ponownie/i.test(cdec) || /nie uchwalona ponownie/i.test(cnm)) { vetoRes = 'rejected'; if (cdt) vetoResD = cdt; }
           }
           if (/nad wnioskiem Prezydenta/i.test(nm)) inVetoCommittee = false;
@@ -5432,6 +5849,7 @@ window.__BOOT_APP__ = function () {
           rcl: d.rclNum || sn?.rcl || '',
           rclU: (sn?.rclU && /\/projekt\/\d+/.test(sn.rclU)) ? sn.rclU : (d.rclLink || sn?.rclU || ''),
           t3: textAfter3,
+          repPr, repD, senRepPr, senRepD, senDec,
           senPr: senPrint,
           senEli: sn?.senEli || '',
           senDu: sn?.senDu || '',
@@ -5454,6 +5872,11 @@ window.__BOOT_APP__ = function () {
         if ($('#sejm-pipe')) {
           const mode = pathModePref === 'vertical' ? 'vertical' : 'horizontal';
           $('#sejm-pipe').innerHTML = `<div class="track-horiz ${mode === 'horizontal' ? '' : 'hide'}">${renderStepTrack(built.steps)}</div><div class="track-vert ${mode === 'vertical' ? '' : 'hide'}">${renderStepTrackVertical(built.steps)}</div>`;
+        }
+        if ($('#sj-curtext')) {
+          const liveDzuPage = dzuUrl(x.eli);
+          const liveDzuPdf = dzuPdfUrl(x.eli);
+          $('#sj-curtext').innerHTML = renderCurrentTextBar(buildSejmCurrentText({ x, sn: liveSn, pk: livePk, built, sejmUrl, printUrl, dzuPage: liveDzuPage, dzuPdf: liveDzuPdf }));
         }
         const liveVetoTxt = sejmVetoSummary(x, liveSn);
         const curName = x.du
@@ -5608,7 +6031,9 @@ window.__BOOT_APP__ = function () {
     const sjTrackTitle = pk.isBill
       ? `Ścieżka w Polsce · ${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} (${pk.isBudget ? 'ustawa budżetowa' : (pk.isConstChange ? 'zmiana Konstytucji' : (pk.isUrgent ? 'tryb pilny' : (pk.isCode ? 'tryb kodeksowy' : (pk.isRatification ? 'ratyfikacja umowy' : ini.label))))})`
       : `Przebieg w Sejmie RP · ${plPlural(initSteps.length, 'etap', 'etapy', 'etapów')} (tryb nieustawodawczy)`;
-    const sjFootHtml = `<span id="sj-foot"><b>Aktualny stan:</b> ${esc(initCurName)}${(!vetoTxtInit && sn?.dec) ? ' · ' + esc(sn.dec) : ''}.${initExtraNote ? ` <span class="muted">${esc(initExtraNote)}</span>` : ''}${sn?.gap ? ' <span class="muted">(API Sejmu pominęło część etapów pośrednich — status uzupełniono z danych końcowych.)</span>' : ''}</span>${pingPong ? '<span class="pingpong-note">↩ Ustawa wróciła z Senatu do Sejmu z uwagami</span>' : (vetoActive ? '<span class="pingpong-note">↩ Weto Prezydenta — Sejm może je odrzucić większością 3/5</span>' : '')}`;
+    const sjFootHtml = `<span><b>Aktualny stan:</b> ${esc(initCurName)}${(!vetoTxtInit && sn?.dec) ? ' · ' + esc(sn.dec) : ''}.${initExtraNote ? ` <span class="muted">${esc(initExtraNote)}</span>` : ''}${sn?.gap ? ' <span class="muted">(API Sejmu pominęło część etapów pośrednich — status uzupełniono z danych końcowych.)</span>' : ''}</span>${pingPong ? '<span class="pingpong-note">↩ Ustawa wróciła z Senatu do Sejmu z uwagami</span>' : (vetoActive ? '<span class="pingpong-note">↩ Weto Prezydenta — Sejm może je odrzucić większością 3/5</span>' : '')}`;
+    const initBuiltObj = { pingPong, vetoActive, vetoFallen, tkPre, stopped: stoppedInit, steps: initSteps };
+    const initCurTextCfg = buildSejmCurrentText({ x, sn, pk, built: initBuiltObj, sejmUrl, printUrl, dzuPage, dzuPdf });
 
     return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: `Sejm · ${printUrl ? 'Druk' : 'Sprawa'} ${x.n}` }])}
@@ -5647,6 +6072,7 @@ window.__BOOT_APP__ = function () {
               },
             ],
           })}
+          ${renderCurrentTextBar({ id: 'sj-curtext', ...initCurTextCfg })}
           ${renderSignalsForUid(uid)}
         </section>
 
@@ -5662,6 +6088,7 @@ window.__BOOT_APP__ = function () {
           }],
           footHtml: sjFootHtml,
           pipeId: 'sejm-pipe',
+          footId: 'sj-foot',
         })}
 
         <section class="ed-sec">
@@ -5762,13 +6189,18 @@ window.__BOOT_APP__ = function () {
     const wpRclDirectUrl = sn?.rclU || x.rclU || '';
     const wpRclIsDirect = /\/projekt\/|getIdFromLegislacja/i.test(wpRclDirectUrl);
     const wpRclIsVerified = !!(wpRclIsDirect && ((sn?.rclU && wpRclDirectUrl === sn.rclU) ? sn.rclVerified === true : x.rclVerified === true));
+    const wpRclStageUrl = (!linkedSj && !isDone && !isWithdrawn && x.rclStageU) ? x.rclStageU : '';
+    const wpRclStepUrl = wpRclStageUrl || wpRclDirectUrl;
+    const wpRclStepLbl = wpRclStageUrl ? 'Etap w RCL' : (wpRclIsDirect ? 'Karta RCL' : '');
+    const wpPassedUrl = (linkedSj && sn?.t3) ? sejmPassedActUrl(linkedSj.n, sn.t3) : '';
+    const wpSenActiveUrl = (!wpSenPrUrl && wpInSen && wpPassedUrl) ? wpPassedUrl : '';
 
     let steps = [];
     if (wk.kind === 'reg') {
       // Art. 92 & 146(4)(2) Konstytucji RP: Rozporządzenie RM (4 etapy — bez Sejmu, Senatu i Prezydenta!)
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
-        { idx: 2, n: 'Konsultacje i RCL', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL'), url: wpRclDirectUrl, linkLabel: wpRclIsDirect ? 'Karta RCL' : '', ext: true },
+        { idx: 2, n: 'Konsultacje i RCL', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : (x.rclStage || (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL')), url: wpRclStepUrl, linkLabel: wpRclStepLbl, ext: true },
         { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Rozporządzenie przyjęte' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
         { idx: 4, n: 'Dziennik Ustaw', s: isWithdrawn ? 'na' : 'pend', meta: isDone ? 'nr Dz.U. poza Wykazem RM' : (isWithdrawn ? 'nie dotyczy' : 'po podpisie Prezesa RM'), d: '', url: '', linkLabel: '' },
       ];
@@ -5776,20 +6208,20 @@ window.__BOOT_APP__ = function () {
       // Art. 93 Konstytucji RP / dokument programowy RM (3 etapy — dokumenty I* zwykle nie trafiają do RCL!)
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
-        { idx: 2, n: 'Uzgodnienia RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : 'uzgodnienia międzyresortowe', url: wpRclDirectUrl, linkLabel: wpRclDirectUrl ? 'Karta RCL' : '', ext: true },
+        { idx: 2, n: 'Uzgodnienia RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : (x.rclStage || 'uzgodnienia międzyresortowe'), url: wpRclStepUrl, linkLabel: wpRclStepLbl, ext: true },
         { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Uchwała / dokument przyjęty' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
       ];
     } else {
       // Art. 118–122 Konstytucji RP: Rządowy projekt ustawy (7 etapów: Wykaz RM → Konsultacje i RCL → Przyjęcie przez RM → Sejm → Senat → Prezydent → Dz.U.)
       const wdwNoBill = isWithdrawn && !linkedSj;
       const rmDone = isDone || !!linkedSj;
-      const safeWpPrezUrl = (wpPrezLink.url && wpPrezLink.url !== wpSenPrUrl && wpPrezLink.url !== wpDzuUrl) ? wpPrezLink.url : '';
+      const safeWpPrezUrl = (wpPrezLink.url && wpPrezLink.url !== wpSenPrUrl && wpPrezLink.url !== wpSenActiveUrl && wpPrezLink.url !== wpDzuUrl) ? wpPrezLink.url : '';
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
-        { idx: 2, n: 'Konsultacje i RCL', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: sn?.rcl || (isWithdrawn ? 'Wycofany' : (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL')), url: wpRclDirectUrl, linkLabel: wpRclIsDirect ? 'Karta RCL' : '', ext: true },
+        { idx: 2, n: 'Konsultacje i RCL', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: sn?.rcl || (isWithdrawn ? 'Wycofany' : (x.rclStage || (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL'))), url: wpRclStepUrl, linkLabel: wpRclStepLbl, ext: true },
         { idx: 3, n: 'Przyjęcie przez RM', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: rmDone ? 'Przyjęty przez RM' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: linkedSj?.d || '', url: '', linkLabel: '' },
         { idx: 4, n: 'Sejm', s: wdwNoBill ? 'na' : ((pingPong || wpVetoActive) ? 'amend' : (linkedSj ? (linkedSj.p || wpInSen || wpSenDone ? 'done' : 'cur') : 'pend')), meta: wdwNoBill ? 'nie dotyczy' : (wpVetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (linkedSj ? `Druk ${linkedSj.n}` : 'oczekuje'))), d: sn?.d3 || linkedSj?.d || '', url: linkedSj ? '#/sejm/' + encodeURIComponent(linkedSj.n) : '', linkLabel: linkedSj ? `Druk ${linkedSj.n}` : '' },
-        { idx: 5, n: 'Senat', s: wdwNoBill ? 'na' : (pingPong ? 'sen-back' : (wpSenDone ? 'done' : (wpInSen ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (wpInSen ? 'W Senacie' : '')))), d: sn?.sen || '', url: wdwNoBill ? '' : wpSenPrUrl, linkLabel: (!wdwNoBill && wpSenPrUrl) ? 'Uchwała Senatu' : '', ext: true },
+        { idx: 5, n: 'Senat', s: wdwNoBill ? 'na' : (pingPong ? 'sen-back' : (wpSenDone ? 'done' : (wpInSen ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (wpInSen ? 'W Senacie' : '')))), d: sn?.sen || '', url: wdwNoBill ? '' : (wpSenPrUrl || wpSenActiveUrl), linkLabel: (!wdwNoBill) ? (wpSenPrUrl ? 'Uchwała Senatu' : (wpSenActiveUrl ? 'Tekst w Senacie' : '')) : '', ext: true },
         { idx: 6, n: 'Prezydent', s: wdwNoBill ? 'na' : ((sn?.veto || wpTkPre) ? 'late' : (sn?.prez || wpSjHasDu ? 'done' : (sn?.toPrez || (wpSenDone && !sn?.prez && !wpSjHasDu) ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (sn?.veto ? (wpVetoFallen ? 'Weto (ustawa upadła)' : 'Weto Prezydenta') : (wpTkPre ? 'Wniosek do TK (prewencyjny)' : (sn?.prez || wpSjHasDu ? 'Podpisana' : (sn?.toPrez || wpSenDone ? 'Czeka na podpis' : '')))), d: sn?.veto || (wpTkPre ? sn.tk : '') || sn?.prez || sn?.toPrez || '', url: wdwNoBill ? '' : safeWpPrezUrl, linkLabel: (!wdwNoBill && safeWpPrezUrl) ? wpPrezLink.label : '', ext: true },
         { idx: 7, n: 'Dziennik Ustaw', s: (wdwNoBill || wpVetoFallen) ? 'na' : (wpSjHasDu ? 'done' : 'pend'), meta: wpVetoFallen ? 'Ustawa upadła (weto)' : (wdwNoBill ? 'nie dotyczy' : (wpSjHasDu ? linkedSj.du : '')), d: wpVetoFallen ? (sn?.vetoResD || '') : (wpSjHasDu ? (linkedSj.prom || '') : ''), url: (wdwNoBill || wpVetoFallen) ? '' : wpDzuUrl, linkLabel: (!wdwNoBill && !wpVetoFallen && wpDzuUrl) ? 'Dz.U. (RCL)' : '', ext: true },
       ];
@@ -5797,17 +6229,62 @@ window.__BOOT_APP__ = function () {
 
     const wpRegBarHtml = renderRegistryBar([
       x.u ? { url: x.u, label: `Wpis KPRM (${x.n})` } : null,
+      wpRclStageUrl ? { url: wpRclStageUrl, label: `RCL: ${trunc(x.rclStage, 28)}` } : null,
       wpRclDirectUrl ? { url: wpRclDirectUrl, label: `Karta RCL${sn?.rcl ? ' (' + sn.rcl + ')' : ''}` } : null,
       sjSejmUrl ? { url: sjSejmUrl, label: `Karta procesu (Sejm nr ${linkedSj.n})` } : null,
     ]);
+
+    const wpCurTextCfg = (() => {
+      if (linkedSj) {
+        const sjPk = polishActKind(linkedSj);
+        const sjBuilt = buildPolishSteps({ x: linkedSj, sn, isGov: true, pk: sjPk, ini: INI_PL.r, linkedWp: x, sejmUrl: sjSejmUrl });
+        const baseCfg = buildSejmCurrentText({
+          x: linkedSj, sn, pk: sjPk, built: sjBuilt,
+          sejmUrl: sjSejmUrl, printUrl: sejmPrintUrl(linkedSj.n),
+          dzuPage: wpDzuUrl, dzuPdf: wpSjHasDu ? dzuPdfUrl(linkedSj.eli) : '',
+        });
+        return {
+          ...baseCfg,
+          links: [...(baseCfg.links || []), { url: '#/sejm/' + encodeURIComponent(linkedSj.n), label: `Karta Sejmu (Druk ${linkedSj.n})`, ext: false }],
+        };
+      }
+      if (wpRclStageUrl && x.rclStage) {
+        return {
+          version: `Najnowszy aktywny etap w RCL: ${x.rclStage}`,
+          date: x.d || '',
+          note: 'Katalog w Rządowym Procesie Legislacyjnym zawierający najnowszą wersję projektu, OSR i uwagi z uzgodnień.',
+          links: [
+            { url: wpRclStageUrl, label: `Otwórz etap w RCL (${trunc(x.rclStage, 30)})`, primary: true },
+            wpRclDirectUrl ? { url: wpRclDirectUrl, label: 'Główna karta RCL' } : null,
+          ],
+        };
+      }
+      if (wpRclIsDirect) {
+        return {
+          version: `Dokumentacja i projekt aktu w RCL (${x.n})`,
+          date: x.d || '',
+          note: 'Pełny projekt, uzasadnienie i OSR publikowane są w karcie Rządowego Procesu Legislacyjnego.',
+          links: [
+            { url: wpRclDirectUrl, label: 'Karta projektu w RCL', primary: true },
+            x.u ? { url: x.u, label: `Wpis KPRM (${x.n})` } : null,
+          ],
+        };
+      }
+      return {
+        version: `Założenia projektu w Wykazie prac RM (${x.n})`,
+        date: x.d || '',
+        note: 'Projekt nie ma jeszcze opublikowanego tekstu na stronach RCL — dostępne są założenia w wykazie KPRM.',
+        links: [x.u ? { url: x.u, label: `Wpis KPRM (${x.n})`, primary: true } : null],
+      };
+    })();
 
     const trackRightNote = linkedSj
       ? `Skierowany do Sejmu jako druk nr ${linkedSj.n}`
       : (wk.kind === 'reg'
         ? 'Wydaje Rada Ministrów (bez Sejmu, Senatu i Prezydenta)'
-        : (wk.kind === 'other' ? 'Dokument / uchwała RM (bez Sejmu i Senatu)' : 'Etap rządowy (KPRM / RCL)'));
+        : (wk.kind === 'other' ? 'Dokument / uchwała RM (bez Sejmu i Senatu)' : (x.rclStage ? `RCL: ${x.rclStage}` : 'Etap rządowy (KPRM / RCL)')));
 
-    const wpStatusTxt = isWithdrawn ? 'Projekt wycofany' : (linkedSj ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : `W Sejmie · Druk ${linkedSj.n}`) : (isDone ? 'Przyjęty przez RM' : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM')));
+    const wpStatusTxt = isWithdrawn ? 'Projekt wycofany' : (linkedSj ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : `W Sejmie · Druk ${linkedSj.n}`) : (isDone ? 'Przyjęty przez RM' : (x.rclStage ? `RCL · ${x.rclStage}` : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM'))));
     const wpTone = isWithdrawn ? 'critical' : (linkedSj?.du || isDone ? 'ok' : '');
 
     return `<div class="view"><div class="ed-wrap">
@@ -5830,6 +6307,7 @@ window.__BOOT_APP__ = function () {
               { k: 'Organ odpowiedzialny', v: x.org, sHtml: wpRclIsDirect ? `<a href="${esc(wpRclDirectUrl)}" target="_blank" rel="noopener">Karta RCL (${esc(sn?.rcl || x.n)}) ↗</a>` : (x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Wpis ${esc(x.n)} na gov.pl ↗</a>` : 'Brak wpisu w RCL') },
             ],
           })}
+          ${renderCurrentTextBar(wpCurTextCfg)}
           ${renderSignalsForUid(uid)}
         </section>
 
@@ -5865,6 +6343,10 @@ window.__BOOT_APP__ = function () {
             <div class="ed-sec-title"><h2>Dokumenty i powiązania</h2></div>
           </div>
           <div class="doc-list">
+            ${wpRclStageUrl ? `<a class="doc-item" href="${esc(wpRclStageUrl)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Najnowszy katalog etapu w RCL: ${esc(x.rclStage)}</div><div class="doc-item-m">legislacja.rcl.gov.pl · najnowsza wersja projektu i załączniki</div></div>
+              <span class="doc-ext-tag">Etap RCL ${ICO_EXT}</span>
+            </a>` : ''}
             ${x.u ? `<a class="doc-item" href="${esc(x.u)}" target="_blank" rel="noopener">
               <div><div class="doc-item-t">Wpis ${esc(x.n)} w Wykazie prac RM</div><div class="doc-item-m">gov.pl · ${esc(x.org)}</div></div>
               <span class="doc-ext-tag">KPRM ${ICO_EXT}</span>
@@ -7007,6 +7489,7 @@ window.__BOOT_APP__ = function () {
     suggestFuzzyTokens,
     findMatchRanges,
     vEU,
+    vSecondaryAct,
     vSejm,
     vWplip,
     vSearch,

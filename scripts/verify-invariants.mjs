@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSejm, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -492,6 +492,75 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   check('UI', 'Sejm 2722 W skrócie starts with capital letter (Projekt dotyczy…)', /id="sj-desc"><p[^>]*>Projekt dotyczy poprawy/.test(sj2722Html), 'Sejm 2722 description still lowercase');
   const eu357Html = vEU('2026/0357/COD');
   check('UI', 'EU 2026/0357/COD Procedura card displays concise COD · zwykła procedura without clipping redundancy', /title="COD · zwykła procedura">COD · zwykła procedura<\/div>/.test(eu357Html), 'EU Procedura card text unexpected');
+
+  // v6.1 Audit Package & 4-column Search Table regressions
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  check('v6.1', 'src/app.js never emits forbidden RCL search fallback /lista?number= or rclSearchUrl', !/\/lista\?number=|function\s+rclSearchUrl/.test(appSrc), 'Found /lista?number= or rclSearchUrl in src/app.js');
+
+  const sj2865Html = vSejm('2865');
+  check('v6.1', 'Sejm 2865 contains zero /lista?number= RCL search links', !/lista\?number=/.test(sj2865Html), 'Found /lista?number= on #/sejm/2865');
+
+  const sj2599Html = vSejm('2599');
+  check('v6.1', 'Sejm 2599 (ratification without WPLiP/RCL) marks Steps 1–2 as na and links active Senat to 2599_u.htm', Boolean(
+    /pstep na\b[^"]*"[^>]*aria-label="Etap 1: Wykaz RM/.test(sj2599Html) &&
+    /pstep na\b[^"]*"[^>]*aria-label="Etap 2: Konsultacje i RCL/.test(sj2599Html) &&
+    /pstep cur clickable"[^>]*aria-label="Etap 5: Senat[\s\S]{0,400}2599_u\.htm/.test(sj2599Html)
+  ), 'Sejm 2599 ratification na steps or Senat cur link mismatch');
+
+  const sj2644Html = vSejm('2644');
+  const sj1889Html = vSejm('1889');
+  check('v6.1', 'Sejm 2644 (veto) & 1889 (pingPong) place id="sj-foot" on .atoz-foot with single .pingpong-note', Boolean(
+    /<div class="atoz-foot" id="sj-foot">/.test(sj2644Html) &&
+    (sj2644Html.match(/class="pingpong-note"/g) || []).length === 1 &&
+    /<div class="atoz-foot" id="sj-foot">/.test(sj1889Html) &&
+    (sj1889Html.match(/class="pingpong-note"/g) || []).length === 1
+  ), 'sj-foot wrapper or pingpong-note count mismatch');
+
+  const sj3261Html = vSejm('3261');
+  check('v6.1', 'Sejm 3261 (accepted Senate amendments) renders dual Aktualna treść links + RCL Dz.U. disclaimer & Prezydent Druk 3434', Boolean(
+    /id="sj-curtext"[\s\S]{0,1200}3261_u\.htm[\s\S]{0,600}druk\.xsp\?nr=3434/.test(sj3261Html) &&
+    /nie zawiera późniejszych poprawek Senatu/.test(sj3261Html) &&
+    /aria-label="Etap 6: Prezydent[\s\S]{0,450}druk\.xsp\?nr=3434/.test(sj3261Html)
+  ), 'Sejm 3261 Aktualna treść or Prezydent link mismatch');
+
+  const sj3444Html = vSejm('3444');
+  const sj3444StepHrefs = [...sj3444Html.matchAll(/class="plink" href="([^"]+)"/g)].map(m => m[1]);
+  check('v6.1', 'Sejm 3444 (no Senate amendments) links Prezydent cur step to 3444_u.htm with 0 duplicate step hrefs', Boolean(
+    /aria-label="Etap 6: Prezydent[\s\S]{0,450}3444_u\.htm/.test(sj3444Html) &&
+    sj3444StepHrefs.length === new Set(sj3444StepHrefs).size
+  ), `hrefs=${JSON.stringify(sj3444StepHrefs)}`);
+
+  const wpUc100Html = vWplip('UC100');
+  const wpUc176Html = vWplip('UC176');
+  check('v6.1', 'WPLiP UC100 & UC176 surface active RCL stage katalog URL in Aktualna treść', Boolean(
+    /curtext-bar[\s\S]{0,900}\/projekt\/12401003\/katalog\//.test(wpUc100Html) &&
+    /curtext-bar[\s\S]{0,900}\/projekt\/12418163\/katalog\//.test(wpUc176Html)
+  ), 'UC100/UC176 active RCL katalog missing');
+
+  const eu395Html = vEU('2025/0395/COD');
+  const eu847Html = vEU('2025/0847/COD');
+  check('v6.1', 'EU 2025/0395/COD & 2025/0847/COD link Trilogi to Consilium Public Register & non-empty cur steps', Boolean(
+    /public-register-search\/\?DocumentNumber=16323%2F26/.test(eu395Html) &&
+    !/Tekst poroz\. \(PDF\)/.test(eu395Html) &&
+    /pstep cur clickable"[^>]*aria-label="Etap 7: Dz\.Urz\. UE/.test(eu395Html) &&
+    /public-register-search\/\?DocumentNumber=17259%2F26/.test(eu847Html) &&
+    /pstep cur clickable"[^>]*aria-label="Etap 6: Przyjęcie formalne/.test(eu847Html)
+  ), 'Consilium Register or active cur link mismatch on 2025/0395/COD or 2025/0847/COD');
+
+  const euPpwrHtml = vEU('2022/0396/COD');
+  check('v6.1', 'EU 2022/0396/COD (PPWR) links Step 3 Parlament UE to CELLAR EP adopted text (52024AP0318)', Boolean(
+    /aria-label="Etap 3: Parlament UE[\s\S]{0,450}CELEX:52024AP0318/.test(euPpwrHtml) &&
+    /id="eu-curtext"[\s\S]{0,900}CELEX:32025R0040/.test(euPpwrHtml)
+  ), 'PPWR epAp or Aktualna treść missing');
+
+  const regdel3162Html = vSecondaryAct('regdel-3162');
+  check('v6.1', 'RegDel #3162 links Step 2 Konsultacje (cur) & Aktualna treść to Have Your Say #19515', Boolean(
+    /pstep cur clickable"[^>]*aria-label="Etap 2: Konsultacje[\s\S]{0,450}initiatives\/19515_pl/.test(regdel3162Html) &&
+    /curtext-bar[\s\S]{0,900}initiatives\/19515_pl/.test(regdel3162Html)
+  ), 'regdel-3162 Have Your Say #19515 link missing');
+
+  const searchHtml = vSearch('');
+  check('v6.1', 'Wyszukiwarka #q-head renders 4 aligned columns (Typ, Sprawa, Aktualny etap, Obserwuj)', /id="q-head"><span>Typ dokumentu<\/span><span>Sprawa<\/span><span>Aktualny etap<\/span><span>Obserwuj<\/span><\/div>/.test(searchHtml), '#q-head 4-col header missing');
 }
 
 /* ==========================================================================
