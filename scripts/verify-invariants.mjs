@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, computeFacetCounts, compileSubQueryMatcher, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, vRadar, vBrief, vConsult, vCalendar, vOverdue, vAbout, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, comitNormalized, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, computeFacetCounts, compileSubQueryMatcher, plStem, enStem, formatProseSentence, formatStageHtml, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vLanding, vEU, vSecondaryAct, vSejm, vWplip, vHys, vMinisterial, vGuidance, vSearch, vRadar, vBrief, vConsult, vCalendar, vOverdue, vAbout, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, comitNormalized, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -685,8 +685,10 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   const fJakubOk = fs.existsSync(path.join(ROOT, 'src', 'media', 'founder-jakub.jpg')) && fs.statSync(path.join(ROOT, 'src', 'media', 'founder-jakub.jpg')).size > 10000;
   const fLiliOk = fs.existsSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')) && fs.statSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')).size > 10000;
   check('About', 'Both founder portraits exist in src/media/ and are > 10 KB', fJakubOk && fLiliOk, `jakub=${fJakubOk}, lilianna=${fLiliOk}`);
-  check('About', 'vAbout() renders concise single-line title, both founders, vertical .about-stack, and 0 employer/LinkedIn/stats noise', Boolean(
+  check('About', 'vAbout() renders concise single-line title & lead, both founders, vertical .about-stack, and 0 employer/LinkedIn/stats noise', Boolean(
     /<h1>Regulacje UE i Polski\. Bez szumu\.<\/h1>/.test(aboutHtml) &&
+    /od konsultacji w Brukseli po Dziennik Ustaw\.<\/p>/.test(aboutHtml) &&
+    !/w jednym miejscu\./.test(aboutHtml) &&
     /Lilianna Krawczyk/.test(aboutHtml) &&
     /Jakub Kaczmara/.test(aboutHtml) &&
     /assets\/media\/founder-lilianna\.jpg/.test(aboutHtml) &&
@@ -701,6 +703,46 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /class="header-right"[\s\S]{0,200}href="#\/o-nas"/.test(buildSrc) &&
     /class="footer-col-h">Informacje<\/div>[\s\S]{0,120}href="#\/o-nas"/.test(buildSrc)
   ), 'O nas missing from .header-right or footer in scripts/build.mjs');
+
+  // v7.1: 100% internal Wyszukiwarka routes (0 external hijacks), Home polish, Step 7 active after President signs, two-line stage formatting
+  const extAll = ALL.filter(a => a.ext || !String(a.href || '').startsWith('#/'));
+  check('v7.1', '100% of ALL records in Wyszukiwarka open internal Signa #/... path pages (0 external hijacks)', extAll.length === 0, `extCount=${extAll.length}, sample=${extAll.slice(0, 3).map(a => a.uid + ':' + a.href).join(',')}`);
+  const newestTop25 = runSearch({ scope: 'all', sort: 'newest' }).slice(0, 25);
+  const top25HysCnt = newestTop25.filter(r => r.it.kind === 'hys').length;
+  check('v7.1', 'Page 1 of default Wyszukiwarka (od najnowszych) shows real dated legislative acts (0 undated HYS hijack rows)', top25HysCnt === 0 && newestTop25.every(r => r.it.href.startsWith('#/')), `top25HysCnt=${top25HysCnt}`);
+
+  const sampleHys = (dataset.openConsultations || [])[0];
+  const sampleMin = (dataset.ministerial || [])[0];
+  const sampleGuid = (dataset.guidance || [])[0];
+  const hysHtml = sampleHys ? vHys(String(sampleHys.id)) : '';
+  const minHtml = sampleMin ? vMinisterial(String(sampleMin.id)) : '';
+  const guidHtml = sampleGuid ? vGuidance(String(sampleGuid.id)) : '';
+  check('v7.1', 'vHys, vMinisterial, and vGuidance render valid internal cards with legislative/status paths', Boolean(
+    /class="pipeline/.test(hysHtml) && /Have Your Say/.test(hysHtml) &&
+    /class="pipeline/.test(minHtml) && /art\. 92 Konstytucji/i.test(minHtml) &&
+    /class="pipeline/.test(guidHtml) && /soft law/i.test(guidHtml)
+  ), `hys=${!!hysHtml}, min=${!!minHtml}, guid=${!!guidHtml}`);
+
+  const homeHtml = vLanding();
+  check('v7.1', 'Home uses "Wyszukaj dowolny projekt..." subtitle and removes bottom PDF brief CTA bar', Boolean(
+    /Wyszukaj dowolny projekt albo otwórz radar dla swojego sektora\./.test(homeHtml) &&
+    !/Raport PDF dla zarządu/.test(homeHtml) &&
+    !/class="quiet-cta"/.test(homeHtml)
+  ), 'Home subtitle or PDF CTA removal check failed');
+
+  const stFmt = formatStageHtml('Konsultacje otwarte · do 04.01.2027');
+  check('v7.1', 'formatStageHtml splits "do DD.MM.YYYY" cleanly onto second line (.stage-sub) with non-breaking space', Boolean(
+    /<span class="stage-main">Konsultacje otwarte<\/span><span class="stage-sub">do&nbsp;04\.01\.2027<\/span>/.test(stFmt)
+  ), `got=${stFmt}`);
+
+  // Step 7 (Dziennik Ustaw) MUST be active ('cur' / 'Czeka na ogłoszenie') once President signs (Art. 122 ust. 2 Konstytucji RP)
+  const uc155Html = vWplip('UC155');
+  const sj3261Step7Html = vSejm('3261');
+  check('v7.1', 'Signed bill awaiting promulgation (UC155 / Druk 3261) renders Step 7 Dziennik Ustaw as active (cur / Czeka na ogłoszenie)', Boolean(
+    /class="pstep cur[^"]*"[^>]*aria-label="Etap 7: Dziennik Ustaw — w toku, Czeka na ogłoszenie/.test(uc155Html) &&
+    /class="pstep cur[^"]*"[^>]*aria-label="Etap 7: Dziennik Ustaw — w toku, Czeka na ogłoszenie/.test(sj3261Step7Html) &&
+    /Podpisana przez Prezydenta · czeka na Dz\.U\./.test(uc155Html)
+  ), 'Step 7 Dziennik Ustaw not marked cur/Czeka na ogłoszenie on UC155 or Druk 3261');
 }
 
 /* ==========================================================================

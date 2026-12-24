@@ -768,7 +768,7 @@ window.__BOOT_APP__ = function () {
     if (sejmHasAcceptedSenAmendments(sn, false)) {
       const ap = sn.senRepPr ? sejmPrintUrl(sn.senRepPr) : (sn.senPr ? sejmPrintUrl(sn.senPr) : '');
       const apNum = sn.senRepPr || sn.senPr || '';
-      if (ap) return { url: ap, label: `Poprawki · Druk ${apNum}` };
+      if (ap) return { url: ap, label: `Popr. · ${apNum}` };
     }
     if (allowT3 && sn?.t3 && sj?.n) {
       const u = sejmPassedActUrl(sj.n, sn.t3);
@@ -1548,15 +1548,15 @@ window.__BOOT_APP__ = function () {
     ALL.push({
       uid: 'hys:' + o.id,
       kind: 'hys',
-      href: o.u,
-      ext: true,
+      href: '#/hys/' + encodeURIComponent(o.id),
+      ext: false,
       code: 'HYS #' + o.id,
       typeLabel: 'Konsultacje KE',
       typeCls: 'comit',
       sub: [ACT_TYPE_L[at] || at || 'Have Your Say', o.dg || ''].filter(Boolean).join(' · '),
       title: o.t || o.te || '',
       titleEn: o.te || '',
-      date: TODAY,
+      date: o.pub || o.start || '',
       year: TODAY.slice(0, 4),
       deadline: o.end,
       stageKey: 'consult',
@@ -1671,8 +1671,8 @@ window.__BOOT_APP__ = function () {
     ALL.push({
       uid: 'min:' + m.id,
       kind: 'min',
-      href: m.u,
-      ext: true,
+      href: '#/min/' + encodeURIComponent(m.id),
+      ext: false,
       code: m.code || m.org,
       typeLabel: isOrd ? `Rozporządzenie ${m.org}` : `Projekt ${m.org}`,
       typeCls: isOrd ? 'pl-law' : 'pl-reg',
@@ -1703,8 +1703,8 @@ window.__BOOT_APP__ = function () {
     ALL.push({
       uid: 'guid:' + g.id,
       kind: 'guid',
-      href: g.u,
-      ext: true,
+      href: '#/wytyczne/' + encodeURIComponent(g.id),
+      ext: false,
       code: g.org || 'UE',
       typeLabel: 'Wytyczne UE',
       typeCls: 'impl',
@@ -1871,8 +1871,8 @@ window.__BOOT_APP__ = function () {
         return {
           uid,
           kind: 'min',
-          href: m.u,
-          ext: true,
+          href: '#/min/' + encodeURIComponent(m.id),
+          ext: false,
           code: m.code,
           title: cleanWorkTitle(m.t || ''),
           date: m.d || '',
@@ -2980,9 +2980,9 @@ window.__BOOT_APP__ = function () {
         return (b.it.date || '').localeCompare(a.it.date || '');
       });
     } else if (sort === 'relevance' || (tokens.length && sort === 'auto')) {
-      out.sort((a, b) => b.score - a.score || (b.it.date || '').localeCompare(a.it.date || ''));
+      out.sort((a, b) => b.score - a.score || (b.it.date || '').localeCompare(a.it.date || '') || (a.it.deadline || '9999-99-99').localeCompare(b.it.deadline || '9999-99-99'));
     } else {
-      out.sort((a, b) => (b.it.date || '').localeCompare(a.it.date || ''));
+      out.sort((a, b) => (b.it.date || '').localeCompare(a.it.date || '') || (a.it.deadline || '9999-99-99').localeCompare(b.it.deadline || '9999-99-99'));
     }
     out.concept = topConcept;
     return out;
@@ -3460,6 +3460,13 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
+  const SECTOR_META = {
+    industry: { slug: 'przemysl', short: 'Przemysł' },
+    cyber: { slug: 'cyber', short: 'Cyber' },
+    esg: { slug: 'esg', short: 'ESG i Energia' },
+    finance: { slug: 'finanse', short: 'Finanse' },
+  };
+
   /* ---------- VIEW 1: SERENE, DRAMATIC START PAGE (#/ — Signa Cobalt & Cyan) ---------- */
   function vLanding() {
     const overdueNT = D.overdue.filter(o => {
@@ -3498,12 +3505,6 @@ window.__BOOT_APP__ = function () {
     const fmtInt = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
     const openActive = (D.openConsultations || []).filter(o => o.end && o.end >= TODAY);
     const openTop = openActive.slice(0, 4);
-    const SECTOR_META = {
-      industry: { slug: 'przemysl', short: 'Przemysł' },
-      cyber: { slug: 'cyber', short: 'Cyber' },
-      esg: { slug: 'esg', short: 'ESG i Energia' },
-      finance: { slug: 'finanse', short: 'Finanse' },
-    };
     const seenSigSector = new Set();
     const topSignals = [...(D.signals || [])]
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
@@ -3659,7 +3660,7 @@ window.__BOOT_APP__ = function () {
         <div class="wrap">
           <div class="lp-hero-inner">
             <h1 class="lp-title"><span class="lp-title-line">Prawo UE i Polski.</span><span class="lp-title-line">Od projektu do ustawy.</span></h1>
-            <p class="subtitle">Wyszukaj dowolny akt albo otwórz radar dla swojego sektora.</p>
+            <p class="subtitle">Wyszukaj dowolny projekt albo otwórz radar dla swojego sektora.</p>
 
             <div class="lp-search-wrap">
               <div class="search-box">
@@ -3739,9 +3740,9 @@ window.__BOOT_APP__ = function () {
               ${openTop.map(o => {
                 const left = diffDays(TODAY, o.end);
                 const lbl = left === 0 ? 'dziś' : (left === 1 ? '1 dzień' : `${left} dni`);
-                return `<a class="feed-row" href="${esc(o.u)}" target="_blank" rel="noopener" title="${esc(o.t)}">
+                return `<a class="feed-row" href="#/hys/${encodeURIComponent(o.id)}" title="${esc(o.t)}">
                   <div style="min-width:0">
-                    <div class="feed-row-t">${esc(o.t)} ${ICO_EXT}</div>
+                    <div class="feed-row-t">${esc(o.t)}</div>
                     <div class="feed-row-m">${esc(o.dg || 'KE')} · do ${fmt(o.end)}</div>
                   </div>
                   <span class="feed-tag">${lbl}</span>
@@ -3807,20 +3808,26 @@ window.__BOOT_APP__ = function () {
               </div>
             </div>
           </details>
-
-          <div class="quiet-cta">
-            <span class="small muted">Raport PDF dla zarządu lub zespołu:</span>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <a class="btn sm" href="#/brief/przemysl">PDF: Przemysł</a>
-              <a class="btn sm" href="#/brief/cyber">PDF: Cyber</a>
-              <a class="btn sm" href="#/brief/esg">PDF: ESG</a>
-              <a class="btn sm" href="#/brief/finanse">PDF: Finanse</a>
-              <button type="button" class="btn dark sm" onclick="window.__openDrawer()">Obserwowane</button>
-            </div>
-          </div>
         </div>
       </section>
     </div>`;
+  }
+
+  function formatStageHtml(stTxt) {
+    const raw = String(stTxt || '').trim();
+    if (!raw) return '';
+    const keepUnits = s => esc(s).replace(/\b(do|od|za|w|z|na)\s+(\d)/gi, '$1&nbsp;$2');
+    const sepIdx = raw.indexOf(' · ');
+    if (sepIdx > 0) {
+      const main = raw.slice(0, sepIdx).trim();
+      const sub = raw.slice(sepIdx + 3).trim();
+      return `<span class="stage-lines"><span class="stage-main">${keepUnits(main)}</span><span class="stage-sub">${keepUnits(sub)}</span></span>`;
+    }
+    const doMatch = raw.match(/^(.+?)\s+((?:do|od)\s+\d{2}\.\d{2}\.\d{4}.*)$/i);
+    if (doMatch) {
+      return `<span class="stage-lines"><span class="stage-main">${keepUnits(doMatch[1].trim())}</span><span class="stage-sub">${keepUnits(doMatch[2].trim())}</span></span>`;
+    }
+    return `<span class="stage-lines"><span class="stage-main">${keepUnits(raw)}</span></span>`;
   }
 
   /* ---------- VIEW 2: FULL BILINGUAL FACETED SEARCH (#/projekty) ---------- */
@@ -4105,7 +4112,7 @@ window.__BOOT_APP__ = function () {
             </div>
           </div>
           <div class="rrow-stage">
-            <span class="status-txt"><span class="sdot ${it.stDot}"></span>${esc(it.stTxt)}</span>
+            <span class="status-txt"><span class="sdot ${it.stDot}"></span>${formatStageHtml(it.stTxt)}</span>
           </div>
           <div class="rrow-actions">
             <button type="button" class="rrow-watch-btn ${watched ? 'on' : ''}" data-w="${esc(it.uid)}" data-w-label="+ Obserwuj" onclick="event.preventDefault();event.stopPropagation();window.__toggleWatch('${esc(it.uid)}')">${watched ? 'Obserwujesz ✓' : '+ Obserwuj'}</button>
@@ -4869,8 +4876,8 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: plStartIdx + 6, n: 'Dziennik Ustaw',
-          s: (wdwNoBill || stoppedSj || vetoFallen) ? 'na' : (plBlockDone ? 'done' : (isLate ? 'late' : 'pend')),
-          meta: vetoFallen ? 'Ustawa upadła (weto)' : ((wdwNoBill || stoppedSj) ? 'nie dotyczy' : (sjHasDu ? sj.du : (nimFallbackUrl ? `Zgłoszenia NIM: ${x.nim}` : (dl ? 'do ' + fmt(dl) : '')))),
+          s: (wdwNoBill || stoppedSj || vetoFallen) ? 'na' : (plBlockDone ? 'done' : (isLate ? 'late' : ((sn?.prez && !sn?.veto && !tkPre) ? 'cur' : 'pend'))),
+          meta: vetoFallen ? 'Ustawa upadła (weto)' : ((wdwNoBill || stoppedSj) ? 'nie dotyczy' : (sjHasDu ? sj.du : (nimFallbackUrl ? `Zgłoszenia NIM: ${x.nim}` : ((sn?.prez && !sn?.veto && !tkPre) ? 'Czeka na ogłoszenie' : (dl ? 'do ' + fmt(dl) : ''))))),
           d: vetoFallen ? (sn?.vetoResD || '') : ((wdwNoBill || stoppedSj) ? '' : (sjHasDu ? (sj.prom || '') : '')),
           url: (wdwNoBill || stoppedSj || vetoFallen) ? '' : (dzuLink || nimFallbackUrl),
           linkLabel: (wdwNoBill || stoppedSj || vetoFallen) ? '' : (dzuLink ? 'Dz.U.' : (nimFallbackUrl ? 'EUR-Lex NIM' : '')),
@@ -6079,14 +6086,15 @@ window.__BOOT_APP__ = function () {
       linkLabel: finalPrezLbl,
       ext: true,
     });
+    const waitingForPub = !!(prezDone && !hasDU && !stopped && !vetoFallen && !vetoActive && !tkPre);
     steps.push({
       idx: b + 4, n: pubName,
-      s: (stopped || vetoFallen) ? 'na' : (hasDU ? 'done' : 'pend'),
+      s: (stopped || vetoFallen) ? 'na' : (hasDU ? 'done' : (waitingForPub ? 'cur' : 'pend')),
       meta: vetoFallen
         ? 'Ustawa upadła (nie wchodzi w życie)'
         : (stopped ? 'nie dotyczy'
         : (hasDU ? (eifFuture ? `${x.du} · wejście ${fmt(x.eif)}` : x.du)
-        : (tkPre ? 'czeka na wyrok TK' : (vetoActive ? 'czeka na głosowanie 3/5' : 'przed publikacją')))),
+        : (tkPre ? 'czeka na wyrok TK' : (vetoActive ? 'czeka na głosowanie 3/5' : (waitingForPub ? 'Czeka na ogłoszenie' : 'przed publikacją'))))),
       d: vetoFallen ? (sn?.vetoResD || '') : (stopped ? '' : (x.prom || '')),
       url: (stopped || vetoFallen) ? '' : dzuPage,
       linkLabel: (!stopped && !vetoFallen && dzuPage) ? `${pubShort} (RCL)` : '',
@@ -6758,6 +6766,7 @@ window.__BOOT_APP__ = function () {
       const wdwNoBill = isWithdrawn && !linkedSj;
       const rmDone = isDone || !!linkedSj;
       const safeWpPrezUrl = (wpPrezLink.url && wpPrezLink.url !== wpSenPrUrl && wpPrezLink.url !== wpSenActiveUrl && wpPrezLink.url !== wpDzuUrl) ? wpPrezLink.url : '';
+      const wpPrezSigned = !!(sn?.prez && !sn?.veto && !wpTkPre);
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
         { idx: 2, n: 'Konsultacje i RCL', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: sn?.rcl || (isWithdrawn ? 'Wycofany' : (x.rclStage || (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL'))), url: wpRclStepUrl, linkLabel: wpRclStepLbl, ext: true },
@@ -6765,7 +6774,7 @@ window.__BOOT_APP__ = function () {
         { idx: 4, n: 'Sejm', s: wdwNoBill ? 'na' : ((pingPong || wpVetoActive) ? 'amend' : (linkedSj ? (linkedSj.p || wpInSen || wpSenDone ? 'done' : 'cur') : 'pend')), meta: wdwNoBill ? 'nie dotyczy' : (wpVetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (linkedSj ? `Druk ${linkedSj.n}` : 'oczekuje'))), d: sn?.d3 || linkedSj?.d || '', url: linkedSj ? '#/sejm/' + encodeURIComponent(linkedSj.n) : '', linkLabel: linkedSj ? `Druk ${linkedSj.n}` : '' },
         { idx: 5, n: 'Senat', s: wdwNoBill ? 'na' : (pingPong ? 'sen-back' : (wpSenDone ? 'done' : (wpInSen ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (wpInSen ? 'W Senacie' : '')))), d: sn?.sen || '', url: wdwNoBill ? '' : (wpSenPrUrl || wpSenActiveUrl), linkLabel: (!wdwNoBill) ? (wpSenPrUrl ? 'Uchwała Senatu' : (wpSenActiveUrl ? 'Tekst w Senacie' : '')) : '', ext: true },
         { idx: 6, n: 'Prezydent', s: wdwNoBill ? 'na' : ((sn?.veto || wpTkPre) ? 'late' : (sn?.prez || wpSjHasDu ? 'done' : (sn?.toPrez || (wpSenDone && !sn?.prez && !wpSjHasDu) ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (sn?.veto ? (wpVetoFallen ? 'Weto (ustawa upadła)' : 'Weto Prezydenta') : (wpTkPre ? 'Wniosek do TK (prewencyjny)' : (sn?.prez || wpSjHasDu ? 'Podpisana' : (sn?.toPrez || wpSenDone ? 'Czeka na podpis' : '')))), d: sn?.veto || (wpTkPre ? sn.tk : '') || sn?.prez || sn?.toPrez || '', url: wdwNoBill ? '' : safeWpPrezUrl, linkLabel: (!wdwNoBill && safeWpPrezUrl) ? wpPrezLink.label : '', ext: true },
-        { idx: 7, n: 'Dziennik Ustaw', s: (wdwNoBill || wpVetoFallen) ? 'na' : (wpSjHasDu ? 'done' : 'pend'), meta: wpVetoFallen ? 'Ustawa upadła (weto)' : (wdwNoBill ? 'nie dotyczy' : (wpSjHasDu ? linkedSj.du : '')), d: wpVetoFallen ? (sn?.vetoResD || '') : (wpSjHasDu ? (linkedSj.prom || '') : ''), url: (wdwNoBill || wpVetoFallen) ? '' : wpDzuUrl, linkLabel: (!wdwNoBill && !wpVetoFallen && wpDzuUrl) ? 'Dz.U. (RCL)' : '', ext: true },
+        { idx: 7, n: 'Dziennik Ustaw', s: (wdwNoBill || wpVetoFallen) ? 'na' : (wpSjHasDu ? 'done' : (wpPrezSigned ? 'cur' : 'pend')), meta: wpVetoFallen ? 'Ustawa upadła (weto)' : (wdwNoBill ? 'nie dotyczy' : (wpSjHasDu ? linkedSj.du : (wpPrezSigned ? 'Czeka na ogłoszenie' : ''))), d: wpVetoFallen ? (sn?.vetoResD || '') : (wpSjHasDu ? (linkedSj.prom || '') : ''), url: (wdwNoBill || wpVetoFallen) ? '' : wpDzuUrl, linkLabel: (!wdwNoBill && !wpVetoFallen && wpDzuUrl) ? 'Dz.U. (RCL)' : '', ext: true },
       ];
     }
 
@@ -6826,8 +6835,13 @@ window.__BOOT_APP__ = function () {
         ? 'Wydaje Rada Ministrów (bez Sejmu, Senatu i Prezydenta)'
         : (wk.kind === 'other' ? 'Dokument / uchwała RM (bez Sejmu i Senatu)' : (x.rclStage ? `RCL: ${x.rclStage}` : 'Etap rządowy (KPRM / RCL)')));
 
-    const wpStatusTxt = isWithdrawn ? 'Projekt wycofany' : (linkedSj ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : `W Sejmie · Druk ${linkedSj.n}`) : (isDone ? 'Przyjęty przez RM' : (x.rclStage ? `RCL · ${x.rclStage}` : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM'))));
-    const wpTone = isWithdrawn ? 'critical' : (linkedSj?.du || isDone ? 'ok' : '');
+    const wpSjSt = linkedSj ? sejmStatus(linkedSj) : null;
+    const wpSignedNoDu = !!(linkedSj && sn?.prez && !sn?.veto && !wpTkPre && !wpSjHasDu);
+    const wpStatusTxt = isWithdrawn ? 'Projekt wycofany'
+      : (linkedSj
+        ? (linkedSj.du ? `Ustawa · ${linkedSj.du}` : (wpSignedNoDu ? 'Podpisana przez Prezydenta · czeka na Dz.U.' : `${wpSjSt.txt} · Druk ${linkedSj.n}`))
+        : (isDone ? 'Przyjęty przez RM' : (x.rclStage ? `RCL · ${x.rclStage}` : (wpRclIsDirect ? 'Prace w RCL / resorcie' : 'Wpis w Wykazie RM'))));
+    const wpTone = isWithdrawn ? 'critical' : (linkedSj?.du || wpSignedNoDu || isDone ? 'ok' : '');
 
     return `<div class="view"><div class="ed-wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: `Wykaz RM · ${x.n}` }])}
@@ -6925,6 +6939,335 @@ window.__BOOT_APP__ = function () {
           routeHash: '#/wp/' + encodeURIComponent(x.n),
           registry: 'KPRM (WPLiP CSV)',
           rawStatus: [x.st || 'w toku prac RM', x.pl ? 'plan: ' + x.pl : '', linkedSj ? 'Sejm=' + linkedSj.n : ''].filter(Boolean).join(' · '),
+        })}
+      </div>
+    </div></div>`;
+  }
+
+  function vHys(rawId) {
+    const idStr = decodeURIComponent(rawId || '');
+    const o = (D.openConsultations || []).find(x => String(x.id) === idStr);
+    if (!o) return `<div class="wrap-narrow"><div class="page-head"><a class="back-link" href="#/projekty">← Wróć do wyszukiwarki</a><h1>Nie znaleziono konsultacji HYS #${esc(idStr)}</h1></div></div>`;
+    const uid = 'hys:' + o.id;
+    const at = o.actType || '';
+    const actLbl = ACT_TYPE_L[at] || at || 'Inicjatywa KE';
+    const left = o.end ? diffDays(TODAY, o.end) : null;
+    const isOpen = !!(o.end && o.end >= TODAY);
+    const leftTxt = !isOpen ? 'Zakończone' : (left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `zostało ${left} dni`));
+    const linkedEu = (D.eu || []).find(e => e.hys && String(e.hys.id) === String(o.id));
+    const linkedSec = !linkedEu ? (D.secondaryActs || []).find(s => s.hysId && String(s.hysId) === String(o.id)) : null;
+
+    const isProp = /^PROP_/.test(at);
+    const isDel = /DEL/.test(at);
+    const isImpl = /IMPL/.test(at);
+    let trackTitle = 'Ścieżka inicjatywy KE (2 etapy · konsultacje i dokument KE)';
+    let basisNote = 'Konsultacje publiczne Komisji Europejskiej w portalu Have Your Say (Better Regulation).';
+    let steps = [];
+    const step1 = {
+      idx: 1,
+      n: (isDel || isImpl) ? 'Konsultacje projektu' : 'Konsultacje KE',
+      s: isOpen ? 'cur' : 'done',
+      meta: isOpen ? (left === 0 ? 'Ostatni dzień' : `Otwarte do ${fmt(o.end)}`) : `Zakończone ${fmt(o.end)}`,
+      d: o.end || '',
+      url: o.u || '',
+      linkLabel: 'Have Your Say',
+      ext: true,
+    };
+    if (isProp) {
+      trackTitle = 'Ścieżka procedury UE (6 etapów · projektowany wniosek ustawodawczy)';
+      basisNote = 'Art. 294 TFUE (zwykła procedura ustawodawcza) — konsultacje Have Your Say poprzedzają publikację formalnego wniosku KE.';
+      steps = [
+        step1,
+        { idx: 2, n: 'Wniosek KE', s: linkedEu ? 'done' : 'pend', meta: linkedEu ? linkedEu.id : 'przed wnioskiem', d: linkedEu?.d || '', url: linkedEu ? '#/eu/' + encodeURIComponent(linkedEu.id) : '', linkLabel: linkedEu ? 'Karta UE' : '' },
+        { idx: 3, n: 'Rada UE', s: 'pend', meta: 'oczekuje' },
+        { idx: 4, n: 'Parlament UE', s: 'pend', meta: 'oczekuje' },
+        { idx: 5, n: 'Trilogi i przyjęcie', s: 'pend', meta: 'oczekuje' },
+        { idx: 6, n: 'Dz.Urz. UE', s: 'pend', meta: 'oczekuje' },
+      ];
+    } else if (isDel) {
+      trackTitle = 'Ścieżka aktu delegowanego (4 etapy · art. 290 TFUE)';
+      basisNote = 'Art. 290 TFUE — po 4-tygodniowych konsultacjach projektu w Have Your Say Komisja przyjmuje akt i przekazuje go do kontroli PE i Rady.';
+      steps = [
+        step1,
+        { idx: 2, n: 'Przyjęcie przez KE', s: 'pend', meta: 'po konsultacjach' },
+        { idx: 3, n: 'Kontrola PE i Rady', s: 'pend', meta: 'art. 290 TFUE (2+2 mies.)' },
+        { idx: 4, n: 'Dz.Urz. UE', s: 'pend', meta: 'oczekuje' },
+      ];
+    } else if (isImpl) {
+      trackTitle = 'Ścieżka aktu wykonawczego (4 etapy · art. 291 TFUE)';
+      basisNote = 'Art. 291 TFUE i rozporządzenie (UE) nr 182/2011 — po 4-tygodniowych konsultacjach projekt głosowany jest w komitecie komitologicznym.';
+      steps = [
+        step1,
+        { idx: 2, n: 'Komitet komitologiczny', s: 'pend', meta: 'rozp. 182/2011' },
+        { idx: 3, n: 'Przyjęcie przez KE', s: 'pend', meta: 'po opinii komitetu' },
+        { idx: 4, n: 'Dz.Urz. UE', s: 'pend', meta: 'oczekuje' },
+      ];
+    } else {
+      steps = [
+        step1,
+        { idx: 2, n: 'Publikacja dokumentu KE', s: 'pend', meta: 'po zamknięciu konsultacji' },
+      ];
+    }
+
+    const regBarHtml = renderRegistryBar([
+      o.u ? { url: o.u, label: `Have Your Say (#${o.id})` } : null,
+      linkedEu ? { url: '#/eu/' + encodeURIComponent(linkedEu.id), label: `Procedura UE (${linkedEu.id})`, ext: false } : null,
+      linkedSec ? { url: '#/akt/' + encodeURIComponent(linkedSec.id || linkedSec.c), label: `Karta aktu (${linkedSec.c || linkedSec.id})`, ext: false } : null,
+    ]);
+
+    const curTextCfg = {
+      tone: isOpen && left !== null && left <= 14 ? 'warn' : '',
+      version: isOpen ? `Otwarte konsultacje publiczne KE — termin zgłoszeń do ${fmt(o.end)}` : `Zakończone konsultacje KE (${fmt(o.end)})`,
+      date: o.end || '',
+      note: isOpen
+        ? 'Projekt aktu lub zaproszenie do zgłaszania uwag jest udostępnione bezpośrednio w portalu Have Your Say Komisji Europejskiej.'
+        : 'Okno zgłaszania uwag w portalu Have Your Say zostało zamknięte — dostępne są opublikowane opinie i podsumowanie KE.',
+      links: [
+        o.u ? { url: o.u, label: isOpen ? 'Zgłoś uwagi w Have Your Say' : 'Otwórz w Have Your Say', primary: true } : null,
+        linkedEu ? { url: '#/eu/' + encodeURIComponent(linkedEu.id), label: `Pełna ścieżka UE (${linkedEu.id})`, ext: false } : null,
+        linkedSec ? { url: '#/akt/' + encodeURIComponent(linkedSec.id || linkedSec.c), label: `Pełna ścieżka aktu`, ext: false } : null,
+      ],
+    };
+
+    const statusTxt = isOpen ? `Konsultacje otwarte · ${leftTxt}` : `Konsultacje zakończone (${fmt(o.end)})`;
+    const tone = !isOpen ? 'ok' : (left !== null && left <= 14 ? 'critical' : '');
+    const altTitle = o.te && o.te.trim() !== (o.t || '').trim() ? o.te : '';
+
+    return `<div class="view"><div class="ed-wrap">
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: `HYS #${o.id}` }])}
+      <div class="ed-stack">
+        <section class="ed-hero">
+          <div class="doc-top-bar" style="margin-top:0">
+            <div class="doc-ids">KOMISJA EUROPEJSKA · HAVE YOUR SAY · HYS #${esc(o.id)}</div>
+            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
+          </div>
+          ${renderDocTitle(o.t || o.te || `Inicjatywa KE #${o.id}`, altTitle ? 'Tytuł angielski' : '', altTitle)}
+
+          ${renderVerdictCard({
+            tone,
+            status: statusTxt,
+            sub: o.end ? `Koniec konsultacji: ${fmt(o.end)}` : '',
+            facts: [
+              { k: 'Planowana forma aktu', v: actLbl, s: isProp ? 'art. 294 TFUE' : (isDel ? 'art. 290 TFUE' : (isImpl ? 'art. 291 TFUE' : 'dokument KE')) },
+              { k: 'Dyrekcja wiodąca', v: o.dg ? dgName(o.dg) : 'Komisja Europejska', s: o.dg ? `DG ${o.dg}` : 'Have Your Say' },
+              { k: 'Zgłoszone opinie', v: typeof o.fb === 'number' ? o.fb.toLocaleString('pl-PL') : 'brak danych', s: (o.plOrgs && o.plOrgs.length) ? `w tym z Polski: ${o.plOrgs.length}` : 'otwarte dla firm i organizacji z UE' },
+            ],
+          })}
+          ${renderCurrentTextBar(curTextCfg)}
+          ${renderSignalsForUid(uid)}
+        </section>
+
+        ${renderPathSection({
+          title: 'Ścieżka legislacyjna',
+          regBarHtml,
+          tracks: [{
+            title: trackTitle,
+            note: isOpen ? `Aktywne okno konsultacji do ${fmt(o.end)}` : `Zakończone ${fmt(o.end)}`,
+            provHtml: renderProvenancePill('verified', 'single'),
+            eu: true,
+            steps,
+          }],
+          footHtml: `<span><b>Podstawa trybu:</b> ${esc(basisNote)}</span>`,
+        })}
+
+        <section class="ed-sec">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><h2>Szczegóły konsultacji</h2></div>
+            <a class="xs quiet-link" href="#/konsultacje">Wszystkie konsultacje KE →</a>
+          </div>
+          <div class="ed-kv">
+            <div class="ed-kv-row"><div class="ed-kv-k">Identyfikator Have Your Say</div><div class="ed-kv-v mono">HYS #${esc(o.id)}</div></div>
+            <div class="ed-kv-row"><div class="ed-kv-k">Termin zgłaszania uwag</div><div class="ed-kv-v">${o.end ? `${fmt(o.end)} (${esc(leftTxt)})` : 'nie podano'}</div></div>
+            ${(o.topics && o.topics.length) ? `<div class="ed-kv-row"><div class="ed-kv-k">Obszary tematyczne KE</div><div class="ed-kv-v">${esc(o.topics.join(' · '))}</div></div>` : ''}
+            ${(o.plOrgs && o.plOrgs.length) ? `<div class="ed-kv-row"><div class="ed-kv-k">Polskie podmioty w konsultacjach</div><div class="ed-kv-v">${esc(o.plOrgs.slice(0, 10).join(', '))}${o.plOrgs.length > 10 ? ` (+${o.plOrgs.length - 10})` : ''}</div></div>` : ''}
+          </div>
+        </section>
+
+        ${renderCardProvenanceFoot({
+          code: 'HYS #' + o.id,
+          routeHash: '#/hys/' + encodeURIComponent(o.id),
+          registry: 'Komisja Europejska (Have Your Say API)',
+          rawStatus: [actLbl, isOpen ? 'OPEN' : 'CLOSED', o.end ? 'end=' + o.end : '', o.dg ? 'DG=' + o.dg : ''].filter(Boolean).join(' · '),
+        })}
+      </div>
+    </div></div>`;
+  }
+
+  function vMinisterial(rawId) {
+    const idStr = decodeURIComponent(rawId || '');
+    const m = (D.ministerial || []).find(x => String(x.id) === idStr);
+    if (!m) return `<div class="wrap-narrow"><div class="page-head"><a class="back-link" href="#/projekty">← Wróć do wyszukiwarki</a><h1>Nie znaleziono aktu resortowego ${esc(idStr)}</h1></div></div>`;
+    const uid = 'min:' + m.id;
+    const isOrd = m.kind === 'ordinance';
+    const isSched = m.kind === 'schedule';
+    const title = cleanWorkTitle(m.t || '');
+    const sm = SECTOR_META[m.sector] || null;
+    const eifFuture = !!(m.eif && m.eif > TODAY);
+
+    let steps = [];
+    let trackTitle = 'Ścieżka aktu wykonawczego ministra (4 etapy · art. 92 Konstytucji RP)';
+    let basisNote = 'Art. 92 Konstytucji RP — rozporządzenie wydaje właściwy minister na podstawie szczegółowego upoważnienia w ustawie, bez udziału Sejmu, Senatu i Prezydenta.';
+    if (isSched) {
+      trackTitle = `Oficjalny wykaz prac legislacyjnych (${m.org})`;
+      basisNote = 'Wykaz prac legislacyjnych ministra prowadzony na podstawie art. 4 ustawy o działalności lobbingowej w procesie stanowienia prawa.';
+      steps = [
+        { idx: 1, n: 'Wykaz resortowy', s: 'cur', meta: m.org || 'Ministerstwo', url: m.u || '', linkLabel: 'Otwórz wykaz', ext: true },
+        { idx: 2, n: 'Projekty w RCL / Dz.U.', s: 'pend', meta: 'wg harmonogramu resortu' },
+      ];
+    } else if (isOrd) {
+      steps = [
+        { idx: 1, n: 'Prace w resorcie', s: 'done', meta: m.org || 'Minister' },
+        { idx: 2, n: 'Konsultacje i RCL', s: 'done', meta: 'uzgodnienia resortowe' },
+        { idx: 3, n: 'Podpis ministra', s: 'done', meta: m.org || 'Minister' },
+        { idx: 4, n: 'Dziennik Ustaw', s: 'done', meta: m.code || 'Ogłoszone', d: m.d || '', url: m.u || '', linkLabel: 'Dz.U.', ext: true },
+      ];
+    } else {
+      steps = [
+        { idx: 1, n: 'Prace w resorcie', s: 'cur', meta: m.st || `W pracach (${m.org})`, d: m.d || '', url: m.u || '', linkLabel: 'Strona resortu', ext: true },
+        { idx: 2, n: 'Konsultacje i RCL', s: 'pend', meta: 'uzgodnienia i konsultacje' },
+        { idx: 3, n: 'Podpis ministra', s: 'pend', meta: m.org || 'Minister' },
+        { idx: 4, n: 'Dziennik Ustaw', s: 'pend', meta: 'przed ogłoszeniem' },
+      ];
+    }
+
+    const regBarHtml = renderRegistryBar([
+      m.u ? { url: m.u, label: isOrd ? `Dziennik Ustaw (${m.code || m.eli || 'Dz.U.'})` : `Strona resortu (${m.org})` } : null,
+      sm ? { url: '#/radar/' + sm.slug, label: `Radar: ${sm.short}`, ext: false } : null,
+    ]);
+
+    const curTextCfg = {
+      tone: isOrd ? 'ok' : '',
+      version: isOrd
+        ? `Ogłoszone rozporządzenie w Dzienniku Ustaw (${m.code || m.eli})`
+        : (isSched ? `Wykaz aktów prawnych i projektów (${m.org})` : `Dokument / projekt w pracach resortu (${m.org})`),
+      date: m.d || '',
+      note: isOrd
+        ? (m.eif ? (eifFuture ? `Wejście w życie: ${fmt(m.eif)} (vacatio legis).` : `Obowiązuje od ${fmt(m.eif)}.`) : 'Opublikowany tekst rozporządzenia dostępny bezpośrednio w Dzienniku Ustaw.')
+        : 'Aktualna wersja dokumentu i komunikaty resortu dostępne są bezpośrednio na oficjalnej stronie gov.pl.',
+      links: [
+        m.u ? { url: m.u, label: isOrd ? 'Otwórz w Dzienniku Ustaw' : `Otwórz na gov.pl (${m.org})`, primary: true } : null,
+        sm ? { url: '#/radar/' + sm.slug, label: `Radar: ${sm.short}`, ext: false } : null,
+      ],
+    };
+
+    const statusTxt = isOrd
+      ? (eifFuture ? `Ogłoszone · wejście ${fmt(m.eif)}` : (m.st || 'Obowiązuje (Dz.U.)'))
+      : (m.st || `Prace w resorcie (${m.org})`);
+
+    return `<div class="view"><div class="ed-wrap">
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: m.code || m.org }])}
+      <div class="ed-stack">
+        <section class="ed-hero">
+          <div class="doc-top-bar" style="margin-top:0">
+            <div class="doc-ids">POLSKA · ${esc(m.org || 'RESORT')} · ${esc(m.code || 'AKT RESORTOWY')}</div>
+            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
+          </div>
+          ${renderDocTitle(title)}
+
+          ${renderVerdictCard({
+            tone: isOrd ? 'ok' : '',
+            status: statusTxt,
+            sub: m.d ? `Data ogłoszenia / wpisu: ${fmt(m.d)}` : '',
+            facts: [
+              { k: 'Forma aktu', v: isOrd ? 'Rozporządzenie ministra' : (isSched ? 'Wykaz prac resortu' : 'Projekt / dokument resortowy'), s: 'art. 92 Konstytucji · bez Sejmu' },
+              { k: 'Organ wydający', v: m.org || 'Ministerstwo', s: m.code || 'gov.pl / Dz.U.' },
+              { k: 'Wejście w życie', v: m.eif ? fmt(m.eif) : (isOrd ? 'sprawdź w Dz.U.' : 'przed podpisaniem'), s: sm ? `Sektor: ${sm.short}` : 'prawo krajowe' },
+            ],
+          })}
+          ${renderCurrentTextBar(curTextCfg)}
+          ${renderSignalsForUid(uid)}
+        </section>
+
+        ${renderPathSection({
+          title: 'Ścieżka legislacyjna',
+          regBarHtml,
+          tracks: [{
+            title: trackTitle,
+            note: isOrd ? (m.code || 'Opublikowane w Dz.U.') : `Etap prac w ${m.org}`,
+            provHtml: renderProvenancePill('verified', isOrd ? 'eli' : 'single'),
+            eu: false,
+            steps,
+          }],
+          footHtml: `<span><b>Podstawa trybu:</b> ${esc(basisNote)}</span>`,
+        })}
+
+        ${renderCardProvenanceFoot({
+          code: m.code || m.id,
+          routeHash: '#/min/' + encodeURIComponent(m.id),
+          registry: isOrd ? 'ELI / Dziennik Ustaw' : `gov.pl (${m.org})`,
+          rawStatus: [m.kind, m.st || '', m.eli || ''].filter(Boolean).join(' · '),
+        })}
+      </div>
+    </div></div>`;
+  }
+
+  function vGuidance(rawId) {
+    const idStr = decodeURIComponent(rawId || '');
+    const g = (D.guidance || []).find(x => String(x.id) === idStr);
+    if (!g) return `<div class="wrap-narrow"><div class="page-head"><a class="back-link" href="#/projekty">← Wróć do wyszukiwarki</a><h1>Nie znaleziono wytycznych ${esc(idStr)}</h1></div></div>`;
+    const uid = 'guid:' + g.id;
+    const sm = SECTOR_META[g.sector] || null;
+    const steps = [
+      { idx: 1, n: `Publikacja (${g.org || 'UE'})`, s: 'done', meta: 'Wytyczne oficjalne', d: g.d || '', url: g.u || '', linkLabel: 'Dokument', ext: true },
+      { idx: 2, n: 'Stosowanie i rewizje', s: 'cur', meta: 'standard techniczny / interpretacyjny' },
+    ];
+    const regBarHtml = renderRegistryBar([
+      g.u ? { url: g.u, label: `Publikacja ${g.org || 'UE'}` } : null,
+      sm ? { url: '#/radar/' + sm.slug, label: `Radar: ${sm.short}`, ext: false } : null,
+    ]);
+    const curTextCfg = {
+      tone: 'ok',
+      version: `Oficjalne wytyczne techniczne (${g.org || 'UE'})`,
+      date: g.d || '',
+      note: 'Dokument interpretacyjny / techniczny (soft law) publikowany przez agencję UE lub Komisję Europejską — wyznacza praktykę wdrożenia i kontroli nadzorczych.',
+      links: [
+        g.u ? { url: g.u, label: `Otwórz dokument (${g.org || 'UE'})`, primary: true } : null,
+        sm ? { url: '#/radar/' + sm.slug, label: `Radar: ${sm.short}`, ext: false } : null,
+      ],
+    };
+
+    return `<div class="view"><div class="ed-wrap">
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka', href: '#/projekty' }, { label: `Wytyczne · ${g.org || 'UE'}` }])}
+      <div class="ed-stack">
+        <section class="ed-hero">
+          <div class="doc-top-bar" style="margin-top:0">
+            <div class="doc-ids">UNIA EUROPEJSKA · WYTYCZNE OFICJALNE · ${esc(g.org || 'UE')}${g.tag ? ` · ${esc(g.tag.toUpperCase())}` : ''}</div>
+            <button type="button" class="btn sm ${isWatched(uid) ? 'dark' : ''}" data-w="${esc(uid)}" onclick="window.__toggleWatch('${esc(uid)}')">${isWatched(uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button>
+          </div>
+          ${renderDocTitle(g.t || '')}
+
+          ${renderVerdictCard({
+            tone: 'ok',
+            status: g.st || 'Wytyczne oficjalne',
+            sub: g.d ? `Data publikacji: ${fmt(g.d)}` : 'Dokument aktywny',
+            facts: [
+              { k: 'Instytucja / agencja', v: g.org || 'Agencja UE', s: 'oficjalna publikacja UE' },
+              { k: 'Pakiet regulacyjny', v: g.tag || (sm ? sm.short : 'Prawo UE'), s: sm ? `Sektor: ${sm.short}` : 'stosowanie praktyczne' },
+              { k: 'Charakter prawny', v: 'Soft law (niewiążące)', s: 'art. 288 TFUE · wytyczne nadzorcze' },
+            ],
+          })}
+          ${renderCurrentTextBar(curTextCfg)}
+          ${renderSignalsForUid(uid)}
+        </section>
+
+        ${renderPathSection({
+          title: 'Status dokumentu',
+          regBarHtml,
+          tracks: [{
+            title: `Cykl wytycznych technicznych (${g.org || 'UE'} · soft law)`,
+            note: 'Bez ścieżki ustawodawczej (art. 288 TFUE)',
+            provHtml: renderProvenancePill('verified', 'single'),
+            eu: true,
+            steps,
+          }],
+          footHtml: `<span><b>Podstawa:</b> Wytyczne i dokumenty techniczne agencji UE (${esc(g.org || 'UE')}) nie podlegają procedurze ustawodawczej ani komitologii — stanowią oficjalny standard interpretacyjny stosowany przez organy nadzoru.</span>`,
+        })}
+
+        ${renderCardProvenanceFoot({
+          code: g.id,
+          routeHash: '#/wytyczne/' + encodeURIComponent(g.id),
+          registry: g.org || 'Agencja UE',
+          rawStatus: [g.org || '', g.tag || '', g.st || 'Wytyczne oficjalne'].filter(Boolean).join(' · '),
         })}
       </div>
     </div></div>`;
@@ -7080,7 +7423,7 @@ window.__BOOT_APP__ = function () {
     const renderOpenRow = o => {
       const left = diffDays(TODAY, o.end);
       const leftTxt = left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `zostało ${left} d`);
-      return `<tr data-k="${esc(o.actType)}"><td class="mono small" style="white-space:nowrap"><b>${fmt(o.end)}</b><div class="xs" style="color:${left <= 14 ? 'var(--red)' : 'var(--green)'}">${leftTxt}</div></td><td class="small muted" style="white-space:nowrap">${esc(ACT_TYPE_L[o.actType] || o.actType)}${o.dg ? `<div class="mono xs">${esc(o.dg)}</div>` : ''}</td><td class="small"><b>${esc(o.t)}</b>${o.lang === 'en' ? ' <span class="mono xs muted">[EN]</span>' : ''}<div class="xs muted">${esc((o.topics || []).join(' · '))}${o.fb ? ' · ' + o.fb.toLocaleString('pl-PL') + ' opinii' : ''}</div></td><td style="white-space:nowrap"><a class="btn sm" href="${esc(o.u)}" target="_blank" rel="noopener">Zgłoś uwagę ${ICO_EXT}</a></td></tr>`;
+      return `<tr data-k="${esc(o.actType)}"><td class="mono small" style="white-space:nowrap"><b>${fmt(o.end)}</b><div class="xs" style="color:${left <= 14 ? 'var(--red)' : 'var(--green)'}">${leftTxt}</div></td><td class="small muted" style="white-space:nowrap">${esc(ACT_TYPE_L[o.actType] || o.actType)}${o.dg ? `<div class="mono xs">${esc(o.dg)}</div>` : ''}</td><td class="small"><a href="#/hys/${encodeURIComponent(o.id)}"><b>${esc(o.t)}</b></a>${o.lang === 'en' ? ' <span class="mono xs muted">[EN]</span>' : ''}<div class="xs muted">${esc((o.topics || []).join(' · '))}${o.fb ? ' · ' + o.fb.toLocaleString('pl-PL') + ' opinii' : ''}</div></td><td style="white-space:nowrap"><a class="btn sm" href="${esc(o.u)}" target="_blank" rel="noopener">Zgłoś uwagę ${ICO_EXT}</a></td></tr>`;
     };
     const renderSecRow = s => {
       const sid = s.id || s.c;
@@ -7455,7 +7798,7 @@ window.__BOOT_APP__ = function () {
       <section class="about-hero">
         <div class="about-eyebrow">O nas</div>
         <h1>Regulacje UE i Polski. Bez szumu.</h1>
-        <p class="about-lead">Łączymy praktykę prawa unijnego z inżynierią danych — od konsultacji w Brukseli po Dziennik Ustaw w jednym miejscu.</p>
+        <p class="about-lead">Łączymy praktykę prawa unijnego z inżynierią danych — od konsultacji w Brukseli po Dziennik Ustaw.</p>
       </section>
 
       <section class="about-sec" style="margin-top:8px">
@@ -7907,7 +8250,7 @@ window.__BOOT_APP__ = function () {
           <div class="feed-col-head" style="margin-bottom:8px"><h3>Wytyczne i portale UE</h3><span class="mono xs muted">${sc.guidVis.length}</span></div>
           <div class="list-panel">${sc.guidVis.map(g => `<div class="lrow">
             <div class="lrow-main">
-              <a class="lrow-title" href="${esc(g.u)}" title="${esc(g.t)}" target="_blank" rel="noopener">${esc(g.t)} ${ICO_EXT}</a>
+              <a class="lrow-title" href="#/wytyczne/${encodeURIComponent(g.id)}" title="${esc(g.t)}">${esc(g.t)}</a>
               <div class="lrow-meta"><span class="ltag eu">${esc(g.org)}</span><span>${esc(g.tag)}</span>${g.d ? `<span>·</span><span class="mono">${fmt(g.d)}</span>` : ''}</div>
             </div>
             <div class="lrow-act"><a class="btn sm" href="${esc(g.u)}" target="_blank" rel="noopener">Otwórz ${ICO_EXT}</a></div>
@@ -7949,7 +8292,7 @@ window.__BOOT_APP__ = function () {
             const mTitle = cleanWorkTitle(m.t);
             return `<div class="lrow">
               <div class="lrow-main">
-                <a class="lrow-title" href="${esc(m.u)}" title="${esc(mTitle)}" target="_blank" rel="noopener">${esc(mTitle)} ${ICO_EXT}</a>
+                <a class="lrow-title" href="#/min/${encodeURIComponent(m.id)}" title="${esc(mTitle)}">${esc(mTitle)}</a>
                 <div class="lrow-meta">
                   <span class="ltag ${m.kind === 'ordinance' ? 'pub' : 'rev'}">${esc(m.org)}</span>
                   <span class="mono">${esc(m.code)}</span>
@@ -8566,6 +8909,18 @@ window.__BOOT_APP__ = function () {
       const sid = decodeURIComponent(parts.slice(1).join('/'));
       pageTitle = `Druk ${sid} · Sejm RP · ${brand}`;
       html = vSejm(parts.slice(1).join('/'));
+    } else if (r === 'hys') {
+      const hid = decodeURIComponent(parts.slice(1).join('/'));
+      pageTitle = `HYS #${hid} · Konsultacje KE · ${brand}`;
+      html = vHys(parts.slice(1).join('/'));
+    } else if (r === 'min') {
+      const mid = decodeURIComponent(parts.slice(1).join('/'));
+      pageTitle = `${mid} · Akt resortowy · ${brand}`;
+      html = vMinisterial(parts.slice(1).join('/'));
+    } else if (r === 'wytyczne') {
+      const gid = decodeURIComponent(parts.slice(1).join('/'));
+      pageTitle = `Wytyczne UE · ${brand}`;
+      html = vGuidance(parts.slice(1).join('/'));
     } else if (r === 'opoznienia') {
       pageTitle = `Opóźnienia i TSUE · ${brand}`;
       html = vOverdue(q);
@@ -8590,7 +8945,7 @@ window.__BOOT_APP__ = function () {
     else setTimeout(() => enhanceVerdictExpands($('#app')), 0);
     const navKey = r === 'radar'
       ? `radar/${RADAR_DEFS[parts[1]] ? parts[1] : 'przemysl'}`
-      : (r === 'onas' ? 'o-nas' : (['eu', 'akt', 'wp', 'sejm'].includes(r) ? 'projekty' : (['kalendarz', 'konsultacje', 'opoznienia'].includes(r) ? 'kalendarz' : r)));
+      : (r === 'onas' ? 'o-nas' : (['eu', 'akt', 'wp', 'sejm', 'hys', 'min', 'wytyczne'].includes(r) ? 'projekty' : (['kalendarz', 'konsultacje', 'opoznienia'].includes(r) ? 'kalendarz' : r)));
     $$('nav.main-nav a, .header-link').forEach(a => a.classList.toggle('on', a.dataset.r === navKey));
   }
 
@@ -8602,15 +8957,20 @@ window.__BOOT_APP__ = function () {
     plStem,
     enStem,
     formatProseSentence,
+    formatStageHtml,
     renderDescription,
     LEGAL_CONCEPTS,
     renderConceptBanner,
     suggestFuzzyTokens,
     findMatchRanges,
+    vLanding,
     vEU,
     vSecondaryAct,
     vSejm,
     vWplip,
+    vHys,
+    vMinisterial,
+    vGuidance,
     vSearch,
     vRadar,
     vBrief,
