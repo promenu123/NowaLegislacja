@@ -99,6 +99,18 @@ function renderShell({ standalone }) {
   const faviconHref = standalone ? `data:image/svg+xml,${encodeURIComponent(faviconRaw)}` : `favicon.svg?v=${shortHash(faviconRaw)}`;
 
   const siteUrl = config.domain ? `https://${config.domain.replace(/^https?:\/\//, '').replace(/\/+$/, '')}/` : '';
+  const ogImageUrl = siteUrl ? `${siteUrl}assets/media/og-signa.png` : '';
+  const ana = config.analytics || {};
+  let analyticsTag = '';
+  if (!standalone) {
+    if (ana.umamiWebsiteId) {
+      const uSrc = ana.umamiScriptUrl || 'https://cloud.umami.is/script.js';
+      const uDom = ana.domains ? ` data-domains="${ana.domains}"` : '';
+      analyticsTag = `\n  <script defer src="${uSrc}" data-website-id="${ana.umamiWebsiteId}"${uDom}></script>`;
+    } else if (ana.goatcounterCode) {
+      analyticsTag = `\n  <script data-goatcounter="https://${ana.goatcounterCode}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>`;
+    }
+  }
   return `<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -107,10 +119,14 @@ function renderShell({ standalone }) {
   <title>${title}</title>
   <meta name="description" content="${desc}">
   ${siteUrl ? `<link rel="canonical" href="${siteUrl}">\n  <meta property="og:url" content="${siteUrl}">` : ''}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="${config.brand}">
+  <meta property="og:locale" content="pl_PL">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${desc}">
+  ${ogImageUrl ? `<meta property="og:image" content="${ogImageUrl}">\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">\n  <meta name="twitter:card" content="summary_large_image">\n  <meta name="twitter:title" content="${title}">\n  <meta name="twitter:description" content="${desc}">\n  <meta name="twitter:image" content="${ogImageUrl}">` : ''}
   <link rel="icon" type="image/svg+xml" href="${faviconHref}">
-  ${headStyles}
+  ${headStyles}${analyticsTag}
 </head>
 <body>
   <header class="site-header">
@@ -166,7 +182,7 @@ function renderShell({ standalone }) {
         <a href="#/o-nas">O nas</a>
         <a href="#/zrodla">Źródła i RODO</a>
         <a href="#/zrodla?sekcja=rodo">Prywatność</a>
-        ${config.contactEmail ? `<a href="mailto:${config.contactEmail}">${config.contactEmail}</a>` : ''}
+        <a href="#kontakt" onclick="event.preventDefault();window.__openContactModal({source:'Stopka'})">Kontakt</a>
       </div>
     </div>
   </footer>
@@ -184,6 +200,20 @@ function renderShell({ standalone }) {
     </div>
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
+
+  <div class="contact-overlay" id="contact-overlay" onclick="window.__closeContactModal()"></div>
+  <div class="contact-modal" id="contact-modal" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
+    <div class="contact-modal-head">
+      <div>
+        <div class="contact-modal-title" id="contact-modal-title">Porozmawiajmy o Signa</div>
+        <div class="contact-modal-sub" id="contact-modal-sub">Zostaw kontakt — odezwiemy się bezpośrednio.</div>
+      </div>
+      <button type="button" class="icon-close" onclick="window.__closeContactModal()" aria-label="Zamknij">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="contact-modal-body" id="contact-modal-body"></div>
+  </div>
 
   ${scripts}
   <!-- BUILD_SYNC_PENDING -->

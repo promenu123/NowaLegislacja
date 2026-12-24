@@ -743,6 +743,22 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /class="pstep cur[^"]*"[^>]*aria-label="Etap 7: Dziennik Ustaw — w toku, Czeka na ogłoszenie/.test(sj3261Step7Html) &&
     /Podpisana przez Prezydenta · czeka na Dz\.U\./.test(uc155Html)
   ), 'Step 7 Dziennik Ustaw not marked cur/Czeka na ogłoszenie on UC155 or Druk 3261');
+
+  // Launch pack: inline contact forms (Start & O nas), modal for footer/corrections, OG LinkedIn image & analytics hook
+  const ogExists = fs.existsSync(path.join(ROOT, 'src', 'media', 'og-signa.png')) && fs.statSync(path.join(ROOT, 'src', 'media', 'og-signa.png')).size > 20000;
+  check('Launch', '1200x630 LinkedIn OG preview image exists in src/media/og-signa.png (> 20 KB)', ogExists, `ogExists=${ogExists}`);
+  check('Launch', 'Start & O nas render inline Web3Forms contact forms and O nas keeps kontakt@signaradar.pl visible', Boolean(
+    /id="home-c-form"/.test(homeHtml) && /window\.__submitContact\(this\)/.test(homeHtml) &&
+    /id="about-c-form"/.test(aboutHtml) && /mailto:kontakt@signaradar\.pl/.test(aboutHtml)
+  ), 'Inline contact form missing on Start or O nas');
+  check('Launch', 'Card provenance footer opens in-page contact modal (no mailto:) and footer uses Kontakt modal', Boolean(
+    /window\.__openContactModal\(\{mode:'correction'/.test(uc155Html) &&
+    !/mailto:kontakt@signaradar\.pl/.test(uc155Html) &&
+    /window\.__openContactModal\(\{source:'Stopka'\}\)/.test(buildSrc) &&
+    /id="contact-modal"/.test(buildSrc) &&
+    /og:image/.test(buildSrc) &&
+    /umamiWebsiteId/.test(buildSrc)
+  ), 'Modal or OG/analytics hook missing in build.mjs / provenance footer');
 }
 
 /* ==========================================================================

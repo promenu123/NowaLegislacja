@@ -2070,6 +2070,252 @@ window.__BOOT_APP__ = function () {
     return renderSignalCards(hits, { expanded: true });
   }
 
+  /* ---------- Session UTM Attribution, Cookieless Analytics & Contact Form (Web3Forms -> operator inbox) ---------- */
+  const ATTR_KEY = 'signa_attr_v1';
+  const LEAD_STORE_KEY = 'signa_leads_v1';
+  const CONTACT_AREAS = ['Przemysł & Produkt', 'Cyber & AI', 'ESG & Energia', 'Finanse', 'Cały serwis'];
+
+  function captureAttribution() {
+    let saved = {};
+    try { saved = JSON.parse((typeof sessionStorage !== 'undefined' && sessionStorage.getItem(ATTR_KEY)) || '{}') || {}; } catch {}
+    const out = { ...saved };
+    try {
+      const searchStr = (typeof location !== 'undefined' && location.search) ? location.search : '';
+      const hashQ = (typeof location !== 'undefined' && location.hash && location.hash.includes('?')) ? location.hash.slice(location.hash.indexOf('?')) : '';
+      for (const qs of [searchStr, hashQ]) {
+        if (!qs) continue;
+        const p = new URLSearchParams(qs);
+        for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ref']) {
+          const v = (p.get(k) || '').trim().slice(0, 80);
+          if (v) out[k] = v;
+        }
+      }
+      if (!out.referrer && typeof document !== 'undefined' && document.referrer) {
+        try {
+          const refHost = new URL(document.referrer).hostname.replace(/^www\./, '');
+          const curHost = (typeof location !== 'undefined' && location.hostname) ? location.hostname.replace(/^www\./, '') : '';
+          if (refHost && refHost !== curHost) out.referrer = refHost;
+        } catch {}
+      }
+      if (!out.landingHash && typeof location !== 'undefined') out.landingHash = location.hash || '#/';
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(ATTR_KEY, JSON.stringify(out));
+    } catch {}
+    return out;
+  }
+  const SESSION_ATTR = captureAttribution();
+
+  function formatAttribution() {
+    const a = captureAttribution();
+    const parts = [a.utm_source, a.utm_medium, a.utm_campaign, a.utm_content, a.ref ? `ref=${a.ref}` : ''].filter(Boolean);
+    const refPart = a.referrer ? `referrer: ${a.referrer}` : '';
+    if (parts.length && refPart) return `${parts.join(' / ')} (${refPart})`;
+    if (parts.length) return parts.join(' / ');
+    if (refPart) return refPart;
+    return 'wejście bezpośrednie';
+  }
+
+  function trackEvent(name, data) {
+    try {
+      if (typeof window !== 'undefined' && window.umami && typeof window.umami.track === 'function') {
+        window.umami.track(name, data || undefined);
+      }
+    } catch {}
+  }
+
+  function trackVirtualPage(routePath) {
+    try {
+      if (typeof window !== 'undefined' && window.goatcounter && typeof window.goatcounter.count === 'function') {
+        window.goatcounter.count({ path: routePath || '/' });
+      }
+    } catch {}
+  }
+
+  function renderContactFormHtml({ idPrefix = 'cf', sourceLabel = 'Serwis', defaultArea = 'Cały serwis', defaultNote = '', context = '', compact = false } = {}) {
+    const activeArea = CONTACT_AREAS.includes(defaultArea) ? defaultArea : 'Cały serwis';
+    const uidAttr = esc(idPrefix);
+    return `<form class="contact-form ${compact ? 'compact' : ''}" id="${uidAttr}-form" onsubmit="event.preventDefault();window.__submitContact(this)" novalidate>
+      <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;pointer-events:none" aria-hidden="true">
+      <input type="hidden" name="source" value="${esc(sourceLabel)}">
+      <input type="hidden" name="context" value="${esc(context)}">
+      <input type="hidden" name="area" value="${esc(activeArea)}">
+
+      <div class="cf-grid">
+        <div class="cf-field">
+          <label class="cf-lbl" for="${uidAttr}-email">E-mail <span class="cf-req">*</span></label>
+          <input class="cf-input" id="${uidAttr}-email" name="email" type="email" required autocomplete="email" placeholder="imie@firma.pl">
+        </div>
+        <div class="cf-field">
+          <label class="cf-lbl" for="${uidAttr}-name">Imię lub firma <span class="cf-opt">(opcjonalnie)</span></label>
+          <input class="cf-input" id="${uidAttr}-name" name="name" type="text" autocomplete="name" placeholder="Np. Anna, dział compliance">
+        </div>
+      </div>
+
+      <div class="cf-field">
+        <span class="cf-lbl">Obszar regulacji</span>
+        <div class="cf-pills" role="group" aria-label="Wybierz obszar regulacji">
+          ${CONTACT_AREAS.map(a => `<button type="button" class="cf-pill ${a === activeArea ? 'on' : ''}" data-area="${esc(a)}" onclick="window.__pickContactArea(this)">${esc(a)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="cf-field">
+        <label class="cf-lbl" for="${uidAttr}-msg">Wiadomość lub pytanie <span class="cf-opt">(opcjonalnie)</span></label>
+        <textarea class="cf-textarea" id="${uidAttr}-msg" name="message" rows="${compact ? 2 : 3}" placeholder="Np. interesuje mnie PPWR, testy dla zespołu albo krótki feedback">${esc(defaultNote)}</textarea>
+      </div>
+
+      <label class="cf-consent">
+        <input type="checkbox" name="consent" required>
+        <span>Wyrażam zgodę na kontakt e-mail z ${esc(CFG.brand || 'Signa')} w sprawie tego zgłoszenia (art. 6 ust. 1 lit. a RODO). <a href="#/zrodla?sekcja=rodo">Prywatność</a></span>
+      </label>
+
+      <div class="cf-foot">
+        <button type="submit" class="btn dark cf-submit" data-orig="Wyślij wiadomość →">Wyślij wiadomość →</button>
+        <span class="cf-hint">Odpowiadamy bezpośrednio jako twórcy Signa.</span>
+      </div>
+      <div class="cf-status hide" data-contact-msg role="status" aria-live="polite"></div>
+    </form>`;
+  }
+
+  window.__pickContactArea = btn => {
+    const form = btn?.closest('form');
+    if (!form) return;
+    const val = btn.dataset.area || 'Cały serwis';
+    const inp = form.querySelector('input[name="area"]');
+    if (inp) inp.value = val;
+    form.querySelectorAll('.cf-pill').forEach(b => b.classList.toggle('on', b === btn));
+  };
+
+  async function handleContactSubmit(form) {
+    if (!form) return;
+    if (form.querySelector('input[name="botcheck"]')?.checked) return;
+    const email = (form.querySelector('input[name="email"]')?.value || '').trim();
+    const name = (form.querySelector('input[name="name"]')?.value || '').trim();
+    const area = (form.querySelector('input[name="area"]')?.value || 'Cały serwis').trim();
+    const message = (form.querySelector('textarea[name="message"]')?.value || '').trim();
+    const source = (form.querySelector('input[name="source"]')?.value || 'Serwis').trim();
+    const context = (form.querySelector('input[name="context"]')?.value || '').trim();
+    const consent = !!form.querySelector('input[name="consent"]')?.checked;
+    const msgEl = form.querySelector('[data-contact-msg]');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const origBtnText = submitBtn?.dataset.orig || 'Wyślij wiadomość →';
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (msgEl) { msgEl.className = 'cf-status err'; msgEl.textContent = 'Podaj poprawny adres e-mail.'; }
+      form.querySelector('input[name="email"]')?.focus();
+      return;
+    }
+    if (!consent) {
+      if (msgEl) { msgEl.className = 'cf-status err'; msgEl.textContent = 'Zaznacz zgodę na kontakt e-mail, aby wysłać wiadomość.'; }
+      return;
+    }
+
+    const attrStr = formatAttribution();
+    const attrObj = captureAttribution();
+    const createdAt = new Date().toISOString();
+    const payload = { email, name, area, message, source, context, attrStr, createdAt };
+    try {
+      const prev = JSON.parse(localStorage.getItem(LEAD_STORE_KEY) || '[]');
+      localStorage.setItem(LEAD_STORE_KEY, JSON.stringify([payload, ...(Array.isArray(prev) ? prev : [])].slice(0, 10)));
+    } catch {}
+
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Wysyłanie…'; }
+    if (msgEl) { msgEl.className = 'cf-status'; msgEl.textContent = 'Wysyłam zgłoszenie…'; }
+
+    let remoteOk = false;
+    let timedOut = false;
+    const provider = CFG.alertsProvider || {};
+    const webhook = provider.webhookUrl;
+    if (webhook) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => { timedOut = true; ctrl.abort(); }, 10000) : null;
+      try {
+        const isWeb3 = provider.type === 'web3forms' || /web3forms\.com/i.test(webhook);
+        const subjPrefix = context ? `Signa — korekta (${context})` : `Signa — zainteresowanie (${area}${name ? ' · ' + name : ''})`;
+        const bodyObj = isWeb3 ? {
+          access_key: provider.accessKey || '',
+          subject: subjPrefix,
+          from_name: 'Signa Kontakt',
+          replyto: email,
+          email,
+          imie_lub_firma: name || '(nie podano)',
+          obszar: area,
+          wiadomosc: message || '(zostawiono sam kontakt e-mail)',
+          kampania_utm: attrStr,
+          miejsce_formularza: source,
+          kontekst_karty: context || '—',
+          strona: typeof location !== 'undefined' ? location.href : '',
+          zgoda_RODO: 'TAK (art. 6 ust. 1 lit. a RODO)',
+          data_zgloszenia: createdAt,
+        } : {
+          email, name, area, message, source, context, kampania_utm: attrStr, createdAt,
+        };
+        const res = await fetch(webhook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          signal: ctrl?.signal,
+          body: JSON.stringify(bodyObj),
+        });
+        const j = await res.json().catch(() => null);
+        remoteOk = res.ok && (!j || j.success === true || j.success === 'true' || j.ok === true);
+      } catch {}
+      finally { if (timer) clearTimeout(timer); }
+    }
+
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = remoteOk ? 'Wysłano ✓' : origBtnText; }
+    if (msgEl) {
+      if (remoteOk) {
+        msgEl.className = 'cf-status ok';
+        msgEl.innerHTML = `Dziękujemy! Zgłoszenie dla <b>${esc(email)}</b> trafiło bezpośrednio do twórców Signa — odezwiemy się wkrótce.`;
+        trackEvent('contact_submit', { area, source, campaign: attrObj.utm_campaign || attrObj.utm_source || 'direct' });
+        const emailInp = form.querySelector('input[name="email"]');
+        const nameInp = form.querySelector('input[name="name"]');
+        const textInp = form.querySelector('textarea[name="message"]');
+        if (emailInp) emailInp.value = '';
+        if (nameInp) nameInp.value = '';
+        if (textInp) textInp.value = '';
+      } else {
+        msgEl.className = 'cf-status warn';
+        msgEl.textContent = timedOut
+          ? 'Bramka wysyłki nie odpowiedziała w 10 s — spróbuj ponownie za chwilę.'
+          : 'Nie udało się teraz połączyć z serwerem wysyłki — spróbuj ponownie za chwilę.';
+      }
+    }
+  }
+
+  function openContactModal(opts = {}) {
+    const ov = $('#contact-overlay');
+    const mod = $('#contact-modal');
+    const body = $('#contact-modal-body');
+    const titleEl = $('#contact-modal-title');
+    const subEl = $('#contact-modal-sub');
+    if (!ov || !mod || !body) return;
+    const isFix = opts.mode === 'correction';
+    if (titleEl) titleEl.textContent = isFix ? 'Zgłoś korektę danych' : 'Porozmawiajmy o Signa';
+    if (subEl) {
+      subEl.textContent = isFix
+        ? 'Wskaż nieścisłość w etapach, datach lub linkach — sprawdzimy i poprawimy bazę.'
+        : 'Zostaw kontakt — odezwiemy się bezpośrednio w sprawie dostępu, alertów lub konkretnego sektora.';
+    }
+    body.innerHTML = renderContactFormHtml({
+      idPrefix: 'modal-c',
+      sourceLabel: opts.source || (isFix ? 'Zgłoszenie korekty' : 'Okno kontaktowe'),
+      defaultArea: opts.area || 'Cały serwis',
+      defaultNote: opts.note || '',
+      context: opts.context || '',
+      compact: true,
+    });
+    ov.classList.add('open');
+    mod.classList.add('open');
+    trackEvent('contact_modal_open', { source: opts.source || 'modal' });
+    setTimeout(() => body.querySelector('input[name="email"]')?.focus(), 50);
+  }
+  function closeContactModal() {
+    $('#contact-overlay')?.classList.remove('open');
+    $('#contact-modal')?.classList.remove('open');
+  }
+  window.__openContactModal = opts => openContactModal(opts || {});
+  window.__closeContactModal = () => closeContactModal();
+  window.__submitContact = form => handleContactSubmit(form);
+
   async function handleAlertSubmit(form, scopeLabel) {
     const email = (form.querySelector('input[type="email"]')?.value || '').trim();
     const consent = !!form.querySelector('input[type="checkbox"]')?.checked;
@@ -2087,7 +2333,8 @@ window.__BOOT_APP__ = function () {
       : (scope === 'Cyber & Produkty Cyfrowe' ? 'cyber'
       : (scope === 'ESG & Energia' ? 'esg'
       : (scope === 'Finanse & Płatności' ? 'finanse' : 'watch')));
-    const contactMail = CFG.contactEmail || 'kontakt@signaradar.pl';
+    const attrStr = formatAttribution();
+    const attrObj = captureAttribution();
     const payload = {
       email,
       scope,
@@ -2122,6 +2369,7 @@ window.__BOOT_APP__ = function () {
           zakres: scope,
           czestotliwosc: payload.freq,
           obserwowane: watchedTxt,
+          kampania_utm: attrStr,
           zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
           zrodlo: location.href,
           data_zgloszenia: payload.createdAt,
@@ -2131,6 +2379,7 @@ window.__BOOT_APP__ = function () {
           zakres: scope,
           czestotliwosc: payload.freq,
           obserwowane: watchedTxt,
+          kampania_utm: attrStr,
           zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
           zrodlo: location.href,
           data_zgloszenia: payload.createdAt,
@@ -2143,6 +2392,7 @@ window.__BOOT_APP__ = function () {
           zakres: scope,
           czestotliwosc: payload.freq,
           obserwowane: watchedTxt,
+          kampania_utm: attrStr,
           zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
           zrodlo: location.href,
           data_zgloszenia: payload.createdAt,
@@ -2166,10 +2416,11 @@ window.__BOOT_APP__ = function () {
       if (remoteOk) {
         msgEl.style.color = 'var(--green)';
         msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}${freq ? ', ' + esc(freq.toLowerCase()) : ''}). Możesz też od razu otworzyć <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">PDF →</a>`;
+        trackEvent('alert_submit', { scope, campaign: attrObj.utm_campaign || attrObj.utm_source || 'direct' });
       } else {
         msgEl.style.color = '#B45309';
         const reason = timedOut ? 'Bramka wysyłki nie odpowiedziała w 10 s' : 'Nie udało się teraz połączyć z serwerem wysyłki';
-        msgEl.innerHTML = `${reason} (kopia zgłoszenia została zapisana w przeglądarce). Spróbuj ponownie za chwilę albo wyślij zgłoszenie na <a class="ext-link" href="mailto:${esc(contactMail)}?subject=${encodeURIComponent('Alerty Signa: ' + scope)}&body=${encodeURIComponent('Proszę o włączenie alertów Signa dla zakresu: ' + scope + ' (' + payload.freq + ').\nMój adres: ' + email)}">${esc(contactMail)}</a>.`;
+        msgEl.innerHTML = `${reason} (kopia zgłoszenia została zapisana w przeglądarce). Spróbuj ponownie za chwilę albo otwórz <a class="ext-link" href="#kontakt" onclick="event.preventDefault();window.__openContactModal({source:'Alerty fallback'})">formularz kontaktowy →</a>.`;
       }
     }
   }
@@ -3260,17 +3511,15 @@ window.__BOOT_APP__ = function () {
 
   function renderCardProvenanceFoot({ code = '', routeHash = '', registry = '', rawStatus = '' }) {
     const baseDomain = CFG.domain || 'signaradar.pl';
-    const mail = CFG.contactEmail || 'kontakt@signaradar.pl';
     const cardUrl = `https://${baseDomain}/${routeHash || (typeof location !== 'undefined' ? (location.hash || '') : '')}`;
-    const subj = `Korekta Signa: ${code || 'karta sprawy'}`;
-    const body = `Karta: ${cardUrl}\nSprawa: ${code}\nRejestr: ${registry}\nSurowy status: ${rawStatus}\n\nOpis nieścisłości:\n`;
-    const mailHref = `mailto:${mail}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+    const ctxVal = `${code || 'karta'} (${registry || 'rejestr'})`;
+    const preNote = `Dotyczy karty: ${code || 'sprawa'} (${cardUrl})\nOpis nieścisłości: `;
     return `<div class="card-prov-foot">
       <div class="card-prov-meta">
         <span>Synchronizacja: <b>${fmtFreshness()}</b></span>
         ${rawStatus ? `<span>·</span><span>Surowy status (${esc(registry)}): <code class="card-prov-raw">${esc(rawStatus)}</code></span>` : ''}
       </div>
-      <div class="card-prov-fix no-print">Widzisz nieścisłość w etapach lub linkach? <a href="${esc(mailHref)}">Zgłoś korektę →</a></div>
+      <div class="card-prov-fix no-print">Widzisz nieścisłość w etapach lub linkach? <button type="button" class="card-prov-btn" data-code="${esc(ctxVal)}" data-note="${esc(preNote)}" onclick="window.__openContactModal({mode:'correction',source:'Karta sprawy',context:this.dataset.code,note:this.dataset.note})">Zgłoś korektę →</button></div>
     </div>`;
   }
 
@@ -3808,6 +4057,22 @@ window.__BOOT_APP__ = function () {
               </div>
             </div>
           </details>
+        </div>
+      </section>
+
+      <section class="band paper lead-band">
+        <div class="wrap">
+          <div class="lead-card">
+            <div class="lead-copy">
+              <div class="lead-eyebrow">Kontakt i wczesny dostęp</div>
+              <h2>Zainteresowany Signą dla swojej firmy?</h2>
+              <p>Zostaw e-mail, jeśli chcesz dostawać alerty regulacyjne, przetestować platformę w zespole lub porozmawiać o konkretnym obszarze prawa UE i Polski.</p>
+              <a class="lead-about-link" href="#/o-nas">Poznaj twórców →</a>
+            </div>
+            <div class="lead-form-col">
+              ${renderContactFormHtml({ idPrefix: 'home-c', sourceLabel: 'Strona startowa', compact: true })}
+            </div>
+          </div>
         </div>
       </section>
     </div>`;
@@ -7761,8 +8026,8 @@ window.__BOOT_APP__ = function () {
       <div id="rodo" class="box small" style="scroll-margin-top:76px">
         <p style="margin-top:0"><b>Zastrzeżenie prawne:</b> ${esc(CFG.brand)} ma charakter wyłącznie informacyjny i nie stanowi porady prawnej. Wiążące są wyłącznie akty opublikowane w Dzienniku Urzędowym UE, Dzienniku Ustaw RP oraz Monitorze Polskim.</p>
         <p><b>Administrator danych i kontakt (art. 13 RODO / art. 5 UŚUDE):</b> Administratorem danych osobowych oraz operatorem serwisu <b>${esc(CFG.brand)}</b> (<code>signaradar.pl</code>) jest <b>${esc(opName)}</b>, adres: ${esc(opAddress)}, e-mail: <a class="ext-link" href="mailto:${esc(opEmail)}">${esc(opEmail)}</a>.</p>
-        <p><b>Alerty e-mail (art. 6 ust. 1 lit. a RODO i art. 398 PKE):</b> Podanie adresu e-mail w formularzu pilotażu alertów jest dobrowolne. Dane (adres e-mail, wybrany sektor/lista spraw, czas wyrażenia zgody) przetwarzane są wyłącznie w celu realizacji kontaktu i wysyłki powiadomień regulacyjnych Signa — do momentu wycofania zgody lub rezygnacji z pilotażu. Zgodę można wycofać w każdej chwili, pisząc na <a class="ext-link" href="mailto:${esc(opEmail)}">${esc(opEmail)}</a> (bez wpływu na zgodność wcześniejszego przetwarzania). Przysługuje Ci prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia oraz wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych (UODO).</p>
-        <p style="margin-bottom:0"><b>Brak ciasteczek śledzących i odbiorcy techniczni:</b> Serwis nie używa plików cookies marketingowych, pikseli reklamowych ani zewnętrznych czcionek CDN; lista „Obserwowane” zapisywana jest lokalnie w <code>localStorage</code> przeglądarki. Serwis hostowany jest na infrastrukturze GitHub Pages (standardowe logi techniczne połączeń HTTP), formularz alertów przekazuje zgłoszenie przez bramkę Web3Forms, a na wybranych kartach szczegółowych przeglądarka pobiera aktualne głosowania i etapy bezpośrednio z otwartych API publicznych <code>api.sejm.gov.pl</code> oraz <code>howtheyvote.eu</code>.</p>
+        <p><b>Formularz kontaktowy i alerty e-mail (art. 6 ust. 1 lit. a RODO i art. 398 PKE):</b> Podanie adresu e-mail (oraz opcjonalnie imienia/firmy i wiadomości) w formularzu kontaktowym lub alertów jest dobrowolne. Dane przetwarzane są wyłącznie w celu odpowiedzi na zapytanie, realizacji kontaktu lub wysyłki powiadomień regulacyjnych Signa — do momentu wycofania zgody. Zgodę można wycofać w każdej chwili, pisząc na <a class="ext-link" href="mailto:${esc(opEmail)}">${esc(opEmail)}</a> (bez wpływu na zgodność wcześniejszego przetwarzania). Przysługuje Ci prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia oraz wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych (UODO).</p>
+        <p style="margin-bottom:0"><b>Brak ciasteczek śledzących i odbiorcy techniczni:</b> Serwis nie używa plików cookies marketingowych, pikseli reklamowych ani zewnętrznych czcionek CDN; lista „Obserwowane” zapisywana jest lokalnie w <code>localStorage</code> przeglądarki. Serwis hostowany jest na infrastrukturze GitHub Pages (standardowe logi techniczne połączeń HTTP), formularze przekazują zgłoszenie przez bramkę Web3Forms, opcjonalne zbiorcze statystyki odwiedzin realizowane są w trybie bezciasteczkowym (Umami / GoatCounter, bez profilowania), a na wybranych kartach szczegółowych przeglądarka pobiera aktualne głosowania i etapy bezpośrednio z otwartych API publicznych <code>api.sejm.gov.pl</code> oraz <code>howtheyvote.eu</code>.</p>
       </div>
     </div></div>`;
   }
@@ -7836,14 +8101,20 @@ window.__BOOT_APP__ = function () {
         </div>
       </section>
 
-      <section class="about-cta">
-        <div>
-          <div class="about-cta-t">Pytania o konkretny obszar regulacji lub dostęp dla zespołu?</div>
-          <div class="about-cta-s">Napisz bezpośrednio lub sprawdź pełną listę rejestrów źródłowych.</div>
-        </div>
-        <div class="about-cta-acts">
-          <a class="btn dark sm" href="mailto:${esc(contactEmail)}">${esc(contactEmail)}</a>
-          <a class="btn sm" href="#/zrodla">Źródła i RODO →</a>
+      <section class="about-sec">
+        <div class="lead-card about-lead-card">
+          <div class="lead-copy">
+            <div class="lead-eyebrow">Kontakt</div>
+            <h2>Napisz bezpośrednio do nas</h2>
+            <p>Pytania o konkretny obszar regulacji, dostęp dla zespołu albo uwagi po pierwszych testach — wypełnij krótki formularz obok.</p>
+            <div class="about-direct-meta">
+              <span>E-mail bezpośredni: <a href="mailto:${esc(contactEmail)}">${esc(contactEmail)}</a></span>
+              <a href="#/zrodla">Źródła i RODO →</a>
+            </div>
+          </div>
+          <div class="lead-form-col">
+            ${renderContactFormHtml({ idPrefix: 'about-c', sourceLabel: 'Podstrona O nas', compact: true })}
+          </div>
         </div>
       </section>
     </div></div>`;
@@ -8873,6 +9144,8 @@ window.__BOOT_APP__ = function () {
     routeSeq++;
     lastRoutedHash = location.hash;
     window.__closeDrawer();
+    window.__closeContactModal();
+    captureAttribution();
     const h = location.hash.replace(/^#\/?/, '');
     const [path, q] = h.split('?');
     const parts = path.split('/');
@@ -8933,19 +9206,28 @@ window.__BOOT_APP__ = function () {
     } else if (r === 'zrodla') {
       pageTitle = `Źródła i RODO · ${brand}`;
       html = vSources(q);
-    } else if (r === 'o-nas' || r === 'onas') {
-      pageTitle = `O nas · ${brand}`;
+    } else if (r === 'o-nas' || r === 'onas' || r === 'kontakt') {
+      pageTitle = `${r === 'kontakt' ? 'Kontakt' : 'O nas'} · ${brand}`;
       html = vAbout();
     } else html = vLanding();
 
     document.title = pageTitle;
     $('#app').innerHTML = html;
-    window.scrollTo(0, 0);
+    if (r === 'kontakt') {
+      setTimeout(() => {
+        const el = $('#about-c-form');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $('#about-c-email')?.focus();
+      }, 40);
+    } else {
+      window.scrollTo(0, 0);
+    }
+    trackVirtualPage('/' + (path ? '#/' + path : ''));
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => enhanceVerdictExpands($('#app')));
     else setTimeout(() => enhanceVerdictExpands($('#app')), 0);
     const navKey = r === 'radar'
       ? `radar/${RADAR_DEFS[parts[1]] ? parts[1] : 'przemysl'}`
-      : (r === 'onas' ? 'o-nas' : (['eu', 'akt', 'wp', 'sejm', 'hys', 'min', 'wytyczne'].includes(r) ? 'projekty' : (['kalendarz', 'konsultacje', 'opoznienia'].includes(r) ? 'kalendarz' : r)));
+      : ((r === 'onas' || r === 'kontakt') ? 'o-nas' : (['eu', 'akt', 'wp', 'sejm', 'hys', 'min', 'wytyczne'].includes(r) ? 'projekty' : (['kalendarz', 'konsultacje', 'opoznienia'].includes(r) ? 'kalendarz' : r)));
     $$('nav.main-nav a, .header-link').forEach(a => a.classList.toggle('on', a.dataset.r === navKey));
   }
 
@@ -8958,6 +9240,8 @@ window.__BOOT_APP__ = function () {
     enStem,
     formatProseSentence,
     formatStageHtml,
+    renderContactFormHtml,
+    formatAttribution,
     renderDescription,
     LEGAL_CONCEPTS,
     renderConceptBanner,
@@ -8997,7 +9281,7 @@ window.__BOOT_APP__ = function () {
 
   saveWatch();
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') window.__closeDrawer();
+    if (e.key === 'Escape') { window.__closeDrawer(); window.__closeContactModal(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       const inp = $('#q-input') || $('#lp-q');

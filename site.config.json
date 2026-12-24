@@ -16,6 +16,14 @@
     "accessKey": "b1fe4820-bfa6-4982-aef8-fcaa632f7dfa",
     "note": "Aktywna bramka Web3Forms (JSON API) — zgłoszenia alertów z formularza na signaradar.pl trafiają bezpośrednio na skrzynkę operatora bez ujawniania prywatnego adresu e-mail w kodzie strony."
   },
+  "analytics": {
+    "provider": "umami",
+    "umamiWebsiteId": "",
+    "umamiScriptUrl": "https://cloud.umami.is/script.js",
+    "goatcounterCode": "",
+    "domains": "signaradar.pl",
+    "note": "Bezciasteczkowa analityka (Umami Cloud Hobby 0 zł / 100 tys. zdarzeń mies. lub GoatCounter) — zlicza wejścia z LinkedIn (UTM jakub/lila), podstrony #/... oraz wysłania formularza bez plików cookies."
+  },
   "aiProvider": {
     "enabled": false,
     "envVar": "OPENAI_API_KEY",
