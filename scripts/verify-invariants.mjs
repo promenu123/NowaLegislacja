@@ -759,6 +759,23 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /og:image/.test(buildSrc) &&
     /umamiWebsiteId/.test(buildSrc)
   ), 'Modal or OG/analytics hook missing in build.mjs / provenance footer');
+
+  const radarFormChecks = [
+    ['przemysl', 'Przemysł &amp; Produkt'],
+    ['cyber', 'Cyber &amp; AI'],
+    ['esg', 'ESG &amp; Energia'],
+    ['finanse', 'Finanse'],
+  ].every(([slug, area]) => {
+    const html = vRadar(slug, '');
+    return new RegExp(`id="radar-${slug}-form"`).test(html)
+      && new RegExp(`name="area" value="${area}"`).test(html)
+      && !/id="radar-alert-form"/.test(html);
+  });
+  check('Launch', 'All 4 Sector Radars replace legacy Alerty e-mail with pre-selected inline contact form', radarFormChecks, 'One or more radars missing pre-selected contact form');
+  const searchShellHtml = vSearch('');
+  check('Launch', 'Wyszukiwarka renders smart contextual CTA in header (#q-cta-top) and bottom (#q-cta-foot)', Boolean(
+    /id="q-cta-top"/.test(searchShellHtml) && /id="q-cta-foot"/.test(searchShellHtml)
+  ), 'Missing #q-cta-top or #q-cta-foot in vSearch');
 }
 
 /* ==========================================================================

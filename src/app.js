@@ -4343,10 +4343,65 @@ window.__BOOT_APP__ = function () {
           ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(qTrim)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span>PL + EN · ${sortTxt}</span>`
           : `<span>Sprawy: <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>${sortTxt} · aktualizacja: ${fmtFreshness()}</span>`;
 
+        const inferSearchArea = () => {
+          const tp = searchState.topic || '';
+          if (tp === 'sector:przemysl') return 'Przemysł & Produkt';
+          if (tp === 'sector:cyber') return 'Cyber & AI';
+          if (tp === 'sector:esg') return 'ESG & Energia';
+          if (tp === 'sector:finanse') return 'Finanse';
+          const cId = res.concept?.id || (tp.startsWith('concept:') ? tp.slice(8) : '');
+          if (['ppwr', 'cbam', 'espr', 'eudr', 'baterie', 'reach'].includes(cId)) return 'Przemysł & Produkt';
+          if (['cra', 'ai_act', 'nis2', 'dora'].includes(cId)) return 'Cyber & AI';
+          if (['csrd', 'csddd', 'ets', 'red3', 'epbd', 'fgazy'].includes(cId)) return 'ESG & Energia';
+          if (['mica', 'aml', 'psd3', 'crr3', 'fida'].includes(cId)) return 'Finanse';
+          return 'Cały serwis';
+        };
+        const detectedArea = inferSearchArea();
+        const shortQ = qTrim ? trunc(qTrim, 28) : '';
+        const prefillNote = qTrim
+          ? `Interesuje mnie monitoring i alerty dla tematu: „${qTrim}”.`
+          : (detectedArea !== 'Cały serwis' ? `Interesuje mnie pełny dostęp i alerty dla obszaru: ${detectedArea}.` : '');
+        const openSmartForm = src => window.__openContactModal({
+          source: src,
+          area: detectedArea,
+          note: prefillNote,
+        });
+
+        const topCtaBtn = $('#q-cta-top');
+        if (topCtaBtn) {
+          topCtaBtn.textContent = shortQ
+            ? `Alerty dla „${shortQ}” →`
+            : (detectedArea !== 'Cały serwis' ? `Dostęp: ${detectedArea} →` : 'Pełny dostęp i alerty →');
+          topCtaBtn.onclick = () => openSmartForm('Wyszukiwarka (nagłówek)');
+        }
+        const footCtaWrap = $('#q-cta-foot');
+        if (footCtaWrap) {
+          const footTitle = shortQ
+            ? `Chcesz dostawać powiadomienia o zmianach dla „${esc(shortQ)}”?`
+            : (detectedArea !== 'Cały serwis'
+              ? `Chcesz stały monitoring dla sektora ${esc(detectedArea)}?`
+              : 'Chcesz uzyskać pełny dostęp lub alerty e-mail dla swojego zespołu?');
+          const footSub = shortQ
+            ? 'Zostaw kontakt w formularzu — przygotujemy dostęp i alerty dopasowane do tego tematu.'
+            : 'Wypełnij krótki formularz — odezwiemy się bezpośrednio i dopasujemy zakres regulacji.';
+          footCtaWrap.innerHTML = `<div class="search-cta-bar">
+            <div class="search-cta-copy">
+              <div class="search-cta-t">${footTitle}</div>
+              <div class="search-cta-s">${footSub}</div>
+            </div>
+            <button type="button" class="btn dark sm" id="q-cta-foot-btn">Wypełnij formularz →</button>
+          </div>`;
+          $('#q-cta-foot-btn')?.addEventListener('click', () => openSmartForm('Wyszukiwarka (dół)'));
+        }
+
         const headEl = $('#q-head');
         if (!shown.length) {
           if (headEl) headEl.classList.add('hide');
-          listEl.innerHTML = `<div class="box subtle mt-2"><p class="small" style="margin:0">Brak wyników w bieżącym zestawie filtrów. Kliknij „Wyczyść wszystko” powyżej albo wpisz polską lub angielską nazwę (np. <code>CBAM</code>, <code>NIS2</code>, <code>PPWR</code>, <code>CRA</code>, <code>F-gazy</code>, <code>Maszynowe</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p></div>`;
+          listEl.innerHTML = `<div class="box subtle mt-2">
+            <p class="small" style="margin:0 0 12px">Brak wyników w bieżącym zestawie filtrów. Kliknij „Wyczyść wszystko” powyżej albo wpisz polską lub angielską nazwę (np. <code>CBAM</code>, <code>NIS2</code>, <code>PPWR</code>, <code>CRA</code>, <code>F-gazy</code>, <code>Maszynowe</code>), numer procedury, CELEX, <code>UC</code>/<code>UD</code> lub druk Sejmu.</p>
+            <button type="button" class="btn sm" id="q-cta-empty-btn">${shortQ ? `Zgłoś temat „${esc(shortQ)}” przez formularz →` : 'Nie widzisz swojej regulacji? Wypełnij formularz →'}</button>
+          </div>`;
+          $('#q-cta-empty-btn')?.addEventListener('click', () => openSmartForm('Wyszukiwarka (brak wyników)'));
           moreWrap.innerHTML = '';
           return;
         }
@@ -4457,8 +4512,11 @@ window.__BOOT_APP__ = function () {
     return `<div class="view"><div class="wrap">
       ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Wyszukiwarka' }])}
       <section class="search-hero" style="padding-top:16px">
-        <h1 class="hero-title">Wyszukiwarka</h1>
-        <p class="subtitle small">Wpisz nazwę (PL lub EN), skrót regulacji, numer procedury UE, symbol UC/UD albo druk Sejmu.</p>
+        <div class="search-head-row">
+          <h1 class="hero-title" style="margin-bottom:0">Wyszukiwarka</h1>
+          <button type="button" class="search-top-cta" id="q-cta-top">Pełny dostęp i alerty →</button>
+        </div>
+        <p class="subtitle small" style="margin-top:8px">Wpisz nazwę (PL lub EN), skrót regulacji, numer procedury UE, symbol UC/UD albo druk Sejmu.</p>
 
         <div class="search-box mt-2">
           <span class="muted">${ICO_SEARCH}</span>
@@ -4600,6 +4658,7 @@ window.__BOOT_APP__ = function () {
         <div class="results-list" id="q-list"></div>
       </div>
       <div class="load-more" id="q-more"></div>
+      <div id="q-cta-foot"></div>
     </div></div>`;
   }
 
@@ -8682,7 +8741,7 @@ window.__BOOT_APP__ = function () {
               <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-signals')">Ważne</a>
               <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-feed')">Przepisy</a>
               <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-deadlines')">Terminy</a>
-              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-alerts')">Alerty</a>
+              <a href="javascript:void(0)" onclick="event.preventDefault();window.__radarJump('sec-alerts')">Pełny dostęp</a>
             </nav>
           </div>
         </section>
@@ -8717,27 +8776,24 @@ window.__BOOT_APP__ = function () {
           <div id="radar-deadlines">${buildDeadlinesHtml(initSc)}</div>
         </section>
 
-        <!-- ALERTY E-MAIL -->
-        <section class="ed-sec ed-alert-box" id="sec-alerts">
-          <div class="ed-alert-head">
-            <div class="ed-sec-title"><h2>Alerty e-mail</h2></div>
-            <span class="xs muted">Powiadomienia o zmianach · bez spamu</span>
-          </div>
-          <form id="radar-alert-form" onsubmit="event.preventDefault();window.__submitAlert(this,'${esc(cfg.shortTitle)}')">
-            <div class="ed-alert-grid">
-              <input id="radar-alert-form-email" class="field-input" type="email" required placeholder="imie@firma.pl" autocomplete="email" aria-label="Służbowy adres e-mail">
-              <select name="freq" class="field-input" aria-label="Częstotliwość alertów">
-                <option value="Raz w tygodniu">Raz w tygodniu</option>
-                <option value="Pilne od razu">Pilne od razu</option>
-              </select>
-              <button type="submit" class="btn dark">Zapisz</button>
+        <!-- KONTAKT I PEŁNY DOSTĘP -->
+        <section class="ed-sec" id="sec-alerts">
+          <div class="lead-card radar-lead-card">
+            <div class="lead-copy">
+              <div class="lead-eyebrow">Aby uzyskać pełny dostęp, wypełnij formularz</div>
+              <h2>Zainteresowany?</h2>
+              <p>Zostaw e-mail, jeśli chcesz dostawać alerty dla sektora <b>${esc(cfg.shortTitle)}</b>, przetestować platformę w zespole lub porozmawiać o wybranych regulacjach.</p>
+              <a class="lead-about-link" href="#/o-nas">Poznaj twórców →</a>
             </div>
-            <label class="alert-check">
-              <input type="checkbox" required>
-              <span>Wyrażam zgodę na otrzymywanie alertów i kontakt e-mail od ${esc(opName)} (zgoda dobrowolna, art. 398 PKE · <a class="ext-link" href="#/zrodla?sekcja=rodo">RODO</a>).</span>
-            </label>
-            <p class="alert-msg xs mt-2 hide" style="margin-bottom:0;line-height:1.45"></p>
-          </form>
+            <div class="lead-form-col">
+              ${renderContactFormHtml({
+                idPrefix: `radar-${cfg.slug}`,
+                sourceLabel: `Radar: ${cfg.shortTitle}`,
+                defaultArea: ({ przemysl: 'Przemysł & Produkt', cyber: 'Cyber & AI', esg: 'ESG & Energia', finanse: 'Finanse' })[cfg.slug] || 'Cały serwis',
+                compact: true,
+              })}
+            </div>
+          </div>
         </section>
       </div>
     </div></div>`;

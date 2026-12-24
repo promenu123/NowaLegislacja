@@ -4099,6 +4099,58 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
   margin-top: 3px;
 }
 .contact-modal-body { padding: 20px 24px 24px; }
+.radar-lead-card { padding: 28px 32px; }
+
+.search-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.search-top-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #BAE6FD;
+  background: #F0F9FF;
+  color: var(--brand-primary);
+  font: 700 13px/1 var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease);
+}
+.search-top-cta:hover {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #FFFFFF;
+}
+.search-cta-bar {
+  margin: 4px 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 18px 24px;
+  border-radius: 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+}
+.search-cta-copy { min-width: 0; }
+.search-cta-t {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -.015em;
+}
+.search-cta-s {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
 
 @media screen and (max-width: 768px) {
   .wrap, .wrap-narrow, .ed-wrap, .about-wrap { padding-left: 16px; padding-right: 16px; }
@@ -4114,11 +4166,14 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
   .founder-body { padding: 18px; }
   .about-block { padding: 18px; }
   .lead-band { padding: 32px 0 40px; }
-  .lead-card, .about-lead-card {
+  .lead-card, .about-lead-card, .radar-lead-card {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
     padding: 20px 18px;
   }
+  .search-top-cta { font-size: 12.5px; padding: 6px 12px; }
+  .search-cta-bar { padding: 16px 18px; gap: 12px; }
+  .search-cta-bar .btn { width: 100%; justify-content: center; }
   .cf-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .cf-input, .cf-textarea { font-size: 16px; }
   .cf-submit { width: 100%; justify-content: center; }
