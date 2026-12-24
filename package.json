@@ -8,6 +8,7 @@
     "test": "node scripts/verify-invariants.mjs",
     "verify-links": "node scripts/verify-links.mjs",
     "build": "node scripts/build.mjs",
+    "pdfs": "node scripts/generate-pdfs.mjs",
     "fetch": "node scripts/fetch-data.mjs",
     "patch-refresh": "node scripts/fetch-data.mjs --patch-refresh",
     "apply-overrides": "node scripts/fetch-data.mjs --apply-overrides"

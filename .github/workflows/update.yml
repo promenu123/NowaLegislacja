@@ -4,9 +4,21 @@ on:
   push:
     branches: [main]
   schedule:
-    # 2x dziennie (05:30 i 17:30 UTC = 06:30 i 18:30 CET) z trwałym cache RCL/HYS i snapshotem diffów
-    - cron: '30 5,17 * * *'
+    # 2x dziennie szybkie odświeżanie inkrementalne (--patch-refresh, ~4 min): 06:30 (pn-sob) i 18:30 (codziennie) CET
+    - cron: '30 5 * * 1-6'
+    - cron: '30 17 * * *'
+    # 1x w tygodniu pełny skan wszystkich rejestrów UE i RP (niedziela 04:00 CET)
+    - cron: '0 3 * * 0'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Tryb odświeżania (patch = szybki ~4 min, full = pełny skan)'
+        required: false
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - full
 
 permissions:
   contents: read
@@ -45,8 +57,24 @@ jobs:
       - name: Pobierz świeże dane z oficjalnych API UE i RP (harmonogram / ręcznie)
         if: github.event_name != 'push'
         run: |
-          node scripts/fetch-data.mjs
-          node scripts/verify-links.mjs --only-rcl
+          if [ -f data/dataset-latest.json ]; then
+            node -e "
+              const fs = require('fs');
+              const a = JSON.parse(fs.readFileSync('data/dataset.json','utf8')).generated || '';
+              const b = JSON.parse(fs.readFileSync('data/dataset-latest.json','utf8')).generated || '';
+              if (b > a) fs.copyFileSync('data/dataset-latest.json','data/dataset.json');
+            "
+          fi
+          if [ "${{ github.event.schedule }}" = "0 3 * * 0" ] || [ "${{ github.event.inputs.mode }}" = "full" ]; then
+            echo "Running weekly FULL data refresh..."
+            node scripts/fetch-data.mjs
+            node scripts/verify-links.mjs --only-rcl --all-open-rcl
+          else
+            echo "Running fast incremental PATCH refresh (--patch-refresh)..."
+            node scripts/fetch-data.mjs --patch-refresh
+            node scripts/verify-links.mjs --only-rcl
+          fi
+          node scripts/fetch-data.mjs --apply-overrides
           cp data/dataset.json data/dataset-latest.json
       - name: Użyj świeższego datasetu z harmonogramu przy szybkim pushu kodu
         if: github.event_name == 'push'
@@ -61,8 +89,10 @@ jobs:
           node scripts/fetch-data.mjs --apply-overrides
       - name: Testy strażnicze (higiena danych, Golden Set, inwarianty i wyszukiwarka)
         run: npm test
-      - name: Zbuduj serwis statyczny
-        run: node scripts/build.mjs
+      - name: Zbuduj serwis statyczny i wygeneruj wektorowe raporty PDF (4 Radary)
+        run: |
+          node scripts/build.mjs
+          node scripts/generate-pdfs.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

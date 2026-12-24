@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, plStem, enStem, formatProseSentence, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vEU, vSecondaryAct, vSejm, vWplip, vSearch, vRadar, vBrief, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -561,6 +561,28 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
 
   const searchHtml = vSearch('');
   check('v6.1', 'Wyszukiwarka #q-head renders 4 aligned columns (Typ, Sprawa, Aktualny etap, Obserwuj)', /id="q-head"><span>Typ dokumentu<\/span><span>Sprawa<\/span><span>Aktualny etap<\/span><span>Obserwuj<\/span><\/div>/.test(searchHtml), '#q-head 4-col header missing');
+
+  // v6.2: Unified Przepisy subbar across all 4 Radars + 3-page Executive PDF + zero trailing arrow in Wyszukiwarka
+  for (const slug of ['przemysl', 'cyber', 'esg', 'finanse']) {
+    const rHtml = vRadar(slug, '');
+    check('v6.2', `Radar ${slug}: renders unified Przepisy subbar [7 dni | 30 dni | 90 dni | Wszystkie]`, Boolean(
+      /class="radar-subbar"/.test(rHtml) &&
+      /data-days="7"/.test(rHtml) &&
+      /data-days="30"/.test(rHtml) &&
+      /data-days="90"/.test(rHtml) &&
+      /data-days="0"/.test(rHtml)
+    ), `missing unified subbar on radar ${slug}`);
+
+    const bHtml = vBrief(slug, '');
+    const pageCount = (bHtml.match(/<section class="brief-page"/g) || []).length;
+    check('v6.2', `Brief ${slug}: renders 3-page A4 Executive deck with direct PDF download link`, Boolean(
+      pageCount === 3 &&
+      new RegExp(`href="\\./pdf/signa-raport-${slug}\\.pdf"`).test(bHtml) &&
+      !/brief-sheet compact/.test(bHtml)
+    ), `pages=${pageCount}`);
+  }
+  const appSrc2 = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  check('v6.2', 'vRadar uses renderPeriodSubbar consistently on Zmiany, UE and Polska tabs', (appSrc2.match(/renderPeriodSubbar\(/g) || []).length >= 4, 'renderPeriodSubbar not called on all 3 tabs');
 }
 
 /* ==========================================================================

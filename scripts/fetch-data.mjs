@@ -1425,9 +1425,11 @@ async function resolveDirectRclLinks(wplip, sejm) {
   }
 
   // PRIORITY 1: Resolve authoritative api.sejm.gov.pl getIdFromLegislacja?number=RM-* redirects FIRST!
-  // Then propagate verified Sejm RM->/projekt/{id} back to linked WPLiP (preventing cross-cadence code collisions).
+  // Always query missing RM-* numbers politely (>=1250ms) with F5 WAF circuit breaker so dual-registry ID proof accumulates safely.
+  const maxLiveRm = process.argv.includes('--resolve-rm') ? 60 : 50;
   let sjUpgraded = 0;
   let sjResolvedLive = 0;
+  let rmWafHits = 0;
   for (const s of sejm) {
     if (!s.sn) continue;
     const linkedW = s.wp ? wpByNum.get(s.wp) : null;
@@ -1444,20 +1446,22 @@ async function resolveDirectRclLinks(wplip, sejm) {
       s.sn.rclSrc = 'sejm_api';
       s.sn.rclVerified = true;
       sjUpgraded++;
-      if (linkedW && !isCrossCadenceRclForWplip(s.sn.rclU, linkedW) && (!linkedW.rclU || blockedIds.has(extractRclId(linkedW.rclU)) || linkedW.rclU !== s.sn.rclU)) {
+      if (linkedW && !isCrossCadenceRclForWplip(s.sn.rclU, linkedW) && (!linkedW.rclU || blockedIds.has(extractRclId(linkedW.rclU)))) {
         linkedW.rclU = s.sn.rclU;
         linkedW.rclVerified = true;
       }
       continue;
     }
 
-    if (s.sn.rclU && /getIdFromLegislacja/i.test(s.sn.rclU) && rmNum && !(rmNum in cache.byRm) && sjResolvedLive < 90) {
-      await sleep(1100);
+    if (rmNum && !(rmNum in cache.byRm) && sjResolvedLive < maxLiveRm && rmWafHits < 2) {
+      await sleep(1250);
       try {
-        const r = await fetch(s.sn.rclU, { headers: BROWSER_HTML_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(10000) });
+        const probeUrl = `https://legislacja.rcl.gov.pl/getIdFromLegislacja?number=${encodeURIComponent(rmNum)}`;
+        const r = await fetch(probeUrl, { headers: BROWSER_HTML_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(10000) });
         const loc = (r.headers.get('location') || '').replace(/^http:\/\//i, 'https://');
         const locRid = extractRclId(loc);
         if (loc && locRid && !blockedIds.has(locRid)) {
+          rmWafHits = 0;
           const prevByRm = { ...cache.byRm, [rmNum]: loc };
           if (!isCrossCadenceRclForSejm(loc, s, prevByRm)) {
             cache.byRm[rmNum] = loc;
@@ -1467,18 +1471,27 @@ async function resolveDirectRclLinks(wplip, sejm) {
             sjUpgraded++;
             sjResolvedLive++;
             cacheDirty = true;
-            if (linkedW && !isCrossCadenceRclForWplip(loc, linkedW)) {
+            if (sjResolvedLive % 20 === 0) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
+            if (linkedW && !isCrossCadenceRclForWplip(loc, linkedW) && (!linkedW.rclU || blockedIds.has(extractRclId(linkedW.rclU)))) {
               linkedW.rclU = loc;
               linkedW.rclVerified = true;
             }
             continue;
           } else {
             cache.byRm[rmNum] = '';
+            sjResolvedLive++;
             cacheDirty = true;
           }
         } else {
-          cache.byRm[rmNum] = '';
-          cacheDirty = true;
+          const bodySnippet = r.status === 200 ? (await r.text()).slice(0, 400) : '';
+          if (r.status === 403 || r.status === 429 || /Request Rejected|The requested URL was rejected/i.test(bodySnippet)) {
+            rmWafHits++;
+            console.error(`  RCL F5 WAF triggered on getIdFromLegislacja (${rmNum}) — pausing RM probes cleanly (hits=${rmWafHits}).`);
+          } else if (r.status === 404 || (r.status === 200 && bodySnippet.length > 0)) {
+            cache.byRm[rmNum] = '';
+            sjResolvedLive++;
+            cacheDirty = true;
+          }
         }
       } catch {}
     }
@@ -1491,7 +1504,7 @@ async function resolveDirectRclLinks(wplip, sejm) {
     }
   }
   if (cacheDirty) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
-  console.error(`  Direct RCL /projekt/{id} resolved: WPLiP=${wpResolved}/${wplip.length}, Sejm upgraded=${sjUpgraded} (live RM redirects: ${sjResolvedLive})`);
+  console.error(`  Direct RCL /projekt/{id} resolved: WPLiP=${wpResolved}/${wplip.length}, Sejm upgraded=${sjUpgraded} (live RM redirects: ${sjResolvedLive}, wafHits: ${rmWafHits})`);
 }
 
 /* ---------- v6.1: CELLAR EP Adopted Texts (5YYYYAPNNNN) for COD/CNS/APP procedures ---------- */
@@ -1960,14 +1973,39 @@ function applyCuratedOverridesAndProvenance(dataset) {
   const rmVerifiedUrls = new Set(Object.values(rclCache.byRm || {}).filter(Boolean));
   let verEu = 0, heuEu = 0, verWp = 0, heuWp = 0, verSj = 0, heuSj = 0;
 
+  // Helper: does an official Sejm UE=ENFORCEMENT bill explicitly cite the exact EU act number (e.g. 2023/1115) in title or Sejm API description?
+  const isOfficialSejmUeCited = (s, pid) => {
+    if (!s?.ue) return false;
+    const er = euMap.get(pid);
+    const actNum = er?.act ? celexToActNum(er.act) : '';
+    if (!actNum) return false;
+    const officialText = `${s.t || ''} ${s.to || ''} ${s.sn?.desc || ''}`;
+    return officialText.includes(actNum);
+  };
+
   // 5a. Sejm provenance
   for (const s of dataset.sejm || []) {
     const isCur = curatedSj.has(s.n);
+    const rmUrl = s.sn?.rcl ? (rclCache.byRm?.[s.sn.rcl] || '') : '';
+    if (rmUrl && s.sn && !blockedIds.has(extractRclId(rmUrl)) && !isCrossCadenceRclForSejm(rmUrl, s, rclCache.byRm)) {
+      s.sn.rclU = rmUrl;
+      s.sn.rclSrc = 'sejm_api';
+      s.sn.rclVerified = true;
+    }
     const hasVerifiedRcl = !!(s.sn?.rclVerified || s.sn?.rclSrc === 'sejm_api' || (s.sn?.rclU && rmVerifiedUrls.has(s.sn.rclU) && !isCrossCadenceRclForSejm(s.sn.rclU, s, rclCache.byRm)));
     if (hasVerifiedRcl && s.sn) s.sn.rclVerified = true;
 
     const linkedW = s.wp ? wpMap.get(s.wp) : null;
-    const sharedOfficialRcl = !!(linkedW && hasVerifiedRcl && linkedW.rclU && s.sn?.rclU && linkedW.rclU === s.sn.rclU);
+    const sejmRmRid = extractRclId(rmUrl);
+    const wpCodeRid = linkedW ? extractRclId(rclCache.byCode?.[linkedW.n] || '') : '';
+    const dualIndependentRcl = !!(sejmRmRid && wpCodeRid && sejmRmRid === wpCodeRid);
+    const sharedSemEntry = (linkedW?.rclU && s.sn?.rclU && extractRclId(linkedW.rclU) === extractRclId(s.sn.rclU)) ? vCache.entries?.[s.sn.rclU] : null;
+    const dualLiveTitleRcl = !!(sharedSemEntry && sharedSemEntry.semanticMatches?.[`sejm:${s.n}`]?.matched === true && sharedSemEntry.semanticMatches?.[`wp:${linkedW.n}`]?.matched === true);
+    const sharedOfficialRcl = dualIndependentRcl || dualLiveTitleRcl;
+    if (sharedOfficialRcl && linkedW && !isCrossCadenceRclForWplip(linkedW.rclU || rmUrl, linkedW)) {
+      if (!linkedW.rclU && rmUrl) linkedW.rclU = rmUrl;
+      linkedW.rclVerified = true;
+    }
     if (s.wp) {
       s.wpLc = (isCur || curatedWp.has(s.wp) || sharedOfficialRcl) ? 'verified' : 'heuristic';
     } else {
@@ -1977,7 +2015,7 @@ function applyCuratedOverridesAndProvenance(dataset) {
     const eliSet = new Set(s.eliEu || []);
     const nimSet = new Set(s.nimEu || []);
     if ((s.eu || []).length > 0) {
-      const allEuVer = isCur || s.eu.every(pid => curatedEu.has(pid) || eliSet.has(pid) || nimSet.has(pid));
+      const allEuVer = isCur || s.eu.every(pid => curatedEu.has(pid) || eliSet.has(pid) || nimSet.has(pid) || isOfficialSejmUeCited(s, pid));
       s.euLc = allEuVer ? 'verified' : 'heuristic';
     } else {
       delete s.euLc;
@@ -2008,7 +2046,7 @@ function applyCuratedOverridesAndProvenance(dataset) {
 
     if ((w.eu || []).length > 0) {
       const eliNimSet = new Set([...(linkedS?.eliEu || []), ...(linkedS?.nimEu || [])]);
-      const allEuVer = isCur || w.eu.every(pid => curatedEu.has(pid) || eliNimSet.has(pid));
+      const allEuVer = isCur || w.eu.every(pid => curatedEu.has(pid) || eliNimSet.has(pid) || (linkedS && w.sjLc === 'verified' && isOfficialSejmUeCited(linkedS, pid)));
       w.euLc = allEuVer ? 'verified' : 'heuristic';
     } else {
       delete w.euLc;
@@ -2038,6 +2076,8 @@ function applyCuratedOverridesAndProvenance(dataset) {
         plLc[`wp:${wn}`] = { c: 'verified', r: 'curated' };
       } else if (eliNimSet.has(e.id)) {
         plLc[`wp:${wn}`] = { c: 'verified', r: (linkedS?.eliEu || []).includes(e.id) ? 'eli' : 'nim' };
+      } else if (linkedS && w?.sjLc === 'verified' && isOfficialSejmUeCited(linkedS, e.id)) {
+        plLc[`wp:${wn}`] = { c: 'verified', r: 'sejm_api' };
       } else {
         plLc[`wp:${wn}`] = { c: 'heuristic', r: 'uc_regex' };
         anyHeuristic = true;
@@ -2056,6 +2096,8 @@ function applyCuratedOverridesAndProvenance(dataset) {
       } else if (s?.eli && /^DU\//i.test(s.eli) && s.ue) {
         // Enacted Polish law flagged UE=ENFORCEMENT in Sejm API + ELI
         plLc[`sj:${sn}`] = { c: 'verified', r: 'eli' };
+      } else if (isOfficialSejmUeCited(s, e.id)) {
+        plLc[`sj:${sn}`] = { c: 'verified', r: 'sejm_api' };
       } else {
         plLc[`sj:${sn}`] = { c: 'heuristic', r: 'sejm_ue' };
         anyHeuristic = true;
@@ -2084,6 +2126,18 @@ async function main() {
     dataset.stats.euSejmLinked = (dataset.eu || []).filter(e => (e.sj || []).length > 0).length;
     fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
     console.error('DONE (--apply-overrides):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB');
+    return;
+  }
+
+  if (process.argv.includes('--resolve-rm')) {
+    const outPath = path.join(DATA_DIR, 'dataset.json');
+    const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    await resolveDirectRclLinks(dataset.wplip || [], dataset.sejm || []);
+    applyCuratedOverridesAndProvenance(dataset);
+    dataset.stats = dataset.stats || {};
+    dataset.stats.euSejmLinked = (dataset.eu || []).filter(e => (e.sj || []).length > 0).length;
+    fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
+    console.error('DONE (--resolve-rm):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB');
     return;
   }
 
@@ -3173,7 +3227,7 @@ async function main() {
 
   const wplipByActNum = new Map();
   const wplipByNormTitle = new Map();
-  const wplip = wplipRows.map(r => {
+  let wplip = wplipRows.map(r => {
     const num = clean(r['Numer projektu']);
     const title = clean(r['Tytuł'])
       .replace(/\s*\(?\s*poprzedni\s+tytu[łl]\s*:[\s\S]*$/i, '')
@@ -3218,6 +3272,31 @@ async function main() {
     };
     return obj;
   });
+  if (wplip.length < 100) {
+    const prevPath = path.join(DATA_DIR, 'dataset.json');
+    if (fs.existsSync(prevPath)) {
+      const prevWplip = JSON.parse(fs.readFileSync(prevPath, 'utf8')).wplip || [];
+      if (prevWplip.length >= 100) {
+        console.error(`  WARN: gov.pl WPLiP CSV returned ${wplip.length} rows — preserving previous ${prevWplip.length} WPLiP records.`);
+        wplip = prevWplip.map(w => ({ ...w, sj: '' }));
+        for (const w of wplip) {
+          if (w.st === 'Wycofany') continue;
+          const blob = `${w.t || ''} ${w.g || ''} ${w.es || ''}`;
+          const cited = [...new Set([...blob.matchAll(/(?<![\d/])(202\d\/\d{1,4})(?!\d)/g)].map(m => m[1]))];
+          for (const cnum of cited) {
+            if (!wplipByActNum.has(cnum)) wplipByActNum.set(cnum, []);
+            wplipByActNum.get(cnum).push({ num: w.n, organ: w.org || '', planned: w.pl || '', url: w.u || '' });
+            const pid = procByActNum.get(cnum);
+            if (pid) {
+              if (!w.eu.includes(pid)) w.eu.push(pid);
+              const er = euMap.get(pid);
+              if (er && !er.wp.includes(w.n)) er.wp.push(w.n);
+            }
+          }
+        }
+      }
+    }
+  }
 
   /* 6. ALL Sejm X kadencja processes + ELI links + Pre-Hydration for 2026 & UE bills (fixes stuck "Pobieranie..."!) */
   console.error('6/9 Fetching ALL Sejm X kadencja processes, ELI links & pre-hydrating 2026/UE bills...');

@@ -226,6 +226,12 @@
       "sj": [],
       "linkConfidence": "verified",
       "note": "FiDA — projekt rozporządzenia UE o dostępie do danych finansowych (Open Finance)."
+    },
+    "2021/0295/COD": {
+      "wp": ["UC159"],
+      "sj": [],
+      "linkConfidence": "verified",
+      "note": "Dyrektywa (UE) 2025/2 (przegląd Wypłacalność II + ryzyka dla zrównoważonego rozwoju) — polskie wdrożenie: UC159 (RCL 12414651)."
     }
   },
   "wplip": {
@@ -449,6 +455,20 @@
       "rclU": "https://legislacja.rcl.gov.pl/projekt/12399111",
       "linkConfidence": "verified",
       "note": "Zweryfikowany tytuł RCL (20-06-2025): Prawo bankowe / CRR3 i CRD6 → Druk 2642 (Dz.U. 2026 poz. 1206)."
+    },
+    "UC159": {
+      "sj": "",
+      "eu": ["2021/0295/COD"],
+      "rclU": "https://legislacja.rcl.gov.pl/projekt/12414651",
+      "linkConfidence": "verified",
+      "note": "Zweryfikowany tytuł RCL (12414651): Ustawa o działalności ubezpieczeniowej i reasekuracyjnej — wdrożenie dyrektywy (UE) 2025/2 (Wypłacalność II / ESG)."
+    },
+    "UC178": {
+      "sj": "",
+      "eu": ["2021/0223/COD", "2021/0426/COD"],
+      "dropLinks": { "eu": ["2023/0362/COD", "2021/0275/COD"] },
+      "linkConfidence": "verified",
+      "note": "Nowelizacja ustawy o elektromobilności i paliwach alternatywnych (ME) — stosowanie AFIR (2023/1804) i wdrożenie EPBD (2024/1275)."
     }
   },
   "sejm": {

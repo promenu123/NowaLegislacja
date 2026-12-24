@@ -33,6 +33,7 @@ const args = new Set(process.argv.slice(2));
 const FORCE = args.has('--force');
 const DRY_RUN = args.has('--dry-run');
 const ONLY_RCL = args.has('--only-rcl');
+const ALL_OPEN_RCL = args.has('--all-open-rcl');
 
 const TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const BLOCKED_TTL_MS = 24 * 60 * 60 * 1000;
@@ -384,6 +385,11 @@ async function main() {
       else if (it.kind === 'sejm') sjScope.add(it.raw.n);
     }
   }
+  if (ALL_OPEN_RCL) {
+    for (const w of dataset.wplip || []) {
+      if (!w.st && w.rclU) wpScope.add(w.n);
+    }
+  }
   // Expand links from scoped EU/WPLiP/Sejm
   for (const eid of [...euScope]) {
     const e = euById.get(eid);
@@ -448,8 +454,11 @@ async function main() {
   console.log(`Signa verify-links: scoped ${wpScope.size} WPLiP, ${sjScope.size} Sejm, ${euScope.size} EU -> ${targets.length} unique URLs${DRY_RUN ? ' [DRY RUN]' : ''}${FORCE ? ' [FORCE]' : ''}`);
 
   const now = Date.now();
-  const stats = { total: targets.length, cached: 0, fetched: 0, ok: 0, mismatch: 0, cadence_fail: 0, dead: 0, soft404: 0, blocked: 0, strippedRcl: 0 };
+  const maxLiveRcl = Number((process.argv.find(a => a.startsWith('--max-live-rcl=')) || '').split('=')[1]) || (ALL_OPEN_RCL ? 55 : 40);
+  const stats = { total: targets.length, cached: 0, fetched: 0, skippedBudget: 0, ok: 0, mismatch: 0, cadence_fail: 0, dead: 0, soft404: 0, blocked: 0, strippedRcl: 0 };
   const issues = [];
+  let liveRclFetched = 0;
+  let rclWafStreak = 0;
 
   for (const t of targets) {
     const existing = vCache.entries[t.url];
@@ -468,9 +477,18 @@ async function main() {
     if (!FORCE && existing && ageMs < ttl && hasAllSemantic && !needsRclDate && !needsEliFallback) {
       entry = existing;
       stats.cached++;
+    } else if (isRclUrl && (rclWafStreak >= 3 || liveRclFetched >= maxLiveRcl)) {
+      stats.skippedBudget++;
+      continue;
     } else {
       stats.fetched++;
+      if (isRclUrl) liveRclFetched++;
       const res = needsEliFallback ? { error: 'cloud_timeout_direct', finalUrl: t.url } : await politeFetch(t.url);
+      if (isRclUrl && /Request Rejected|The requested URL was rejected/i.test(res.html || '')) {
+        rclWafStreak++;
+      } else if (isRclUrl && res.ok) {
+        rclWafStreak = 0;
+      }
       if (res.error && dzuMatch) {
         const eliApiUrl = `https://api.sejm.gov.pl/eli/acts/${dzuMatch[1].toUpperCase()}/${dzuMatch[2]}/${dzuMatch[3]}`;
         const eliRes = await politeFetch(eliApiUrl);
