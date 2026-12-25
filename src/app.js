@@ -8166,7 +8166,7 @@ window.__BOOT_APP__ = function () {
         <div class="about-stack">
           <div class="about-block">
             <h3>Dlaczego powstała ${esc(CFG.brand || 'Signa')}</h3>
-            <p>Najważniejsze zmiany dla biznesu rzadko kryją się w samym tytule unijnego rozporządzenia — zapadają w aktach delegowanych, na komitetach w Brukseli i w polskich ustawach wdrożeniowych. ${esc(CFG.brand || 'Signa')} łączy ten cały proces w jedną przejrzystą oś, żeby prawnicy i zespoły compliance widzieli realne terminy oraz dokumenty źródłowe bez przeklikiwania kilkunastu urzędowych portali. Pomysł wyrósł naturalnie z naszych dwóch światów: codziennej praktyki prawa unijnego i pasji do porządkowania danych.</p>
+            <p>Największą trudnością w pracy z nowymi regulacjami jest samo ustalenie, na jakim etapie znajduje się dany projekt — w Brukseli czy w Warszawie. Informacje są rozproszone po kilkunastu rejestrach, dlatego ${esc(CFG.brand || 'Signa')} spina cały proces legislacyjny w jedno przejrzyste miejsce. Rozwijamy platformę, która nie tylko śledzi aktualny status prac, lecz także wysyła alerty o nadchodzących projektach i postępach kluczowych ustaw, a docelowo analizuje prawdopodobieństwo wejścia przepisów w życie oraz przewidywany czas ich przyjęcia.</p>
           </div>
           <div class="about-block">
             <h3>Standard danych</h3>
