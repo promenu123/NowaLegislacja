@@ -8166,7 +8166,7 @@ window.__BOOT_APP__ = function () {
         <div class="about-stack">
           <div class="about-block">
             <h3>Dlaczego powstała ${esc(CFG.brand || 'Signa')}</h3>
-            <p>O realnych obowiązkach dla firm nie decyduje samo rozporządzenie UE, lecz akty delegowane, komitologia Komisji Europejskiej i polskie ustawy wykonawcze. ${esc(CFG.brand || 'Signa')} spina te warstwy w jedną oś czasu dla prawników i zespołów compliance — eliminując ręczne śledzenie kilkunastu urzędowych portali. Projekt wyrósł z połączenia dwóch pasji: praktyki prawa unijnego i uporządkowanego zarządzania danymi.</p>
+            <p>Najważniejsze zmiany dla biznesu rzadko kryją się w samym tytule unijnego rozporządzenia — zapadają w aktach delegowanych, na komitetach w Brukseli i w polskich ustawach wdrożeniowych. ${esc(CFG.brand || 'Signa')} łączy ten cały proces w jedną przejrzystą oś, żeby prawnicy i zespoły compliance widzieli realne terminy oraz dokumenty źródłowe bez przeklikiwania kilkunastu urzędowych portali. Pomysł wyrósł naturalnie z naszych dwóch światów: codziennej praktyki prawa unijnego i pasji do porządkowania danych.</p>
           </div>
           <div class="about-block">
             <h3>Standard danych</h3>
