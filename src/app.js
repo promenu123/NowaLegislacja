@@ -8128,7 +8128,7 @@ window.__BOOT_APP__ = function () {
         role: 'Produkt, dane i operacje',
         photo: 'assets/media/founder-jakub.jpg',
         points: [
-          'Projektuje systemy zamieniające rozproszone rejestry UE i Polski w jedno źródło danych.',
+          'Projektuje systemy zmieniające rozproszone rejestry UE i Polski w jedno źródło danych.',
           'Prowadził strategię, operacje (EMEA) i analitykę w chmurze, doradztwie, przemyśle i e-commerce.',
           'Absolwent Metod Ilościowych (SGH) oraz Informatyki i Ekonometrii (UW).',
         ],
