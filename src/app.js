@@ -8118,19 +8118,19 @@ window.__BOOT_APP__ = function () {
         role: 'Prawo UE, ESG i legislacja',
         photo: 'assets/media/founder-lilianna.jpg',
         points: [
-          'Wieloletnie doradztwo w obszarze ESG, energetyki i prawa produktowego UE (CSRD, CSDDD, Omnibus, PPWR, system kaucyjny).',
-          'Członkini Grupy Roboczej ds. ESG w Platformie Zrównoważonych Finansów przy Ministerstwie Finansów.',
-          'Prawo na Uniwersytecie Warszawskim (z wyróżnieniem) oraz Finanse międzynarodowe w SGH.',
+          'Od lat doradza firmom w sprawach ESG, energetyki i prawa produktowego UE — od CSRD po PPWR.',
+          'Współtworzy standardy w Grupie Roboczej ds. ESG przy Ministerstwie Finansów.',
+          'Absolwentka Prawa na UW (z wyróżnieniem) oraz Finansów międzynarodowych w SGH.',
         ],
       },
       {
         name: 'Jakub Kaczmara',
-        role: 'Dane, architektura i operacje',
+        role: 'Produkt, dane i operacje',
         photo: 'assets/media/founder-jakub.jpg',
         points: [
-          'Architektura baz danych, automatyczna integracja rejestrów UE i RP oraz operacje produktowe.',
-          'Strategia, operacje (EMEA) i analityka danych w sektorach: chmura, doradztwo, przemysł, e-commerce i adtech.',
-          'Metody Ilościowe i Systemy Informacyjne (SGH) oraz Informatyka i Ekonometria (UW).',
+          'Projektuje systemy zamieniające rozproszone rejestry UE i Polski w jedno źródło danych.',
+          'Prowadził strategię, operacje (EMEA) i analitykę w chmurze, doradztwie, przemyśle i e-commerce.',
+          'Absolwent Metod Ilościowych (SGH) oraz Informatyki i Ekonometrii (UW).',
         ],
       },
     ];
@@ -8140,8 +8140,8 @@ window.__BOOT_APP__ = function () {
 
       <section class="about-hero">
         <div class="about-eyebrow">O nas</div>
-        <h1>Regulacje UE i Polski. Bez szumu.</h1>
-        <p class="about-lead">Łączymy praktykę prawa unijnego z inżynierią danych — od konsultacji w Brukseli po Dziennik Ustaw.</p>
+        <h1>Od projektu do ustawy, prosto.</h1>
+        <p class="about-lead">Jedno miejsce dla prawa UE i Polski — aktualny etap, terminy i dokumenty źródłowe bez ręcznego szukania.</p>
       </section>
 
       <section class="about-sec" style="margin-top:8px">
@@ -8166,7 +8166,7 @@ window.__BOOT_APP__ = function () {
         <div class="about-stack">
           <div class="about-block">
             <h3>Dlaczego powstała ${esc(CFG.brand || 'Signa')}</h3>
-            <p>O realnych obowiązkach dla firm nie decyduje samo rozporządzenie UE, lecz akty delegowane, komitologia Komisji Europejskiej i polskie ustawy wykonawcze. ${esc(CFG.brand || 'Signa')} spina te warstwy w jedną oś czasu i eliminuje ręczne śledzenie kilkunastu urzędowych portali.</p>
+            <p>O realnych obowiązkach dla firm nie decyduje samo rozporządzenie UE, lecz akty delegowane, komitologia Komisji Europejskiej i polskie ustawy wykonawcze. ${esc(CFG.brand || 'Signa')} spina te warstwy w jedną oś czasu dla prawników i zespołów compliance — eliminując ręczne śledzenie kilkunastu urzędowych portali. Projekt wyrósł z połączenia dwóch pasji: praktyki prawa unijnego i uporządkowanego zarządzania danymi.</p>
           </div>
           <div class="about-block">
             <h3>Standard danych</h3>

@@ -3817,6 +3817,11 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
   line-height: 1.54;
   color: #334155;
 }
+@media (min-width: 761px) {
+  .founder-points li {
+    min-height: 44px;
+  }
+}
 .founder-points li::before {
   content: '';
   position: absolute;

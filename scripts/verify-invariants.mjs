@@ -686,9 +686,9 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   const fLiliOk = fs.existsSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')) && fs.statSync(path.join(ROOT, 'src', 'media', 'founder-lilianna.jpg')).size > 10000;
   check('About', 'Both founder portraits exist in src/media/ and are > 10 KB', fJakubOk && fLiliOk, `jakub=${fJakubOk}, lilianna=${fLiliOk}`);
   check('About', 'vAbout() renders concise single-line title & lead, both founders, vertical .about-stack, and 0 employer/LinkedIn/stats noise', Boolean(
-    /<h1>Regulacje UE i Polski\. Bez szumu\.<\/h1>/.test(aboutHtml) &&
-    /od konsultacji w Brukseli po Dziennik Ustaw\.<\/p>/.test(aboutHtml) &&
-    !/w jednym miejscu\./.test(aboutHtml) &&
+    /<h1>Od projektu do ustawy, prosto\.<\/h1>/.test(aboutHtml) &&
+    /bez ręcznego szukania\.<\/p>/.test(aboutHtml) &&
+    !/inżynierią danych — od konsultacji/.test(aboutHtml) &&
     /Lilianna Krawczyk/.test(aboutHtml) &&
     /Jakub Kaczmara/.test(aboutHtml) &&
     /assets\/media\/founder-lilianna\.jpg/.test(aboutHtml) &&
