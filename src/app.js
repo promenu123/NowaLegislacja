@@ -2167,6 +2167,10 @@ window.__BOOT_APP__ = function () {
   }
 
   const ACCESS_UNLOCKED_KEY = 'signa_access_unlocked_v1';
+  const VIEWED_DOCS_KEY = 'signa_viewed_docs_v1';
+  const FREE_DOC_LIMIT = 4;
+  const TEAM_BYPASS_TOKEN = 'signa-team';
+  const DOC_ROUTES = new Set(['eu', 'akt', 'wp', 'sejm', 'hys', 'min', 'wytyczne']);
   let pendingAccessUnlockCb = null;
   let hasInitialPageTracked = false;
 
@@ -2175,6 +2179,61 @@ window.__BOOT_APP__ = function () {
   }
   function unlockAccess() {
     try { localStorage.setItem(ACCESS_UNLOCKED_KEY, '1'); } catch {}
+  }
+  function getViewedDocs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(VIEWED_DOCS_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter(x => typeof x === 'string' && x) : [];
+    } catch { return []; }
+  }
+  function recordViewedDoc(docKey) {
+    if (!docKey) return;
+    try {
+      const prev = getViewedDocs();
+      if (!prev.includes(docKey)) {
+        localStorage.setItem(VIEWED_DOCS_KEY, JSON.stringify([...prev, docKey].slice(0, 50)));
+      }
+    } catch {}
+  }
+  function processAccessParam() {
+    try {
+      if (typeof location === 'undefined') return;
+      const searchParams = new URLSearchParams(location.search || '');
+      let token = searchParams.get('dostep') || '';
+      let fromHash = false;
+      const rawHash = location.hash || '';
+      const qIdx = rawHash.indexOf('?');
+      let hashParams = null;
+      if (!token && qIdx >= 0) {
+        hashParams = new URLSearchParams(rawHash.slice(qIdx + 1));
+        token = hashParams.get('dostep') || '';
+        if (token) fromHash = true;
+      }
+      if (!token) return;
+      const norm = token.trim().toLowerCase();
+      if (norm === TEAM_BYPASS_TOKEN) {
+        unlockAccess();
+      } else if (norm === 'reset') {
+        localStorage.removeItem(ACCESS_UNLOCKED_KEY);
+        localStorage.removeItem(VIEWED_DOCS_KEY);
+      } else {
+        return;
+      }
+      // Strip ?dostep=... silently from URL so sharing/copying the bar never leaks the team link
+      if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+        if (!fromHash) {
+          searchParams.delete('dostep');
+          const qs = searchParams.toString();
+          const cleanUrl = `${location.pathname}${qs ? '?' + qs : ''}${rawHash}`;
+          history.replaceState(null, '', cleanUrl);
+        } else if (hashParams) {
+          hashParams.delete('dostep');
+          const hq = hashParams.toString();
+          const cleanHash = rawHash.slice(0, qIdx) + (hq ? '?' + hq : '');
+          history.replaceState(null, '', `${location.pathname}${location.search}${cleanHash}`);
+        }
+      }
+    } catch {}
   }
 
   function trackVirtualPage(routePath) {
@@ -9368,16 +9427,77 @@ window.__BOOT_APP__ = function () {
   window.__closeDrawer = () => { $('#overlay').classList.remove('open'); $('#drawer').classList.remove('open'); };
 
   let lastRoutedHash = '';
+  let lastAllowedHash = '';
+  let hasRenderedOnce = false;
+  function resolveRouteDocMeta(r, rawSlug) {
+    const id = decodeURIComponent(rawSlug || '');
+    const uidMap = { eu: 'eu:' + id, akt: 'sec:' + id, wp: 'wp:' + id, sejm: 'sj:' + id, min: 'min:' + id };
+    const it = uidMap[r] ? resolveWatchItem(uidMap[r]) : null;
+    if (it) return { label: `${it.code} — ${trunc(it.title, 85)}`, area: watchAreaFromItem(it) };
+    return { label: id || r, area: 'Cały serwis' };
+  }
   function route() {
-    routeSeq++;
-    lastRoutedHash = location.hash;
-    window.__closeDrawer();
-    window.__closeContactModal();
-    captureAttribution();
-    const h = location.hash.replace(/^#\/?/, '');
+    processAccessParam();
+    const incomingHash = location.hash;
+    const h = incomingHash.replace(/^#\/?/, '');
     const [path, q] = h.split('?');
     const parts = path.split('/');
     const r = parts[0] || '';
+
+    // Metered gate (Variant A): 4 free unique document cards; 5th unique card opens access modal
+    if (DOC_ROUTES.has(r) && parts.length >= 2 && !isAccessUnlocked()) {
+      const docSlug = parts.slice(1).join('/');
+      const docKey = `${r}/${decodeURIComponent(docSlug)}`;
+      const viewed = getViewedDocs();
+      if (!viewed.includes(docKey)) {
+        if (viewed.length >= FREE_DOC_LIMIT) {
+          const targetHash = incomingHash;
+          const meta = resolveRouteDocMeta(r, docSlug);
+          if (!hasRenderedOnce) {
+            hasRenderedOnce = true;
+            lastAllowedHash = '#/';
+            lastRoutedHash = '#/';
+            if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+              history.replaceState(null, '', '#/');
+            }
+            document.title = `${CFG.brand || 'Signa'} · ${CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL'}`;
+            $('#app').innerHTML = vLanding();
+            $$('nav.main-nav a, .header-link').forEach(a => a.classList.toggle('on', a.dataset.r === ''));
+          } else {
+            const backHash = lastAllowedHash || '#/';
+            lastRoutedHash = backHash;
+            if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+              history.replaceState(null, '', backHash);
+            } else {
+              location.hash = backHash;
+            }
+          }
+          openContactModal({
+            mode: 'access',
+            title: 'Obejrzałeś 4 bezpłatne karty spraw',
+            sub: 'Zostaw e-mail, aby odblokować pełny dostęp do wszystkich ścieżek legislacyjnych, list i alertów w Signa.',
+            source: 'Limit 4 kart spraw (5. dokument)',
+            area: meta.area,
+            note: `Chcę odblokować pełny dostęp (sprawa: ${meta.label}).`,
+            onUnlock: () => {
+              lastRoutedHash = '';
+              location.hash = targetHash;
+              route();
+            },
+          });
+          return;
+        }
+        recordViewedDoc(docKey);
+      }
+    }
+
+    routeSeq++;
+    lastRoutedHash = incomingHash;
+    lastAllowedHash = incomingHash || '#/';
+    hasRenderedOnce = true;
+    window.__closeDrawer();
+    window.__closeContactModal();
+    captureAttribution();
     const brand = CFG.brand || 'Signa';
     let pageTitle = `${brand} · ${CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL'}`;
     let html = '';

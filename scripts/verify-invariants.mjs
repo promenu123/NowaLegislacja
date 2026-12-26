@@ -839,6 +839,14 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /function toggleWatch\(uid\)[\s\S]{0,650}!isAccessUnlocked\(\)[\s\S]{0,600}onUnlock:\s*\(\)\s*=>\s*toggleWatch\(uid\)/.test(appSrcTxt) &&
     /function addWatchMany\(uids[\s\S]{0,650}!isAccessUnlocked\(\)[\s\S]{0,600}onUnlock:\s*\(\)\s*=>\s*addWatchMany\(uids/.test(appSrcTxt)
   ), 'toggleWatch or addWatchMany missing access modal gate');
+  check('LaunchP1', 'Metered 4-card document gate (FREE_DOC_LIMIT = 4) and URL-stripped team bypass (?dostep=signa-team) are wired in route()', Boolean(
+    /VIEWED_DOCS_KEY\s*=\s*'signa_viewed_docs_v1'/.test(appSrcTxt) &&
+    /FREE_DOC_LIMIT\s*=\s*4/.test(appSrcTxt) &&
+    /TEAM_BYPASS_TOKEN\s*=\s*'signa-team'/.test(appSrcTxt) &&
+    /history\.replaceState/.test(appSrcTxt) &&
+    /viewed\.length\s*>=\s*FREE_DOC_LIMIT/.test(appSrcTxt) &&
+    /Obejrzałeś 4 bezpłatne karty spraw/.test(appSrcTxt)
+  ), 'Metered 4-card gate or team bypass missing in src/app.js');
 }
 
 /* ==========================================================================
