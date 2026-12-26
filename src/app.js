@@ -3431,17 +3431,37 @@ window.__BOOT_APP__ = function () {
     cur: 'w toku',
     pend: 'oczekujący',
     na: 'nie dotyczy',
+    nodata: 'brak danych w rejestrze',
     late: 'wymaga uwagi lub blokada',
     amend: 'powrót do Sejmu z uwagami',
     'sen-back': 'przekazane z powrotem do Sejmu',
   };
+  const PL_MONTH_MAP = {
+    stycznia: '01', lutego: '02', marca: '03', kwietnia: '04', maja: '05', czerwca: '06',
+    lipca: '07', sierpnia: '08', wrzesnia: '09', września: '09', pazdziernika: '10', października: '10',
+    listopada: '11', grudnia: '12',
+  };
+  function parsePlTextDate(str) {
+    const m = String(str || '').match(/(\d{1,2})\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrze[sś]nia|pa[zź]dziernika|listopada|grudnia)\s+(\d{4})/i);
+    if (!m) return '';
+    const mm = PL_MONTH_MAP[m[2].toLowerCase()];
+    return mm ? `${m[3]}-${mm}-${String(m[1]).padStart(2, '0')}` : '';
+  }
+  function isRmRegRecentDone(w) {
+    if (!w || w.st !== 'Zrealizowany') return false;
+    const adpD = parsePlTextDate(w.pl) || w.d || '';
+    if (!adpD) return false;
+    const age = diffDays(adpD, TODAY);
+    return age >= -7 && age <= 30;
+  }
   function renderStepTrack(steps) {
     return `<div class="pipeline ${steps.length >= 7 ? 'cols-wide' : ''}" role="list" aria-label="Ścieżka legislacyjna" style="--cols:${steps.length}">${steps.map(s => {
       const node = s.s === 'done' ? '✓'
         : (s.s === 'sen-back' ? '↩'
         : (s.s === 'amend' ? '!'
         : (s.s === 'late' ? '!'
-        : (s.s === 'na' ? '–' : s.idx))));
+        : (s.s === 'nodata' ? '?'
+        : (s.s === 'na' ? '–' : s.idx)))));
       const dtText = /^\d{4}-\d{2}-\d{2}$/.test(s.d || '') ? fmt(s.d) : (s.d || '');
       const stateTxt = STEP_STATE_ARIA[s.s] || s.s;
       const ariaLbl = `Etap ${s.idx}: ${s.n} — ${stateTxt}${s.meta ? ', ' + s.meta : ''}${dtText ? ', ' + dtText : ''}`;
@@ -3464,7 +3484,8 @@ window.__BOOT_APP__ = function () {
         : (s.s === 'sen-back' ? '↩'
         : (s.s === 'amend' ? '!'
         : (s.s === 'late' ? '!'
-        : (s.s === 'na' ? '–' : s.idx))));
+        : (s.s === 'nodata' ? '?'
+        : (s.s === 'na' ? '–' : s.idx)))));
       const dtText = /^\d{4}-\d{2}-\d{2}$/.test(s.d || '') ? fmt(s.d) : (s.d || '');
       const linkHtml = s.url
         ? `<a class="vstep-link" href="${esc(s.url)}" ${s.ext ? 'target="_blank" rel="noopener"' : ''}>${esc(s.linkLabel || 'Dokument')} ${s.ext ? '↗' : '→'}</a>`
@@ -3543,6 +3564,7 @@ window.__BOOT_APP__ = function () {
     ];
     if (hasState('amend') || hasState('sen-back')) legendItems.push(`<span class="pl-key"><i class="pl-dot amend" aria-hidden="true">↩</i>Poprawki / zwrot</span>`);
     if (hasState('late')) legendItems.push(`<span class="pl-key"><i class="pl-dot late" aria-hidden="true">!</i>Opóźnienie / blokada</span>`);
+    if (hasState('nodata')) legendItems.push(`<span class="pl-key"><i class="pl-dot nodata" aria-hidden="true">?</i>Poza zakresem rejestru</span>`);
     if (hasState('na')) legendItems.push(`<span class="pl-key"><i class="pl-dot na" aria-hidden="true">–</i>Nie dotyczy</span>`);
 
     return `<section class="ed-sec">
@@ -4783,7 +4805,7 @@ window.__BOOT_APP__ = function () {
 
     // P0-4: Separate CELLAR entry-into-force (x.eif / EV) from date-of-applicability (x.app / MA)!
     const directRegNoPl = isReg && plPairs.length === 0;
-    const showPlTrack = !directRegNoPl && (isDir || plPairs.length > 0);
+    const showPlTrack = !directRegNoPl && ((isDir && !isWithdrawn && !isRejected) || plPairs.length > 0);
     const eifDates = [...(x.eif || [])].filter(Boolean).sort();
     const appDates = [...(x.app || [])].filter(Boolean).sort();
     const eifFirst = eifDates[0] || '';
@@ -4832,6 +4854,7 @@ window.__BOOT_APP__ = function () {
       : (hysStillOpen && propDate && hys.ce
         ? `${hys.fb ? hys.fb.toLocaleString('pl-PL') + ' opinii' : 'Have Your Say'} · uwagi do ${fmt(hys.ce)}`
         : (hys.fb ? `${hys.fb.toLocaleString('pl-PL')} opinii` : 'Have Your Say'));
+    const euOpenAfterProp = !!(propDate && !isWithdrawn && !isRejected && !hasOJ && !hasSigned);
     if (pm.tp === 'COD') {
       // Art. 294 TFUE — Ordinary Legislative Procedure (EP 1st reading -> Council -> Trilogues/Conciliation -> Formal adoption -> OJ)
       const councilDone = inTrilogueOrLater || eu.fullCouncilMandate;
@@ -4844,6 +4867,7 @@ window.__BOOT_APP__ = function () {
       const triSkipped = pastTrilogue && !hasTrilogueNeg && !hasTrilogueAgree && !inConciliation;
       const formalDone = eu.phase === 'oj' || eu.phase === 'signed' || eu.phase === 'adopted_unsigned';
       const formalActive = eu.phase === 'formal' || eu.phase === 'agree';
+      const justProposed = !!(euOpenAfterProp && !epDone && !councilDone && !lastEP && !lastCouncil && !inTrilogueOrLater && !formalActive && !formalDone);
       trackEu = [
         {
           idx: 1, n: 'Konsultacje KE',
@@ -4865,10 +4889,10 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 3, n: 'Parlament UE',
-          s: epDone ? 'done' : (lastEP ? 'cur' : 'pend'),
+          s: epDone ? 'done' : ((lastEP || justProposed) ? 'cur' : 'pend'),
           meta: epDone
             ? (epStepEv ? evShort(epStepEv[1]) : 'Mandat PE')
-            : (eu.epMandateRejected ? 'Mandat odrzucony na plenarnej' : (lastEP ? evShort(lastEP[1]) : 'oczekuje')),
+            : (eu.epMandateRejected ? 'Mandat odrzucony na plenarnej' : (lastEP ? evShort(lastEP[1]) : (justProposed ? 'Przekazano do I czytania' : 'oczekuje'))),
           d: epStepEv ? epStepEv[0] : '',
           url: eurlexEpAp || '',
           linkLabel: eurlexEpAp ? 'Tekst przyjęty PE' : '',
@@ -4936,6 +4960,9 @@ window.__BOOT_APP__ = function () {
       // Art. 289(2) TFUE — Special Legislative Procedure: NO trilogues! Council decides after EP opinion (CNS) or consent (APP)
       const epStepName = pm.tp === 'APP' ? 'Zgoda PE (APP)' : 'Opinia PE (CNS)';
       const councilAdoptEv = ev.find(([, c]) => /ADP_FRM_byCONSIL|ADP_ACT_byCONSIL|APR_DEC_byCONSIL/.test(c));
+      const cnsEpDone = !!(eu.hasEpDecision || hasOJ || hasSigned || councilAdoptEv);
+      const cnsWaitEp = !!(euOpenAfterProp && !cnsEpDone && !lastCouncil);
+      const cnsWaitCon = !!(euOpenAfterProp && cnsEpDone && !councilAdoptEv);
       trackEu = [
         {
           idx: 1, n: 'Konsultacje KE',
@@ -4957,7 +4984,7 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 3, n: epStepName,
-          s: eu.hasEpDecision || hasOJ || hasSigned || councilAdoptEv ? 'done' : (lastEP ? 'cur' : 'pend'),
+          s: cnsEpDone ? 'done' : ((lastEP || cnsWaitEp) ? 'cur' : 'pend'),
           meta: lastEP ? evShort(lastEP[1]) : (pm.tp === 'APP' ? 'wymagana zgoda PE' : 'konsultacja (niewiążąca)'),
           d: lastEP ? lastEP[0] : '',
           url: eurlexEpAp || '',
@@ -4966,8 +4993,8 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 4, n: 'Przyjęcie w Radzie UE',
-          s: hasOJ || hasSigned || councilAdoptEv ? 'done' : (lastCouncil ? 'cur' : 'pend'),
-          meta: councilAdoptEv || hasSigned ? 'Przyjęty przez Radę UE' : (lastCouncil ? evShort(lastCouncil[1]) : 'decyduje Rada UE'),
+          s: hasOJ || hasSigned || councilAdoptEv ? 'done' : ((lastCouncil || cnsWaitCon) ? 'cur' : 'pend'),
+          meta: councilAdoptEv || hasSigned ? 'Przyjęty przez Radę UE' : (lastCouncil ? evShort(lastCouncil[1]) : (cnsWaitCon ? 'Czeka na decyzję Rady UE' : 'decyduje Rada UE')),
           d: councilAdoptEv ? councilAdoptEv[0] : (lastCouncil ? lastCouncil[0] : ''),
           url: councilDocUrl,
           linkLabel: councilDocLabel,
@@ -4991,13 +5018,15 @@ window.__BOOT_APP__ = function () {
       const budEp = ev.find(([, c]) => /POS_BUDACT_byEP|SIGN_BUD_byEP/.test(c));
       const budSign = ev.find(([, c]) => c === 'SIGN_BUD_byEP');
       const isAnnualBud = /budżet ogólny|general budget/i.test(`${x.t} ${x.te}`) && !/korygując|amending budget|uruchomieni|mobilisation/i.test(`${x.t} ${x.te}`);
+      const budWaitCon = !!(euOpenAfterProp && !budCon && !budEp && !lastEP && !inConciliation);
+      const budWaitEp = !!(euOpenAfterProp && budCon && !budEp && !inConciliation);
       let bIdx = 1;
       trackEu.push({ idx: bIdx++, n: isAnnualBud ? 'Projekt budżetu KE' : 'Wniosek KE (środki UE)', s: propDate ? 'done' : 'pend', meta: comHuman(x.com), d: propDate, url: eurlexProp, linkLabel: 'Tekst COM', ext: true });
-      trackEu.push({ idx: bIdx++, n: 'Stanowisko Rady UE', s: hasOJ || hasSigned || budCon ? 'done' : (lastCouncil ? 'cur' : 'pend'), meta: budCon ? 'Stanowisko Rady' : 'Rada UE', d: budCon ? budCon[0] : '', url: councilDocUrl, linkLabel: councilDocLabel, ext: true });
+      trackEu.push({ idx: bIdx++, n: 'Stanowisko Rady UE', s: hasOJ || hasSigned || budCon ? 'done' : ((lastCouncil || budWaitCon) ? 'cur' : 'pend'), meta: budCon ? 'Stanowisko Rady' : 'Rada UE', d: budCon ? budCon[0] : '', url: councilDocUrl, linkLabel: councilDocLabel, ext: true });
       if (inConciliation || isAnnualBud) {
         trackEu.push({ idx: bIdx++, n: 'Komitet Pojednawczy', s: hasOJ || hasSigned || budSign ? 'done' : (inConciliation ? 'cur' : 'pend'), meta: '21 dni · wspólny projekt PE i Rady', d: '', url: '', linkLabel: '' });
       }
-      trackEu.push({ idx: bIdx++, n: isAnnualBud ? 'Zatwierdzenie i podpis PE' : 'Decyzja PE i Rady', s: hasOJ || hasSigned || budEp ? 'done' : (lastEP ? 'cur' : 'pend'), meta: budSign ? 'Podpis przewodniczącego PE' : (budEp ? 'Zatwierdzenie PE/Rady' : (isAnnualBud ? 'PE i Rada (14 dni)' : 'PE i Rada UE')), d: (budSign || budEp)?.[0] || '', url: eurlexEpAp || '', linkLabel: eurlexEpAp ? 'Tekst PE' : '', ext: true });
+      trackEu.push({ idx: bIdx++, n: isAnnualBud ? 'Zatwierdzenie i podpis PE' : 'Decyzja PE i Rady', s: hasOJ || hasSigned || budEp ? 'done' : ((lastEP || budWaitEp) ? 'cur' : 'pend'), meta: budSign ? 'Podpis przewodniczącego PE' : (budEp ? 'Zatwierdzenie PE/Rady' : (isAnnualBud ? 'PE i Rada (14 dni)' : 'PE i Rada UE')), d: (budSign || budEp)?.[0] || '', url: eurlexEpAp || '', linkLabel: eurlexEpAp ? 'Tekst PE' : '', ext: true });
       trackEu.push({ idx: bIdx++, n: 'Dz.Urz. UE', s: hasOJ ? 'done' : ((eu.phase === 'signed' || eu.phase === 'adopted_unsigned') ? 'cur' : 'pend'), meta: x.act ? actHuman(x.act) : ((eu.phase === 'signed' || eu.phase === 'adopted_unsigned') ? 'czeka na publikację' : (isAnnualBud ? 'Publikacja budżetu' : 'Publikacja decyzji')), d: ojDate, url: eurlexAct || '', linkLabel: eurlexAct ? 'Dz.Urz. UE' : '', ext: true });
       trackEuTitle = isAnnualBud
         ? `Procedura budżetu rocznego UE (BUD · art. 314 TFUE · ${plPlural(trackEu.length, 'etap', 'etapy', 'etapów')})`
@@ -5007,6 +5036,8 @@ window.__BOOT_APP__ = function () {
       const councilAdoptEv = ev.find(([, c]) => /ADP_FRM_byCONSIL|ADP_ACT_byCONSIL|APR_DEC_byCONSIL/.test(c));
       const hasEpInNle = !!lastEP;
       const isTreatyConsent = hasEpInNle && /zawarcia\s+(umowy|porozumienia|protokołu|konwencji|traktatu)|przystąpienia\s+unii|conclusion of (the |an )?(agreement|protocol|convention)|accession of the union/i.test(`${x.t || ''} ${x.te || ''}`);
+      const nleEpActive = !!(hasEpInNle && !eu.hasEpDecision && !hasOJ && !hasSigned && !councilAdoptEv);
+      const nleCouncilActive = !!(euOpenAfterProp && !councilAdoptEv && !nleEpActive);
       let idx = 1;
       trackEu.push({ idx: idx++, n: 'Wniosek KE', s: propDate ? 'done' : 'pend', meta: comHuman(x.com), d: propDate, url: eurlexProp, linkLabel: 'Tekst COM', ext: true });
       if (hasEpInNle) {
@@ -5014,7 +5045,7 @@ window.__BOOT_APP__ = function () {
       }
       trackEu.push({
         idx: idx++, n: 'Prace w Radzie UE',
-        s: hasOJ || hasSigned || councilAdoptEv ? 'done' : (lastCouncil ? 'cur' : 'pend'),
+        s: hasOJ || hasSigned || councilAdoptEv ? 'done' : ((lastCouncil || nleCouncilActive) ? 'cur' : 'pend'),
         meta: lastCouncil ? evShort(lastCouncil[1]) : 'Grupa robocza / COREPER',
         d: lastCouncil ? lastCouncil[0] : '',
         url: councilDocUrl,
@@ -5125,11 +5156,14 @@ window.__BOOT_APP__ = function () {
       })() : '';
 
       if (!sj && wp && wpKind?.kind === 'reg') {
+        const regRecent = isRmRegRecentDone(wp);
+        const dzuRegUrl = nimFallbackUrl || (wpIsDone ? claimUrl('https://dziennikustaw.gov.pl/DU') : '');
+        const dzuRegLbl = nimFallbackUrl ? 'EUR-Lex NIM' : (dzuRegUrl ? 'Sprawdź w Dz.U.' : '');
         const steps = [
           { idx: plStartIdx, n: 'Wykaz RM', s: 'done', meta: wp.n, d: wp.d || '', url: claimUrl('#/wp/' + encodeURIComponent(wp.n)), linkLabel: wp.n },
           { idx: plStartIdx + 1, n: 'Konsultacje i RCL', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'cur'), meta: wpIsWdw ? 'Wycofany' : (wp.rclStage || (rclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL')), d: '', url: rclUrl, linkLabel: rclUrl ? rclLbl : '', ext: true },
-          { idx: plStartIdx + 2, n: 'Przyjęcie przez RM', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'pend'), meta: wpIsDone ? 'Rozporządzenie przyjęte' : (wpIsWdw ? 'Wycofany' : (wp.pl ? 'plan: ' + trunc(wp.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
-          { idx: plStartIdx + 3, n: 'Dziennik Ustaw', s: (isDir && x.nim > 0) ? 'done' : (wpIsWdw ? 'na' : (isLate ? 'late' : 'pend')), meta: (isDir && x.nim > 0) ? `Zgłoszenia NIM: ${x.nim}` : (wpIsDone ? 'nr Dz.U. poza Wykazem RM' : (dl ? 'do ' + fmt(dl) : 'po podpisie Prezesa RM')), d: '', url: nimFallbackUrl, linkLabel: nimFallbackUrl ? 'EUR-Lex NIM' : '', ext: true },
+          { idx: plStartIdx + 2, n: 'Przyjęcie przez RM', s: wpIsDone ? 'done' : (wpIsWdw ? 'na' : 'pend'), meta: wpIsDone ? 'Rozporządzenie przyjęte' : (wpIsWdw ? 'Wycofany' : (wp.pl ? 'plan: ' + trunc(wp.pl, 18) : 'w pracach RM')), d: parsePlTextDate(wp.pl) || '', url: '', linkLabel: '' },
+          { idx: plStartIdx + 3, n: 'Dziennik Ustaw', s: (isDir && x.nim > 0) ? 'done' : (wpIsWdw ? 'na' : (isLate ? 'late' : (wpIsDone ? (regRecent ? 'cur' : 'nodata') : 'pend'))), meta: (isDir && x.nim > 0) ? `Zgłoszenia NIM: ${x.nim}` : (wpIsDone ? (regRecent ? 'Czeka na ogłoszenie w Dz.U.' : 'Ogłaszane w Dz.U. · poza WPLiP') : (dl ? 'do ' + fmt(dl) : 'po podpisie Prezesa RM')), d: '', url: dzuRegUrl, linkLabel: dzuRegLbl, ext: true },
         ];
         return {
           title: `Tor Polski${subTag} · Etapy ${plStartIdx}–${plStartIdx + steps.length - 1} (rozporządzenie RM — art. 92 Konstytucji RP)`,
@@ -5155,11 +5189,13 @@ window.__BOOT_APP__ = function () {
       const wdwNoBill = wpIsWdw && !sj;
       const rmDone = !!(sj || wpIsDone);
       const plBlockDone = !!(sjHasDu || (blockIdx === 0 && !sj && !wp && isDir && x.nim > 0));
+      const waitPlStart = !!(hasOJ && !wp && !sj && !plBlockDone && !isLate);
+      const waitSejmPrint = !!(!sj && wpIsDone && !wdwNoBill && !stoppedSj);
       const steps = [
         {
           idx: plStartIdx, n: 'Wykaz RM',
-          s: (wp || sj) ? 'done' : (isLate ? 'late' : 'pend'),
-          meta: wp ? wp.n : (sj ? (sj.ini === 'r' ? 'Projekt rządu' : (INI_PL[sj.ini]?.label || 'Inicjatywa pozarządowa')) : 'brak wpisu'),
+          s: (wp || sj) ? 'done' : (isLate ? 'late' : (waitPlStart ? 'cur' : 'pend')),
+          meta: wp ? wp.n : (sj ? (sj.ini === 'r' ? 'Projekt rządu' : (INI_PL[sj.ini]?.label || 'Inicjatywa pozarządowa')) : (waitPlStart ? 'Oczekuje na projekt w Polsce' : 'brak wpisu')),
           d: wp?.d || '',
           url: wp ? claimUrl('#/wp/' + encodeURIComponent(wp.n)) : '',
           linkLabel: wp ? wp.n : '',
@@ -5177,14 +5213,14 @@ window.__BOOT_APP__ = function () {
           idx: plStartIdx + 2, n: 'Przyjęcie przez RM',
           s: (sj && sj.ini !== 'r' && !wp) ? 'na' : (rmDone ? 'done' : (wpIsWdw ? 'na' : 'pend')),
           meta: (sj && sj.ini !== 'r' && !wp) ? 'nie dotyczy' : (sj ? 'Skierowany do Sejmu' : (wpIsDone ? 'Przyjęty przez RM' : (wpIsWdw ? 'nie dotyczy' : (wp?.pl ? 'plan: ' + trunc(wp.pl, 18) : (wp ? 'w pracach RM' : ''))))),
-          d: (sj && (sj.ini === 'r' || wp)) ? (sj.d || '') : '',
+          d: (sj && (sj.ini === 'r' || wp)) ? (sj.d || '') : (wpIsDone ? parsePlTextDate(wp?.pl) : ''),
           url: '',
           linkLabel: '',
         },
         {
           idx: plStartIdx + 3, n: 'Sejm',
-          s: (wdwNoBill || stoppedSj) ? 'na' : ((pingPong || vetoActive) ? 'amend' : (sj ? (sj.p || inSen || senDone ? 'done' : 'cur') : 'pend')),
-          meta: wdwNoBill ? 'nie dotyczy' : (stoppedSj || (vetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (sj ? `Druk ${sj.n}` : '')))),
+          s: (wdwNoBill || stoppedSj) ? 'na' : ((pingPong || vetoActive) ? 'amend' : (sj ? (sj.p || inSen || senDone ? 'done' : 'cur') : (waitSejmPrint ? 'cur' : 'pend'))),
+          meta: wdwNoBill ? 'nie dotyczy' : (stoppedSj || (vetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (sj ? `Druk ${sj.n}` : (waitSejmPrint ? 'Skierowany · czeka na druk' : ''))))),
           d: (wdwNoBill || stoppedSj) ? (sj?.cd || '') : (sn?.d3 || sj?.d || ''),
           url: sj ? claimUrl('#/sejm/' + encodeURIComponent(sj.n)) : '',
           linkLabel: sj ? `Druk ${sj.n}` : '',
@@ -5560,7 +5596,9 @@ window.__BOOT_APP__ = function () {
       const scrFinEv = ev.some(([, tp]) => /SCRUTINY_FINISHED|DA_EARLY_NON_OBJECTION/.test(tp));
       const scrEndIso = isUrgentPub ? addMonthsIso(dAdp || pastDate, parseScrutinyMonths(s.sc)) : '';
       const urgentScrutinyActive = !!(isUrgentPub && !scrFinEv && (!scrEndIso || scrEndIso > TODAY));
-      const notYetAdopted = isPlanned || (!isPublished && !isObjected && !isScrutiny && !dAdp && s.st !== 'SCRUTINY_FINISHED');
+      const isScrutinyDone = !!(s.st === 'SCRUTINY_FINISHED' || s.ph === 'PUBLICATION');
+      const notYetAdopted = isPlanned || (!isPublished && !isObjected && !isScrutiny && !dAdp && !isScrutinyDone);
+      const waitOj = !!(isScrutinyDone && !isPublished && !isObjected);
       steps.push(
         {
           idx: 1, n: 'Projekt i konsultacje ESA',
@@ -5581,25 +5619,25 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 3, n: 'Kontrola PE i Rady (RTS)',
-          s: isObjected ? 'late' : ((isScrutiny || urgentScrutinyActive) ? 'cur' : (isPublished || s.st === 'SCRUTINY_FINISHED' ? 'done' : 'pend')),
+          s: isObjected ? 'late' : ((isScrutiny || urgentScrutinyActive) ? 'cur' : (isPublished || isScrutinyDone ? 'done' : 'pend')),
           meta: isObjected
             ? 'Sprzeciw (weto) PE/Rady'
             : (urgentScrutinyActive
               ? (scrEndIso ? `Tryb pilny — trwa kontrola następcza do ${fmt(scrEndIso)}` : 'Tryb pilny — trwa kontrola następcza')
               : (isScrutiny
                 ? `Okres sprzeciwu (${s.sc || '1+1 / 3+3 mies.'})`
-                : (isPublished ? (isUrgentPub ? 'Tryb pilny — okres kontroli upłynął' : `Brak sprzeciwu (${s.sc || '1/3 mies.'})`) : `Okno ${s.sc || '1+1 / 3+3 mies.'}`))),
+                : (isPublished || isScrutinyDone ? (isUrgentPub ? 'Tryb pilny — okres kontroli upłynął' : `Brak sprzeciwu (${s.sc || '1/3 mies.'})`) : `Okno ${s.sc || '1+1 / 3+3 mies.'}`))),
           d: dObj || dExt || '',
           url: '',
           linkLabel: '',
         },
         {
           idx: 4, n: 'Dz.Urz. UE i stosowanie',
-          s: isObjected ? 'na' : (isPublished ? 'done' : 'pend'),
-          meta: isObjected ? 'Nie wchodzi w życie' : (isPublished ? actHuman(s.c).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : 'po okresie kontroli'),
+          s: isObjected ? 'na' : (isPublished ? 'done' : (waitOj ? 'cur' : 'pend')),
+          meta: isObjected ? 'Nie wchodzi w życie' : (isPublished ? actHuman(s.c).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : (waitOj ? 'Czeka na publikację w Dz.Urz. UE' : 'po okresie kontroli')),
           d: isObjected ? '' : (dPubEv || (isPublished ? pastDate : '')),
-          url: isObjected ? '' : eurlexUrl,
-          linkLabel: (!isObjected && eurlexUrl) ? 'Dz.Urz. UE' : '',
+          url: isObjected ? '' : (eurlexUrl || (waitOj ? regUrl : '')),
+          linkLabel: (!isObjected && eurlexUrl) ? 'Dz.Urz. UE' : (waitOj && regUrl ? 'Rejestr RegDel' : ''),
           ext: true,
         }
       );
@@ -5617,7 +5655,9 @@ window.__BOOT_APP__ = function () {
       const scrFinEv = ev.some(([, tp]) => /SCRUTINY_FINISHED|DA_EARLY_NON_OBJECTION/.test(tp));
       const scrEndIso = isUrgentPub ? addMonthsIso(dAdp || pastDate, parseScrutinyMonths(s.sc)) : '';
       const urgentScrutinyActive = !!(isUrgentPub && !scrFinEv && (!scrEndIso || scrEndIso > TODAY));
-      const notYetAdopted = isPlanned || (!isPublished && !isObjected && !isScrutiny && !dAdp && s.st !== 'SCRUTINY_FINISHED');
+      const isScrutinyDone = !!(s.st === 'SCRUTINY_FINISHED' || s.ph === 'PUBLICATION');
+      const notYetAdopted = isPlanned || (!isPublished && !isObjected && !isScrutiny && !dAdp && !isScrutinyDone);
+      const waitOj = !!(isScrutinyDone && !isPublished && !isObjected);
       const hasOpenHys = !!(s.hysU && (!s.hysEnd || s.hysEnd >= TODAY) && notYetAdopted);
       const fbOpen = !!(hasOpenHys || (dFb && notYetAdopted && diffDays(dFb, TODAY) >= 0 && diffDays(dFb, TODAY) <= 35));
 
@@ -5650,25 +5690,25 @@ window.__BOOT_APP__ = function () {
         },
         {
           idx: 4, n: 'Kontrola PE i Rady',
-          s: isObjected ? 'late' : ((isScrutiny || urgentScrutinyActive) ? 'cur' : (isPublished || s.st === 'SCRUTINY_FINISHED' ? 'done' : 'pend')),
+          s: isObjected ? 'late' : ((isScrutiny || urgentScrutinyActive) ? 'cur' : (isPublished || isScrutinyDone ? 'done' : 'pend')),
           meta: isObjected
             ? 'Sprzeciw (weto) PE/Rady'
             : (urgentScrutinyActive
               ? (scrEndIso ? `Tryb pilny — trwa kontrola następcza do ${fmt(scrEndIso)}` : 'Tryb pilny — trwa kontrola następcza')
               : (isScrutiny
                 ? `Okres sprzeciwu (${s.sc || '2 mies.'})`
-                : (isPublished ? (isUrgentPub ? 'Tryb pilny — okres kontroli upłynął' : `Brak sprzeciwu (${s.sc || '2 mies.'})`) : `Okno ${s.sc || '2 mies.'}`))),
+                : (isPublished || isScrutinyDone ? (isUrgentPub ? 'Tryb pilny — okres kontroli upłynął' : `Brak sprzeciwu (${s.sc || '2 mies.'})`) : `Okno ${s.sc || '2 mies.'}`))),
           d: dObj || dExt || '',
           url: '',
           linkLabel: '',
         },
         {
           idx: 5, n: 'Dz.Urz. UE i stosowanie',
-          s: isObjected ? 'na' : (isPublished ? 'done' : 'pend'),
-          meta: isObjected ? 'Nie wchodzi w życie' : (isPublished ? actHuman(s.c).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : 'po okresie kontroli'),
+          s: isObjected ? 'na' : (isPublished ? 'done' : (waitOj ? 'cur' : 'pend')),
+          meta: isObjected ? 'Nie wchodzi w życie' : (isPublished ? actHuman(s.c).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : (waitOj ? 'Czeka na publikację w Dz.Urz. UE' : 'po okresie kontroli')),
           d: isObjected ? '' : (dPubEv || (isPublished ? pastDate : '')),
-          url: isObjected ? '' : eurlexUrl,
-          linkLabel: (!isObjected && eurlexUrl) ? 'Dz.Urz. UE' : '',
+          url: isObjected ? '' : (eurlexUrl || (waitOj ? regUrl : '')),
+          linkLabel: (!isObjected && eurlexUrl) ? 'Dz.Urz. UE' : (waitOj && regUrl ? 'Rejestr RegDel' : ''),
           ext: true,
         }
       );
@@ -5799,10 +5839,11 @@ window.__BOOT_APP__ = function () {
         url: '',
         linkLabel: '',
       });
+      const comitWaitOj = !isPublished && adoptedByKe;
       steps.push({
         idx: idx++, n: 'Dz.Urz. UE i stosowanie',
-        s: isPublished ? 'done' : 'pend',
-        meta: isPublished ? actHuman(s.c).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : 'przed publikacją',
+        s: isPublished ? 'done' : (comitWaitOj ? 'cur' : 'pend'),
+        meta: isPublished ? actHuman(s.c).replace(/^(Rozporządzenie|Dyrektywa|Decyzja)\s+/, '') : (comitWaitOj ? 'Czeka na publikację w Dz.Urz. UE' : 'przed publikacją'),
         d: isPublished ? pastDate : '',
         url: eurlexUrl,
         linkLabel: eurlexUrl ? 'Dz.Urz. UE' : '',
@@ -7081,18 +7122,19 @@ window.__BOOT_APP__ = function () {
     let steps = [];
     if (wk.kind === 'reg') {
       // Art. 92 & 146(4)(2) Konstytucji RP: Rozporządzenie RM (4 etapy — bez Sejmu, Senatu i Prezydenta!)
+      const regRecent = isRmRegRecentDone(x);
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
         { idx: 2, n: 'Konsultacje i RCL', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : (x.rclStage || (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL')), url: wpRclStepUrl, linkLabel: wpRclStepLbl, ext: true },
-        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Rozporządzenie przyjęte' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
-        { idx: 4, n: 'Dziennik Ustaw', s: isWithdrawn ? 'na' : 'pend', meta: isDone ? 'nr Dz.U. poza Wykazem RM' : (isWithdrawn ? 'nie dotyczy' : 'po podpisie Prezesa RM'), d: '', url: '', linkLabel: '' },
+        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Rozporządzenie przyjęte' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: parsePlTextDate(x.pl) || '', url: '', linkLabel: '' },
+        { idx: 4, n: 'Dziennik Ustaw', s: isWithdrawn ? 'na' : (isDone ? (regRecent ? 'cur' : 'nodata') : 'pend'), meta: isDone ? (regRecent ? 'Czeka na ogłoszenie w Dz.U.' : 'Ogłaszane w Dz.U. · poza WPLiP') : (isWithdrawn ? 'nie dotyczy' : 'po podpisie Prezesa RM'), d: '', url: isDone ? 'https://dziennikustaw.gov.pl/DU' : '', linkLabel: isDone ? 'Sprawdź w Dz.U.' : '', ext: true },
       ];
     } else if (wk.kind === 'other') {
       // Art. 93 Konstytucji RP / dokument programowy RM (3 etapy — dokumenty I* zwykle nie trafiają do RCL!)
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
         { idx: 2, n: 'Uzgodnienia RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: isWithdrawn ? 'Wycofany' : (x.rclStage || 'uzgodnienia międzyresortowe'), url: wpRclStepUrl, linkLabel: wpRclStepLbl, ext: true },
-        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Uchwała / dokument przyjęty' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: '', url: '', linkLabel: '' },
+        { idx: 3, n: 'Przyjęcie przez RM', s: isDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: isDone ? 'Uchwała / dokument przyjęty' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: parsePlTextDate(x.pl) || '', url: '', linkLabel: '' },
       ];
     } else {
       // Art. 118–122 Konstytucji RP: Rządowy projekt ustawy (7 etapów: Wykaz RM → Konsultacje i RCL → Przyjęcie przez RM → Sejm → Senat → Prezydent → Dz.U.)
@@ -7100,11 +7142,12 @@ window.__BOOT_APP__ = function () {
       const rmDone = isDone || !!linkedSj;
       const safeWpPrezUrl = (wpPrezLink.url && wpPrezLink.url !== wpSenPrUrl && wpPrezLink.url !== wpSenActiveUrl && wpPrezLink.url !== wpDzuUrl) ? wpPrezLink.url : '';
       const wpPrezSigned = !!(sn?.prez && !sn?.veto && !wpTkPre);
+      const wpWaitSejm = !!(!linkedSj && isDone && !wdwNoBill);
       steps = [
         { idx: 1, n: 'Wykaz RM', s: 'done', meta: x.n, d: x.d, url: x.u || '', linkLabel: x.u ? 'Wpis KPRM' : '', ext: true },
         { idx: 2, n: 'Konsultacje i RCL', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'cur'), meta: sn?.rcl || (isWithdrawn ? 'Wycofany' : (x.rclStage || (wpRclIsDirect ? 'uzgodnienia w RCL' : 'brak wpisu w RCL'))), url: wpRclStepUrl, linkLabel: wpRclStepLbl, ext: true },
-        { idx: 3, n: 'Przyjęcie przez RM', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: rmDone ? 'Przyjęty przez RM' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: linkedSj?.d || '', url: '', linkLabel: '' },
-        { idx: 4, n: 'Sejm', s: wdwNoBill ? 'na' : ((pingPong || wpVetoActive) ? 'amend' : (linkedSj ? (linkedSj.p || wpInSen || wpSenDone ? 'done' : 'cur') : 'pend')), meta: wdwNoBill ? 'nie dotyczy' : (wpVetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (linkedSj ? `Druk ${linkedSj.n}` : 'oczekuje'))), d: sn?.d3 || linkedSj?.d || '', url: linkedSj ? '#/sejm/' + encodeURIComponent(linkedSj.n) : '', linkLabel: linkedSj ? `Druk ${linkedSj.n}` : '' },
+        { idx: 3, n: 'Przyjęcie przez RM', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: rmDone ? 'Przyjęty przez RM' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: linkedSj?.d || parsePlTextDate(x.pl) || '', url: '', linkLabel: '' },
+        { idx: 4, n: 'Sejm', s: wdwNoBill ? 'na' : ((pingPong || wpVetoActive) ? 'amend' : (linkedSj ? (linkedSj.p || wpInSen || wpSenDone ? 'done' : 'cur') : (wpWaitSejm ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (wpVetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (linkedSj ? `Druk ${linkedSj.n}` : (wpWaitSejm ? 'Skierowany · czeka na druk' : 'oczekuje')))), d: sn?.d3 || linkedSj?.d || '', url: linkedSj ? '#/sejm/' + encodeURIComponent(linkedSj.n) : '', linkLabel: linkedSj ? `Druk ${linkedSj.n}` : '' },
         { idx: 5, n: 'Senat', s: wdwNoBill ? 'na' : (pingPong ? 'sen-back' : (wpSenDone ? 'done' : (wpInSen ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (wpInSen ? 'W Senacie' : '')))), d: sn?.sen || '', url: wdwNoBill ? '' : (wpSenPrUrl || wpSenActiveUrl), linkLabel: (!wdwNoBill) ? (wpSenPrUrl ? 'Uchwała Senatu' : (wpSenActiveUrl ? 'Tekst w Senacie' : '')) : '', ext: true },
         { idx: 6, n: 'Prezydent', s: wdwNoBill ? 'na' : ((sn?.veto || wpTkPre) ? 'late' : (sn?.prez || wpSjHasDu ? 'done' : (sn?.toPrez || (wpSenDone && !sn?.prez && !wpSjHasDu) ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (sn?.veto ? (wpVetoFallen ? 'Weto (ustawa upadła)' : 'Weto Prezydenta') : (wpTkPre ? 'Wniosek do TK (prewencyjny)' : (sn?.prez || wpSjHasDu ? 'Podpisana' : (sn?.toPrez || wpSenDone ? 'Czeka na podpis' : '')))), d: sn?.veto || (wpTkPre ? sn.tk : '') || sn?.prez || sn?.toPrez || '', url: wdwNoBill ? '' : safeWpPrezUrl, linkLabel: (!wdwNoBill && safeWpPrezUrl) ? wpPrezLink.label : '', ext: true },
         { idx: 7, n: 'Dziennik Ustaw', s: (wdwNoBill || wpVetoFallen) ? 'na' : (wpSjHasDu ? 'done' : (wpPrezSigned ? 'cur' : 'pend')), meta: wpVetoFallen ? 'Ustawa upadła (weto)' : (wdwNoBill ? 'nie dotyczy' : (wpSjHasDu ? linkedSj.du : (wpPrezSigned ? 'Czeka na ogłoszenie' : ''))), d: wpVetoFallen ? (sn?.vetoResD || '') : (wpSjHasDu ? (linkedSj.prom || '') : ''), url: (wdwNoBill || wpVetoFallen) ? '' : wpDzuUrl, linkLabel: (!wdwNoBill && !wpVetoFallen && wpDzuUrl) ? 'Dz.U. (RCL)' : '', ext: true },

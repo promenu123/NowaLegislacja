@@ -1133,13 +1133,14 @@ mark.hl {
 .pstep.sen-back .pnode { background: var(--amber-soft); border-color: var(--amber); color: #92400E; }
 .pstep.late .pnode { background: var(--red); border-color: var(--red); color: #FFFFFF; box-shadow: 0 0 0 4px rgba(220, 38, 38, .16); }
 .pstep.na .pnode { border-style: dashed; background: var(--bg); color: #8D9FA1; }
+.pstep.nodata .pnode { border-style: dashed; border-color: #94A3B8; background: #F1F5F9; color: #475569; font-weight: 700; }
 .pstep.cur .pnm { color: var(--brand-accent); font-weight: 800; }
 .pstep.amend .pnm { color: #8A530B; font-weight: 800; }
 .pstep.sen-back .pnm { color: #8A530B; font-weight: 700; }
 .pstep.late .pnm { color: var(--red); font-weight: 800; }
 
 .pstep .pnm { font-size: 12.5px; font-weight: 700; margin-top: 8px; line-height: 1.25; color: var(--ink); }
-.pstep.pend .pnm, .pstep.na .pnm { color: var(--muted); font-weight: 600; }
+.pstep.pend .pnm, .pstep.na .pnm, .pstep.nodata .pnm { color: var(--muted); font-weight: 600; }
 .pstep .pmeta { font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-top: 3px; line-height: 1.28; }
 .pstep.amend .pmeta, .pstep.sen-back .pmeta { color: #8A530B; }
 .pstep.late .pmeta { color: var(--red); }
@@ -1211,6 +1212,7 @@ mark.hl {
 .pl-dot.amend { background: var(--amber); color: #FFFFFF; }
 .pl-dot.late { background: var(--red); color: #FFFFFF; }
 .pl-dot.na { background: var(--bg); border: 1.5px dashed #94A3B8; color: #64748B; }
+.pl-dot.nodata { background: #F1F5F9; border: 1.5px dashed #64748B; color: #475569; font-weight: 700; }
 .path-legend-hint {
   font-size: 11.5px;
   font-weight: 600;
@@ -3298,6 +3300,7 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
 .vstep.sen-back .vnode { background: var(--amber-soft); border-color: var(--amber); color: #92400E; }
 .vstep.late .vnode { background: var(--red); border-color: var(--red); color: #FFFFFF; }
 .vstep.na .vnode { border-style: dashed; background: var(--bg); color: #8D9FA1; }
+.vstep.nodata .vnode { border-style: dashed; border-color: #94A3B8; background: #F1F5F9; color: #475569; font-weight: 700; }
 .vstep-body {
   flex: 1;
   min-width: 0;
@@ -3310,7 +3313,7 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
 .vstep-main { min-width: 0; }
 .vstep-head { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
 .vstep-nm { font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.3; }
-.vstep.pend .vstep-nm, .vstep.na .vstep-nm { color: var(--muted); font-weight: 600; }
+.vstep.pend .vstep-nm, .vstep.na .vstep-nm, .vstep.nodata .vstep-nm { color: var(--muted); font-weight: 600; }
 .vstep.cur .vstep-nm { color: var(--brand-primary); }
 .vstep.late .vstep-nm { color: var(--red); }
 .vstep-dt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }

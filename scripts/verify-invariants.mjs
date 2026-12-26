@@ -776,6 +776,43 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   check('Launch', 'Wyszukiwarka renders smart contextual CTA in header (#q-cta-top) and bottom (#q-cta-foot)', Boolean(
     /id="q-cta-top"/.test(searchShellHtml) && /id="q-cta-foot"/.test(searchShellHtml)
   ), 'Missing #q-cta-top or #q-cta-foot in vSearch');
+
+  // Global Active-Step Invariant: EVERY incomplete track across ALL 7,300+ records MUST show an explicit active/terminal step (0 dead tracks!)
+  const regdel3075Html = vSecondaryAct('regdel-3075');
+  check('TrackState', 'regdel-3075 (SCRUTINY_FINISHED / PUBLICATION) marks Step 4 done (Brak sprzeciwu) and Step 5 Dz.Urz. UE as cur (Czeka na publikację)', Boolean(
+    /class="pstep done[^"]*"[^>]*aria-label="Etap 4: Kontrola PE i Rady — zakończony, Brak sprzeciwu/.test(regdel3075Html) &&
+    /class="pstep cur[^"]*"[^>]*aria-label="Etap 5: Dz\.Urz\. UE i stosowanie — w toku, Czeka na publikację/.test(regdel3075Html)
+  ), 'regdel-3075 missing cur on Step 5 or Brak sprzeciwu on Step 4');
+
+  const ACTIVE_OR_TERM = new Set(['cur', 'amend', 'sen-back', 'late', 'nodata']);
+  const scanDeadTracks = (list, renderFn, idFn, allowFuturePl = false) => {
+    const dead = [];
+    for (const item of list) {
+      const html = renderFn(item);
+      const tracks = html.split(/class="track-block(?:\s|")/).slice(1).map(b =>
+        [...b.matchAll(/class="pstep\s+([a-z0-9_-]+)/g)].map(m => m[1])
+      );
+      for (let ti = 0; ti < tracks.length; ti++) {
+        const st = tracks[ti];
+        if (!st.length) continue;
+        if (allowFuturePl && ti > 0 && st.every(s => s === 'pend') && tracks[0]?.some(s => ACTIVE_OR_TERM.has(s))) continue;
+        if (st.includes('pend') && !st.some(s => ACTIVE_OR_TERM.has(s))) {
+          dead.push(`${idFn(item)}[t${ti}]:${st.join(',')}`);
+        }
+      }
+    }
+    return dead;
+  };
+  const deadSec = scanDeadTracks(dataset.secondaryActs || [], s => vSecondaryAct(s.id), s => s.id);
+  const deadComit = scanDeadTracks(comitNormalized || [], c => vSecondaryAct(c.id), c => c.id);
+  const deadEu = scanDeadTracks(dataset.eu || [], e => vEU(e.id), e => e.id, true);
+  const deadWp = scanDeadTracks(dataset.wplip || [], w => vWplip(w.n), w => w.n);
+  const deadSj = scanDeadTracks(dataset.sejm || [], s => vSejm(s.n), s => s.n);
+  check('TrackState', '0 incomplete secondaryActs tracks lack an active/terminal step', deadSec.length === 0, `dead=${deadSec.length} (${deadSec.slice(0, 4).join('; ')})`);
+  check('TrackState', '0 incomplete comitology tracks lack an active/terminal step', deadComit.length === 0, `dead=${deadComit.length} (${deadComit.slice(0, 4).join('; ')})`);
+  check('TrackState', '0 incomplete EU tracks (or adopted-directive PL tracks) lack an active/terminal step', deadEu.length === 0, `dead=${deadEu.length} (${deadEu.slice(0, 4).join('; ')})`);
+  check('TrackState', '0 incomplete WPLiP tracks lack an active/terminal step', deadWp.length === 0, `dead=${deadWp.length} (${deadWp.slice(0, 4).join('; ')})`);
+  check('TrackState', '0 incomplete Sejm tracks lack an active/terminal step', deadSj.length === 0, `dead=${deadSj.length} (${deadSj.slice(0, 4).join('; ')})`);
 }
 
 /* ==========================================================================
