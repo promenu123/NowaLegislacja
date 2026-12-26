@@ -813,6 +813,28 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   check('TrackState', '0 incomplete EU tracks (or adopted-directive PL tracks) lack an active/terminal step', deadEu.length === 0, `dead=${deadEu.length} (${deadEu.slice(0, 4).join('; ')})`);
   check('TrackState', '0 incomplete WPLiP tracks lack an active/terminal step', deadWp.length === 0, `dead=${deadWp.length} (${deadWp.slice(0, 4).join('; ')})`);
   check('TrackState', '0 incomplete Sejm tracks lack an active/terminal step', deadSj.length === 0, `dead=${deadSj.length} (${deadSj.slice(0, 4).join('; ')})`);
+
+  // Pre-launch P1 polish: access unlock, header CTA, Umami SPA tracking, art. 398 PKE consent, Warsaw TODAY
+  const appSrcTxt = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const fetchSrcTxt = fs.readFileSync(path.join(ROOT, 'scripts', 'fetch-data.mjs'), 'utf8');
+  check('LaunchP1', 'Access unlock flag (signa_access_unlocked_v1) and onUnlock pagination callbacks wired across Search, Konsultacje, and Radars', Boolean(
+    /ACCESS_UNLOCKED_KEY\s*=\s*'signa_access_unlocked_v1'/.test(appSrcTxt) &&
+    /function isAccessUnlocked\(\)/.test(appSrcTxt) &&
+    /function unlockAccess\(\)/.test(appSrcTxt) &&
+    /onUnlock:\s*loadMore/.test(appSrcTxt) &&
+    (appSrcTxt.match(/if \(isAccessUnlocked\(\)\) \{ loadMore\(\); return; \}/g) || []).length >= 4
+  ), 'Missing access unlock helper or onUnlock callback wiring');
+  check('LaunchP1', 'Top header (.header-right) includes visible Alerty CTA button opening contact modal', Boolean(
+    /class="header-right"[\s\S]{0,300}class="header-cta"[\s\S]{0,120}Nawigacja górna/.test(buildSrc)
+  ), 'Missing .header-cta button in scripts/build.mjs');
+  check('LaunchP1', 'Umami SPA virtual pageview tracking skips first load (hasInitialPageTracked) and tracks hash transitions', Boolean(
+    /hasInitialPageTracked\s*&&[\s\S]{0,120}window\.umami\.track\(props\s*=>/.test(appSrcTxt)
+  ), 'Umami SPA tracking missing in trackVirtualPage');
+  check('LaunchP1', 'Contact consent includes art. 398 PKE wording and TODAY uses Europe/Warsaw timezone in app.js & fetch-data.mjs', Boolean(
+    /przesyłanie alertów i informacji o Signa \(art\. 398 PKE/.test(homeHtml) &&
+    /timeZone:\s*'Europe\/Warsaw'/.test(appSrcTxt) &&
+    /toLocaleDateString\('sv-SE',\s*\{\s*timeZone:\s*'Europe\/Warsaw'\s*\}\)/.test(fetchSrcTxt)
+  ), 'Missing art. 398 PKE consent or Europe/Warsaw TODAY');
 }
 
 /* ==========================================================================

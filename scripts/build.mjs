@@ -146,6 +146,7 @@ function renderShell({ standalone }) {
       </nav>
       <div class="header-right">
         <a class="header-link" href="#/o-nas" data-r="o-nas">O nas</a>
+        <button type="button" class="header-cta" onclick="window.__openContactModal({source:'Nawigacja górna'})">Alerty</button>
         <button type="button" class="watch-pill" onclick="window.__openDrawer()">
           <span>Obserwowane</span>
           <span class="watch-count" id="watch-count">0</span>

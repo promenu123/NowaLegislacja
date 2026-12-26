@@ -26,7 +26,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const UA = 'NowaLegislacja/5.0 (open-data-collector)';
 const P = `PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n`;
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
 const REFRESH_HYS = process.argv.includes('--refresh-hys');
 
 async function fetchText(url, accept = 'application/json', tries = 3, timeoutMs = 60000) {

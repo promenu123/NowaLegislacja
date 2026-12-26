@@ -10,7 +10,15 @@ window.__BOOT_APP__ = function () {
 
   const D = window.__LAW_DATA__;
   const CFG = window.__SITE_CONFIG__ || { brand: 'Signa', tagline: 'Radar regulacji technicznych · UE ↔ PL' };
-  const TODAY = D.today || (D.generated || '').slice(0, 10);
+  const TODAY = (() => {
+    try {
+      if (D.generated) {
+        const dt = new Date(D.generated);
+        if (!Number.isNaN(dt.getTime())) return dt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+      }
+    } catch {}
+    return D.today || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+  })();
   const $ = (s, ctx = document) => ctx.querySelector(s);
   const $$ = (s, ctx = document) => [...ctx.querySelectorAll(s)];
   let routeSeq = 0;
@@ -2122,11 +2130,26 @@ window.__BOOT_APP__ = function () {
     } catch {}
   }
 
+  const ACCESS_UNLOCKED_KEY = 'signa_access_unlocked_v1';
+  let pendingAccessUnlockCb = null;
+  let hasInitialPageTracked = false;
+
+  function isAccessUnlocked() {
+    try { return localStorage.getItem(ACCESS_UNLOCKED_KEY) === '1'; } catch { return false; }
+  }
+  function unlockAccess() {
+    try { localStorage.setItem(ACCESS_UNLOCKED_KEY, '1'); } catch {}
+  }
+
   function trackVirtualPage(routePath) {
     try {
       if (typeof window !== 'undefined' && window.goatcounter && typeof window.goatcounter.count === 'function') {
         window.goatcounter.count({ path: routePath || '/' });
       }
+      if (hasInitialPageTracked && typeof window !== 'undefined' && window.umami && typeof window.umami.track === 'function') {
+        window.umami.track(props => ({ ...props, url: routePath || '/', title: document.title }));
+      }
+      hasInitialPageTracked = true;
     } catch {}
   }
 
@@ -2164,7 +2187,7 @@ window.__BOOT_APP__ = function () {
 
       <label class="cf-consent">
         <input type="checkbox" name="consent" required>
-        <span>Zgadzam się na kontakt e-mail od ${esc(CFG.brand || 'Signa')}. <a href="#/zrodla?sekcja=rodo">Prywatność</a></span>
+        <span>Zgadzam się na kontakt e-mail oraz przesyłanie alertów i informacji o ${esc(CFG.brand || 'Signa')} (art. 398 PKE · <a href="#/zrodla?sekcja=rodo">Prywatność</a>).</span>
       </label>
 
       <div class="cf-foot">
@@ -2242,7 +2265,7 @@ window.__BOOT_APP__ = function () {
           miejsce_formularza: source,
           kontekst_karty: context || '—',
           strona: typeof location !== 'undefined' ? location.href : '',
-          zgoda_RODO: 'TAK (art. 6 ust. 1 lit. a RODO)',
+          zgoda_RODO_PKE: 'TAK (art. 398 PKE / art. 6 ust. 1 lit. a RODO)',
           data_zgloszenia: createdAt,
         } : {
           email, name, area, message, source, context, kampania_utm: attrStr, createdAt,
@@ -2260,11 +2283,19 @@ window.__BOOT_APP__ = function () {
     }
 
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = remoteOk ? 'Wysłano ✓' : origBtnText; }
+    if (remoteOk) {
+      unlockAccess();
+      trackEvent('contact_submit', { area, source, campaign: attrObj.utm_campaign || attrObj.utm_source || 'direct' });
+    }
+    const unlockCb = (remoteOk && form.closest && form.closest('#contact-modal') && typeof pendingAccessUnlockCb === 'function')
+      ? pendingAccessUnlockCb
+      : null;
     if (msgEl) {
       if (remoteOk) {
         msgEl.className = 'cf-status ok';
-        msgEl.innerHTML = `Dziękujemy! Zgłoszenie dla <b>${esc(email)}</b> trafiło bezpośrednio do twórców Signa — odezwiemy się wkrótce.`;
-        trackEvent('contact_submit', { area, source, campaign: attrObj.utm_campaign || attrObj.utm_source || 'direct' });
+        msgEl.innerHTML = unlockCb
+          ? `Dziękujemy! Pełna lista została odblokowana dla <b>${esc(email)}</b> — ładuję kolejne pozycje…`
+          : `Dziękujemy! Zgłoszenie dla <b>${esc(email)}</b> trafiło bezpośrednio do twórców Signa — odezwiemy się wkrótce.`;
         const emailInp = form.querySelector('input[name="email"]');
         const nameInp = form.querySelector('input[name="name"]');
         const textInp = form.querySelector('textarea[name="message"]');
@@ -2278,6 +2309,13 @@ window.__BOOT_APP__ = function () {
           : 'Nie udało się teraz połączyć z serwerem wysyłki — spróbuj ponownie za chwilę.';
       }
     }
+    if (unlockCb) {
+      pendingAccessUnlockCb = null;
+      setTimeout(() => {
+        closeContactModal();
+        try { unlockCb(); } catch {}
+      }, 900);
+    }
   }
 
   function openContactModal(opts = {}) {
@@ -2289,6 +2327,7 @@ window.__BOOT_APP__ = function () {
     if (!ov || !mod || !body) return;
     const isFix = opts.mode === 'correction';
     const isAccess = opts.mode === 'access';
+    pendingAccessUnlockCb = (isAccess && typeof opts.onUnlock === 'function') ? opts.onUnlock : null;
     if (titleEl) {
       titleEl.textContent = opts.title || (isFix ? 'Zgłoś korektę danych' : (isAccess ? 'Odblokuj pełny dostęp' : 'Porozmawiajmy o Signa'));
     }
@@ -2313,6 +2352,7 @@ window.__BOOT_APP__ = function () {
     setTimeout(() => body.querySelector('input[name="email"]')?.focus(), 50);
   }
   function closeContactModal() {
+    pendingAccessUnlockCb = null;
     $('#contact-overlay')?.classList.remove('open');
     $('#contact-modal')?.classList.remove('open');
   }
@@ -2415,12 +2455,15 @@ window.__BOOT_APP__ = function () {
       }
     }
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = remoteOk ? 'Zapisano ✓' : origBtnText; }
+    if (remoteOk) {
+      unlockAccess();
+      trackEvent('alert_submit', { scope, campaign: attrObj.utm_campaign || attrObj.utm_source || 'direct' });
+    }
     if (msgEl) {
       msgEl.classList.remove('hide');
       if (remoteOk) {
         msgEl.style.color = 'var(--green)';
         msgEl.innerHTML = `Zapisano na alerty dla <b>${esc(email)}</b> (${esc(scope)}${freq ? ', ' + esc(freq.toLowerCase()) : ''}). Możesz też od razu otworzyć <a class="ext-link" href="#/brief/${encodeURIComponent(briefSlug)}">PDF →</a>`;
-        trackEvent('alert_submit', { scope, campaign: attrObj.utm_campaign || attrObj.utm_source || 'direct' });
       } else {
         msgEl.style.color = '#B45309';
         const reason = timedOut ? 'Bramka wysyłki nie odpowiedziała w 10 s' : 'Nie udało się teraz połączyć z serwerem wysyłki';
@@ -4469,12 +4512,17 @@ window.__BOOT_APP__ = function () {
         moreWrap.innerHTML = res.length > searchState.limit
           ? `<button type="button" class="btn" id="btn-more">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${res.length.toLocaleString('pl-PL')})</button>`
           : '';
-        $('#btn-more')?.addEventListener('click', () => window.__openContactModal({
-          mode: 'access',
-          source: 'Wyszukiwarka — Pokaż więcej',
-          area: detectedArea,
-          note: prefillNote,
-        }));
+        $('#btn-more')?.addEventListener('click', () => {
+          const loadMore = () => { searchState.limit += 30; renderResults(); };
+          if (isAccessUnlocked()) { loadMore(); return; }
+          window.__openContactModal({
+            mode: 'access',
+            source: 'Wyszukiwarka — Pokaż więcej',
+            area: detectedArea,
+            note: prefillNote,
+            onUnlock: loadMore,
+          });
+        });
       }
 
       let qTimer = null;
@@ -7864,12 +7912,17 @@ window.__BOOT_APP__ = function () {
           moreEl.innerHTML = rows.length > shown.length
             ? `<button type="button" class="btn" id="sec-more-btn">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${rows.length.toLocaleString('pl-PL')})</button>`
             : '';
-          $('#sec-more-btn')?.addEventListener('click', () => window.__openContactModal({
-            mode: 'access',
-            source: 'Konsultacje / Akty UE — Pokaż więcej',
-            area: 'Cały serwis',
-            note: q.trim() ? `Interesuje mnie pełna lista aktów UE dla zapytania: „${q.trim()}”.` : '',
-          }));
+          $('#sec-more-btn')?.addEventListener('click', () => {
+            const loadMore = () => { secLimit += 30; renderSec(); };
+            if (isAccessUnlocked()) { loadMore(); return; }
+            window.__openContactModal({
+              mode: 'access',
+              source: 'Konsultacje / Akty UE — Pokaż więcej',
+              area: 'Cały serwis',
+              note: q.trim() ? `Interesuje mnie pełna lista aktów UE dla zapytania: „${q.trim()}”.` : '',
+              onUnlock: loadMore,
+            });
+          });
         }
       };
 
@@ -7888,12 +7941,17 @@ window.__BOOT_APP__ = function () {
           moreEl.innerHTML = rows.length > shown.length
             ? `<button type="button" class="btn" id="cm-more-btn">Pokaż więcej (wyświetlono ${shown.length.toLocaleString('pl-PL')} z ${rows.length.toLocaleString('pl-PL')})</button>`
             : '';
-          $('#cm-more-btn')?.addEventListener('click', () => window.__openContactModal({
-            mode: 'access',
-            source: 'Komitologia KE — Pokaż więcej',
-            area: 'Cały serwis',
-            note: q.trim() ? `Interesuje mnie pełna lista komitologii KE dla zapytania: „${q.trim()}”.` : '',
-          }));
+          $('#cm-more-btn')?.addEventListener('click', () => {
+            const loadMore = () => { cmLimit += 30; renderComit(); };
+            if (isAccessUnlocked()) { loadMore(); return; }
+            window.__openContactModal({
+              mode: 'access',
+              source: 'Komitologia KE — Pokaż więcej',
+              area: 'Cały serwis',
+              note: q.trim() ? `Interesuje mnie pełna lista komitologii KE dla zapytania: „${q.trim()}”.` : '',
+              onUnlock: loadMore,
+            });
+          });
         }
       };
 
@@ -8722,12 +8780,19 @@ window.__BOOT_APP__ = function () {
       });
       const radarAreaLbl = ({ przemysl: 'Przemysł & Produkt', cyber: 'Cyber & AI', esg: 'ESG & Energia', finanse: 'Finanse' })[cfg.slug] || 'Cały serwis';
       $$('#radar-body [data-more]').forEach(b => b.addEventListener('click', () => {
+        const key = b.dataset.more || 'changes';
+        const loadMore = () => {
+          if (Object.prototype.hasOwnProperty.call(limits, key)) limits[key] += 20;
+          renderDynamic();
+        };
+        if (isAccessUnlocked()) { loadMore(); return; }
         const tagNote = activeTag && activeTag !== 'all' ? ` (pakiet: ${activeTag})` : '';
         window.__openContactModal({
           mode: 'access',
-          source: `Radar ${cfg.shortTitle} — Pokaż więcej (${b.dataset.more || 'lista'})`,
+          source: `Radar ${cfg.shortTitle} — Pokaż więcej (${key})`,
           area: radarAreaLbl,
           note: `Interesuje mnie pełny dostęp do sektora ${cfg.shortTitle}${tagNote}.`,
+          onUnlock: loadMore,
         });
       }));
     }
