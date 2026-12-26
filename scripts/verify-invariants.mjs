@@ -835,6 +835,10 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /timeZone:\s*'Europe\/Warsaw'/.test(appSrcTxt) &&
     /toLocaleDateString\('sv-SE',\s*\{\s*timeZone:\s*'Europe\/Warsaw'\s*\}\)/.test(fetchSrcTxt)
   ), 'Missing art. 398 PKE consent or Europe/Warsaw TODAY');
+  check('LaunchP1', 'Obserwuj (toggleWatch & addWatchMany) gates behind access modal until unlocked and saves watch via onUnlock', Boolean(
+    /function toggleWatch\(uid\)[\s\S]{0,650}!isAccessUnlocked\(\)[\s\S]{0,600}onUnlock:\s*\(\)\s*=>\s*toggleWatch\(uid\)/.test(appSrcTxt) &&
+    /function addWatchMany\(uids[\s\S]{0,650}!isAccessUnlocked\(\)[\s\S]{0,600}onUnlock:\s*\(\)\s*=>\s*addWatchMany\(uids/.test(appSrcTxt)
+  ), 'toggleWatch or addWatchMany missing access modal gate');
 }
 
 /* ==========================================================================

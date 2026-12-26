@@ -1897,7 +1897,29 @@ window.__BOOT_APP__ = function () {
     const c = $('#watch-count'); if (c) c.textContent = watchlist.length;
   }
   function isWatched(uid) { return watchlist.includes(uid); }
+  function watchAreaFromItem(it) {
+    const hay = `${it?.title || ''} ${it?.code || ''}`;
+    if (/PPWR|CBAM|ESPR|EUDR|REACH|bateri|opakow|kaucyjn|odpad/i.test(hay)) return 'Przemysł & Produkt';
+    if (/\bCRA\b|AI Act|NIS2|DORA|KSC|cyber|sztuczn.*inteligencj|ENISA/i.test(hay)) return 'Cyber & AI';
+    if (/CSRD|CSDDD|ESG|ETS|RED III|EPBD|F-gaz|klimat|energi|zrównoważon/i.test(hay)) return 'ESG & Energia';
+    if (/MiCA|AML|PSD3|PSR|CRR3|CRD6|FiDA|kryptoaktyw|płatnicz|bankow|kapitałow/i.test(hay)) return 'Finanse';
+    return 'Cały serwis';
+  }
   function toggleWatch(uid) {
+    if (!isWatched(uid) && !isAccessUnlocked()) {
+      const it = resolveWatchItem(uid);
+      const label = it ? `${it.code} — ${trunc(it.title, 90)}` : uid;
+      openContactModal({
+        mode: 'access',
+        title: 'Obserwuj sprawy i otrzymuj alerty',
+        sub: 'Zostaw e-mail, aby dodać sprawę do obserwowanych i odblokować pełny dostęp do list w Signa.',
+        source: 'Obserwuj (bramka dostępu)',
+        area: watchAreaFromItem(it),
+        note: `Chcę obserwować i dostawać alerty w sprawie: ${label}.`,
+        onUnlock: () => toggleWatch(uid),
+      });
+      return;
+    }
     watchlist = isWatched(uid) ? watchlist.filter(k => k !== uid) : [uid, ...watchlist];
     saveWatch();
     renderDrawer();
@@ -1908,7 +1930,21 @@ window.__BOOT_APP__ = function () {
       b.textContent = on ? 'Obserwujesz ✓' : (b.dataset.wLabel || 'Obserwuj');
     });
   }
-  function addWatchMany(uids) {
+  function addWatchMany(uids, opts = {}) {
+    if (!isAccessUnlocked()) {
+      if (typeof window !== 'undefined' && window.__closeDrawer) window.__closeDrawer();
+      const areaLbl = opts.area || 'Cały serwis';
+      openContactModal({
+        mode: 'access',
+        title: 'Obserwuj pakiet i otrzymuj alerty',
+        sub: 'Zostaw e-mail, aby zapisać wybrany pakiet spraw i odblokować pełny dostęp do list w Signa.',
+        source: opts.source || 'Obserwuj pakiet (bramka dostępu)',
+        area: areaLbl,
+        note: opts.note || (areaLbl !== 'Cały serwis' ? `Chcę obserwować pakiet regulacji: ${areaLbl}.` : ''),
+        onUnlock: () => addWatchMany(uids, opts),
+      });
+      return 0;
+    }
     let added = 0;
     for (const uid of uids || []) {
       if (uid && !watchlist.includes(uid) && resolveWatchItem(uid)) {
@@ -2294,7 +2330,7 @@ window.__BOOT_APP__ = function () {
       if (remoteOk) {
         msgEl.className = 'cf-status ok';
         msgEl.innerHTML = unlockCb
-          ? `Dziękujemy! Pełna lista została odblokowana dla <b>${esc(email)}</b> — ładuję kolejne pozycje…`
+          ? `Dziękujemy! Pełny dostęp został odblokowany dla <b>${esc(email)}</b> — realizuję akcję…`
           : `Dziękujemy! Zgłoszenie dla <b>${esc(email)}</b> trafiło bezpośrednio do twórców Signa — odezwiemy się wkrótce.`;
         const emailInp = form.querySelector('input[name="email"]');
         const nameInp = form.querySelector('input[name="name"]');
@@ -9319,10 +9355,14 @@ window.__BOOT_APP__ = function () {
     ${renderAlertFormHTML('Obserwowane', 'drawer-alert-form')}`;
   }
 
+  const PRESET_AREA_MAP = { przemysl: 'Przemysł & Produkt', cyber: 'Cyber & AI', esg: 'ESG & Energia', finanse: 'Finanse' };
   window.__toggleWatch = toggleWatch;
   window.__clearWatch = () => { watchlist = []; saveWatch(); renderDrawer(); };
-  window.__watchPreset = slug => { const d = RADAR_DEFS[slug]; if (d) addWatchMany(d.presetUids); };
-  window.__watchRadarPack = () => addWatchMany(window.__radarPreset || []);
+  window.__watchPreset = slug => { const d = RADAR_DEFS[slug]; if (d) addWatchMany(d.presetUids, { area: PRESET_AREA_MAP[slug] || 'Cały serwis', source: `Obserwuj pakiet (${d.shortTitle})` }); };
+  window.__watchRadarPack = () => {
+    const slug = (location.hash.match(/^#\/radar\/([a-z]+)/i) || [])[1] || '';
+    addWatchMany(window.__radarPreset || [], { area: PRESET_AREA_MAP[slug] || 'Cały serwis', source: `Radar — Obserwuj pakiet` });
+  };
   window.__submitAlert = (form, scopeLabel) => handleAlertSubmit(form, scopeLabel);
   window.__openDrawer = () => { renderDrawer(); $('#overlay').classList.add('open'); $('#drawer').classList.add('open'); };
   window.__closeDrawer = () => { $('#overlay').classList.remove('open'); $('#drawer').classList.remove('open'); };
