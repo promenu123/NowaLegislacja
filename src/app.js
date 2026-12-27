@@ -4281,7 +4281,6 @@ window.__BOOT_APP__ = function () {
       Object.assign(searchState, { q: '', topic: '', scope: 'all', stage: '', actType: '', year: '', sort: 'newest', org: '', dg: '', limit: 25 });
     }
 
-    const SORT_LABELS = { newest: 'od najnowszych', oldest: 'od najstarszych', deadline: 'najbliższy termin', relevance: 'trafność' };
     if (searchState.q.trim()) pushRecentSearch(searchState.q.trim());
 
     setTimeout(() => {
@@ -4471,8 +4470,7 @@ window.__BOOT_APP__ = function () {
           conceptEl.innerHTML = activeConcept ? renderConceptBanner(activeConcept, false) : '';
         }
 
-        const defSort = qTrim ? 'relevance' : 'newest';
-        const hasAnyFilter = !!(qTrim || searchState.topic || searchState.scope !== 'all' || searchState.stage || searchState.actType || searchState.year || searchState.org || searchState.dg || searchState.sort !== defSort);
+        const hasAnyFilter = !!(qTrim || searchState.topic || searchState.scope !== 'all' || searchState.stage || searchState.actType || searchState.year || searchState.org || searchState.dg);
         if (activeWrap) {
           const chips = [];
           if (searchState.topic) chips.push(`<button type="button" class="pill on" data-clr="topic">Temat: ${esc(getOptBase(selTopic, searchState.topic))} ×</button>`);
@@ -4482,7 +4480,7 @@ window.__BOOT_APP__ = function () {
           if (searchState.year) chips.push(`<button type="button" class="pill on" data-clr="year">Rok: ${esc(getOptBase(selYear, searchState.year))} ×</button>`);
           if (searchState.org) chips.push(`<button type="button" class="pill on" data-clr="org">Resort: ${esc(searchState.org)} ×</button>`);
           if (searchState.dg) chips.push(`<button type="button" class="pill on" data-clr="dg">Dyrekcja KE: ${esc(dgName(searchState.dg))} ×</button>`);
-          if (hasAnyFilter) chips.push(`<button type="button" class="btn sm" id="clr-all-f">Wyczyść wszystko</button>`);
+          if (hasAnyFilter) chips.push(`<button type="button" class="btn sm" id="clr-all-f">Wyczyść filtry</button>`);
           if (resetNotice) chips.push(`<span class="f-reset-note">${esc(resetNotice)}</span>`);
           activeWrap.innerHTML = chips.join('');
 
@@ -4503,10 +4501,9 @@ window.__BOOT_APP__ = function () {
 
         const shown = res.slice(0, searchState.limit);
         const terms = res.matchTerms || [];
-        const sortTxt = SORT_LABELS[searchState.sort] || 'od najnowszych';
         barEl.innerHTML = qTrim
-          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(qTrim)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span>PL + EN · ${sortTxt}</span>`
-          : `<span>Sprawy: <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span>${sortTxt} · aktualizacja: ${fmtFreshness()}</span>`;
+          ? `<span>Znaleziono <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b> wyników dla „${esc(qTrim)}”${res.correctedQuery ? ` <span class="muted">(korekta: „${esc(res.correctedQuery)}”)</span>` : ''}</span><span class="results-bar-dot" aria-hidden="true">·</span><span>PL + EN</span>`
+          : `<span>Sprawy: <b style="color:var(--ink)">${res.length.toLocaleString('pl-PL')}</b></span><span class="results-bar-dot" aria-hidden="true">·</span><span>aktualizacja: ${fmtFreshness()}</span>`;
 
         const inferSearchArea = () => {
           const tp = searchState.topic || '';
@@ -4812,22 +4809,29 @@ window.__BOOT_APP__ = function () {
                 <option value="ongoing" ${searchState.year === 'ongoing' ? 'selected' : ''}>Stałe / bez daty</option>
               </select>
             </label>
-            <label class="fctrl">
-              <span class="fctrl-lbl">Sortuj</span>
-              <select id="f-sort" class="fselect">
-                <option value="newest" ${searchState.sort === 'newest' ? 'selected' : ''}>Od najnowszych</option>
-                <option value="oldest" ${searchState.sort === 'oldest' ? 'selected' : ''}>Od najstarszych</option>
-                <option value="deadline" ${searchState.sort === 'deadline' ? 'selected' : ''}>Najbliższy termin</option>
-                <option value="relevance" ${searchState.sort === 'relevance' ? 'selected' : ''} ${!searchState.q.trim() ? 'disabled' : ''}>Trafność</option>
-              </select>
-            </label>
           </div>
           <div id="q-active-chips" class="active-filter-row"></div>
         </div>
       </section>
 
       <div id="q-concept"></div>
-      <div class="results-bar" id="q-bar" style="border-bottom:0;padding-bottom:10px"></div>
+      <div class="results-bar results-toolbar">
+        <div class="results-bar-info" id="q-bar"></div>
+        <div class="sort-bar">
+          <label class="sort-ctrl" for="f-sort">
+            <span class="sort-ctrl-lbl">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13"/><path d="M3 12h9"/><path d="M3 18h5"/><path d="M18 9v10"/><path d="M15 16l3 3 3-3"/></svg>
+              Sortuj
+            </span>
+            <select id="f-sort" class="fselect sort-select" aria-label="Sortowanie wyników">
+              <option value="newest" ${searchState.sort === 'newest' ? 'selected' : ''}>Od najnowszych</option>
+              <option value="oldest" ${searchState.sort === 'oldest' ? 'selected' : ''}>Od najstarszych</option>
+              <option value="deadline" ${searchState.sort === 'deadline' ? 'selected' : ''}>Najbliższy termin</option>
+              <option value="relevance" ${searchState.sort === 'relevance' ? 'selected' : ''} ${!searchState.q.trim() ? 'disabled' : ''}>Trafność</option>
+            </select>
+          </label>
+        </div>
+      </div>
       <div class="list-panel">
         <div class="results-head" id="q-head"><span>Typ dokumentu</span><span>Sprawa</span><span>Aktualny etap</span><span>Obserwuj</span></div>
         <div class="results-list" id="q-list"></div>

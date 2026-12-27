@@ -641,7 +641,10 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   ), `eu_work=${facetSejm.stage.eu_work}, pl_sejm=${facetSejm.stage.pl_sejm}, pl_other=${facetSejm.actType.pl_other}`);
 
   const searchHtmlV7 = vSearch('');
-  check('v7', 'vSearch renders 6 wide dropdowns (#f-topic, #f-scope, #f-stage, #f-type, #f-year, #f-sort) with hot & vacatio options', Boolean(
+  const filterPanelEndIdx = searchHtmlV7.indexOf('</section>');
+  const sortBarIdx = searchHtmlV7.indexOf('class="sort-bar"');
+  const sortSelIdx = searchHtmlV7.indexOf('id="f-sort"');
+  check('v7', 'vSearch renders 5 filter dropdowns in .filter-panel and separates #f-sort into dedicated .sort-bar above results', Boolean(
     /id="f-topic"/.test(searchHtmlV7) &&
     /value="eu_all"/.test(searchHtmlV7) &&
     /value="pl_all"/.test(searchHtmlV7) &&
@@ -649,8 +652,9 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /value="vacatio"/.test(searchHtmlV7) &&
     /value="dec"/.test(searchHtmlV7) &&
     /value="pl_other"/.test(searchHtmlV7) &&
-    /value="ongoing"/.test(searchHtmlV7)
-  ), 'missing v7 dropdowns or options in vSearch HTML');
+    /value="ongoing"/.test(searchHtmlV7) &&
+    filterPanelEndIdx > 0 && sortBarIdx > filterPanelEndIdx && sortSelIdx > sortBarIdx
+  ), 'missing v7 dropdowns or separated .sort-bar (#f-sort) in vSearch HTML');
 
   // Konsultacje: no .slice(0, 140) cap + CBAM returns hits in both Akty UE and Komitologia + 3 open categories
   check('v7', 'vConsult removes silent .slice(0, 140) truncation on D.secondaryActs', !/secondaryActs\s*\|\|\s*\[\]\)\.slice\(0,\s*140\)/.test(appSrc2), 'found .slice(0, 140) in src/app.js');
