@@ -870,6 +870,51 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /viewed\.length\s*>=\s*FREE_DOC_LIMIT/.test(appSrcTxt) &&
     /Obejrzałeś 4 bezpłatne karty spraw/.test(appSrcTxt)
   ), 'Metered 4-card gate or team bypass missing in src/app.js');
+
+  // Pipeline v2 hardening: CELLAR OPTIONAL ?com + STRSTARTS(?proc), PL_GOV_PROXY_URL, *.gov.pl browser headers, SourceHealth 48h guard
+  check('PipelineV2', 'CELLAR yearly & recovery queries filter by STR(?proc) with OPTIONAL ?pw/?com + synthesizeComCelex (no ?com INNER JOIN)', Boolean(
+    /FILTER\(STRSTARTS\(STR\(\?proc\),\s*"\$\{yr\}\/"\)\)/.test(fetchSrcTxt) &&
+    /FILTER\(STR\(\?proc\)\s+IN\s*\(\$\{inList\}\)\)/.test(fetchSrcTxt) &&
+    /function synthesizeComCelex\(r\)/.test(fetchSrcTxt) &&
+    /OPTIONAL\s*\{\s*\?d\s+cdm:dossier_initiated_by_act_preparatory\s+\?pw\s*\.\s*OPTIONAL\s*\{\s*\?pw\s+cdm:resource_legal_id_celex\s+\?com\s*\}/.test(fetchSrcTxt) &&
+    !/FILTER\(STRSTARTS\(\?com,\s*"5\$\{yr\}PC"\)\)/.test(fetchSrcTxt)
+  ), 'CELLAR query still relies on ?com INNER JOIN or misses synthesizeComCelex / STR(?proc)');
+  check('PipelineV2', 'fetchText sends BROWSER_HTML_HEADERS for *.gov.pl and supports optional PL_GOV_PROXY_URL', Boolean(
+    /isPlGovDomain\(url\)/.test(fetchSrcTxt) &&
+    /BROWSER_HTML_HEADERS/.test(fetchSrcTxt) &&
+    /PL_GOV_PROXY_URL/.test(fetchSrcTxt) &&
+    fs.existsSync(path.join(ROOT, 'scripts', 'sync-prod-state.mjs')) &&
+    fs.existsSync(path.join(ROOT, 'scripts', 'write-step-summary.mjs'))
+  ), 'Missing *.gov.pl browser headers, PL_GOV_PROXY_URL, or state-sync/summary scripts');
+
+  if (dataset.sourceHealth && typeof dataset.sourceHealth === 'object') {
+    const reqSources = ['cellar', 'regdel', 'comitology', 'hys', 'sejm', 'wplip', 'rcl'];
+    const missingSh = reqSources.filter(k => !dataset.sourceHealth[k] || typeof dataset.sourceHealth[k].fallbackUsed !== 'boolean');
+    check('SourceHealth', 'dataset.sourceHealth tracks all 7 sources (cellar, regdel, comitology, hys, sejm, wplip, rcl)', missingSh.length === 0, `missing=${missingSh.join(', ')}`);
+
+    const STALE_LIMIT_MS = 48 * 3600 * 1000;
+    const cloudCore = ['cellar', 'sejm', 'comitology', 'hys'];
+    const staleCore = [];
+    for (const k of cloudCore) {
+      const h = dataset.sourceHealth[k];
+      if (!h || !h.fallbackUsed) continue;
+      const ageMs = h.lastLiveOk ? (Date.now() - Date.parse(h.lastLiveOk)) : Infinity;
+      if (!Number.isFinite(ageMs) || ageMs > STALE_LIMIT_MS) {
+        staleCore.push(`${k}(lastLiveOk=${h.lastLiveOk || 'none'}, age=${Number.isFinite(ageMs) ? (ageMs / 3600000).toFixed(1) + 'h' : 'inf'})`);
+      }
+    }
+    check('SourceHealth', 'Core cloud sources (cellar, sejm, comitology, hys) have NOT been on fallback > 48h', staleCore.length === 0, `stale>48h: ${staleCore.join('; ')}`);
+
+    for (const k of ['wplip', 'rcl']) {
+      const h = dataset.sourceHealth[k];
+      if (h?.fallbackUsed) {
+        const ageH = h.lastLiveOk ? ((Date.now() - Date.parse(h.lastLiveOk)) / 3600000).toFixed(1) : 'unknown';
+        if (ageH === 'unknown' || Number(ageH) > 48) {
+          console.warn(`WARN [SourceHealth] PL gov portal "${k}" on fallback (lastLiveOk=${h.lastLiveOk || 'none'}, age=${ageH}h) — configure PL_GOV_PROXY_URL or self-hosted PL/EU runner`);
+        }
+      }
+    }
+  }
 }
 
 /* ==========================================================================

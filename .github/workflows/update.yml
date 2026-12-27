@@ -19,9 +19,17 @@ on:
         options:
           - patch
           - full
+      runner:
+        description: 'Runner (ubuntu-latest domyślnie lub self-hosted z polskim/EU IP dla gov.pl i RCL)'
+        required: false
+        default: 'ubuntu-latest'
+        type: choice
+        options:
+          - ubuntu-latest
+          - self-hosted
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -34,7 +42,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.inputs.runner || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -54,17 +62,36 @@ jobs:
           restore-keys: |
             signa-state-
             legispulse-state-
+      - name: Przywróć trwały stan z brancha data-state oraz z produkcji (signaradar.pl/assets/data.js)
+        run: |
+          if git fetch origin data-state --depth=1 2>/dev/null; then
+            echo "Found durable data-state branch — restoring missing/newer cache & baseline files..."
+            mkdir -p /tmp/data-state
+            git archive origin/data-state | tar -x -C /tmp/data-state || true
+            for f in rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json verified-links-cache.json snapshot-prev.json; do
+              if [ -f "/tmp/data-state/data/$f" ] && { [ ! -f "data/$f" ] || [ "/tmp/data-state/data/$f" -nt "data/$f" ]; }; then
+                cp "/tmp/data-state/data/$f" "data/$f"
+              fi
+            done
+            if [ -f "/tmp/data-state/data/dataset.json" ]; then
+              node -e "
+                const fs = require('fs');
+                const a = fs.existsSync('data/dataset-latest.json') ? (JSON.parse(fs.readFileSync('data/dataset-latest.json','utf8')).generated || '') : '';
+                const b = JSON.parse(fs.readFileSync('/tmp/data-state/data/dataset.json','utf8')).generated || '';
+                if (b > a) { fs.copyFileSync('/tmp/data-state/data/dataset.json', 'data/dataset-latest.json'); console.log('Restored newer dataset-latest.json from data-state:', b); }
+              "
+            fi
+            rm -rf /tmp/data-state
+          else
+            echo "Branch data-state not created yet — will initialize after successful refresh."
+          fi
+          node scripts/sync-prod-state.mjs
       - name: Pobierz świeże dane z oficjalnych API UE i RP (harmonogram / ręcznie)
         if: github.event_name != 'push'
+        env:
+          PL_GOV_PROXY_URL: ${{ secrets.PL_GOV_PROXY_URL }}
+          PL_GOV_PROXY_TOKEN: ${{ secrets.PL_GOV_PROXY_TOKEN }}
         run: |
-          if [ -f data/dataset-latest.json ]; then
-            node -e "
-              const fs = require('fs');
-              const a = JSON.parse(fs.readFileSync('data/dataset.json','utf8')).generated || '';
-              const b = JSON.parse(fs.readFileSync('data/dataset-latest.json','utf8')).generated || '';
-              if (b > a) fs.copyFileSync('data/dataset-latest.json','data/dataset.json');
-            "
-          fi
           if [ "${{ github.event.schedule }}" = "0 3 * * 0" ] || [ "${{ github.event.inputs.mode }}" = "full" ]; then
             echo "Running weekly FULL data refresh..."
             node scripts/fetch-data.mjs
@@ -76,19 +103,39 @@ jobs:
           fi
           node scripts/fetch-data.mjs --apply-overrides
           cp data/dataset.json data/dataset-latest.json
-      - name: Użyj świeższego datasetu z harmonogramu przy szybkim pushu kodu
+      - name: Zastosuj nadpisania Golden Set przy szybkim pushu kodu
         if: github.event_name == 'push'
         run: |
-          node -e "
-            const fs = require('fs');
-            if (!fs.existsSync('data/dataset-latest.json')) process.exit(0);
-            const a = JSON.parse(fs.readFileSync('data/dataset.json','utf8')).generated || '';
-            const b = JSON.parse(fs.readFileSync('data/dataset-latest.json','utf8')).generated || '';
-            if (b > a) { fs.copyFileSync('data/dataset-latest.json','data/dataset.json'); console.log('Restored newer cron dataset:', b, '>', a); }
-          "
           node scripts/fetch-data.mjs --apply-overrides
-      - name: Testy strażnicze (higiena danych, Golden Set, inwarianty i wyszukiwarka)
+          cp data/dataset.json data/dataset-latest.json
+      - name: Raport świeżości źródeł (sourceHealth -> $GITHUB_STEP_SUMMARY)
+        if: always()
+        env:
+          PL_GOV_PROXY_URL: ${{ secrets.PL_GOV_PROXY_URL }}
+        run: node scripts/write-step-summary.mjs
+      - name: Testy strażnicze (higiena danych, Golden Set, inwarianty, SourceHealth i wyszukiwarka)
         run: npm test
+      - name: Utrwal zweryfikowany stan na dedykowanym branchu data-state (poza ulotnym actions/cache)
+        if: github.event_name != 'push'
+        run: |
+          TMP_STATE=$(mktemp -d)
+          mkdir -p "$TMP_STATE/data"
+          for f in dataset.json snapshot-prev.json rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json verified-links-cache.json; do
+            [ -f "data/$f" ] && cp "data/$f" "$TMP_STATE/data/$f"
+          done
+          git -C "$TMP_STATE" init -b data-state
+          git -C "$TMP_STATE" config user.name "github-actions[bot]"
+          git -C "$TMP_STATE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$TMP_STATE" add data/
+          GEN=$(node -e "console.log(JSON.parse(require('fs').readFileSync('data/dataset.json','utf8')).generated || '')")
+          git -C "$TMP_STATE" commit -m "Snapshot data-state ($GEN) [skip ci]"
+          AUTH_HEADER=$(git config --get http.https://github.com/.extraheader || true)
+          if [ -n "$AUTH_HEADER" ]; then
+            git -C "$TMP_STATE" -c "http.https://github.com/.extraheader=$AUTH_HEADER" push --force "https://github.com/${{ github.repository }}.git" data-state:refs/heads/data-state
+          else
+            git -C "$TMP_STATE" push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data-state:refs/heads/data-state
+          fi
+          rm -rf "$TMP_STATE"
       - name: Zbuduj serwis statyczny i wygeneruj wektorowe raporty PDF (4 Radary)
         run: |
           node scripts/build.mjs

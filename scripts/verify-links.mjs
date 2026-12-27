@@ -305,6 +305,8 @@ function bootAppInVm(dataset, cfg) {
   return win.__SIGNA_INTERNALS__;
 }
 
+const PL_GOV_PROXY_URL = (process.env.PL_GOV_PROXY_URL || '').trim();
+const PL_GOV_PROXY_TOKEN = (process.env.PL_GOV_PROXY_TOKEN || '').trim();
 const lastReqByHost = new Map();
 const hostTimeoutStreak = new Map();
 async function politeFetch(url) {
@@ -319,18 +321,28 @@ async function politeFetch(url) {
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   lastReqByHost.set(host, Date.now());
 
+  const headers = {
+    'User-Agent': UA,
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf,*/*;q=0.8',
+    'Accept-Language': 'pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7',
+    'Cache-Control': 'no-cache',
+  };
+  let targetUrl = url;
+  if (PL_GOV_PROXY_URL && (host === 'www.gov.pl' || host === 'gov.pl' || host === 'legislacja.rcl.gov.pl')) {
+    if (PL_GOV_PROXY_URL.includes('{url}')) targetUrl = PL_GOV_PROXY_URL.replace(/\{url\}/g, encodeURIComponent(url));
+    else if (PL_GOV_PROXY_URL.endsWith('=')) targetUrl = `${PL_GOV_PROXY_URL}${encodeURIComponent(url)}`;
+    else if (PL_GOV_PROXY_URL.includes('?')) targetUrl = `${PL_GOV_PROXY_URL}&url=${encodeURIComponent(url)}`;
+    else targetUrl = `${PL_GOV_PROXY_URL}?url=${encodeURIComponent(url)}`;
+    if (PL_GOV_PROXY_TOKEN) headers['X-Proxy-Token'] = PL_GOV_PROXY_TOKEN;
+  }
+
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await fetch(targetUrl, {
       redirect: 'follow',
       signal: ac.signal,
-      headers: {
-        'User-Agent': UA,
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf,*/*;q=0.8',
-        'Accept-Language': 'pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7',
-        'Cache-Control': 'no-cache',
-      },
+      headers,
     });
     hostTimeoutStreak.set(host, 0);
     const ct = res.headers.get('content-type') || '';
