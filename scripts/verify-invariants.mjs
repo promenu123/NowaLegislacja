@@ -537,15 +537,23 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     /curtext-bar[\s\S]{0,900}\/projekt\/12418163\/katalog\//.test(wpUc176Html)
   ), 'UC100/UC176 active RCL katalog missing');
 
+  const eu395Rec = euById.get('2025/0395/COD');
+  const eu847Rec = euById.get('2025/0847/COD');
   const eu395Html = vEU('2025/0395/COD');
   const eu847Html = vEU('2025/0847/COD');
+  const eu395Pub = Boolean(eu395Rec?.act || (eu395Rec?.ev || []).some(([, c]) => c === 'PUB_OJ'));
+  const eu847Signed = Boolean(eu847Rec?.act || (eu847Rec?.ev || []).some(([, c]) => /SIGN_byEP_CONSIL|PUB_OJ/.test(c)));
   check('v6.1', 'EU 2025/0395/COD & 2025/0847/COD link Trilogi to Consilium Public Register & non-empty cur steps', Boolean(
     /public-register-search\/\?DocumentNumber=16323%2F26/.test(eu395Html) &&
     !/Tekst poroz\. \(PDF\)/.test(eu395Html) &&
-    /pstep cur clickable"[^>]*aria-label="Etap 7: Dz\.Urz\. UE/.test(eu395Html) &&
+    (eu395Pub
+      ? /pstep done clickable"[^>]*aria-label="Etap 7: Dz\.Urz\. UE/.test(eu395Html)
+      : /pstep cur clickable"[^>]*aria-label="Etap 7: Dz\.Urz\. UE/.test(eu395Html)) &&
     /public-register-search\/\?DocumentNumber=17259%2F26/.test(eu847Html) &&
-    /pstep cur clickable"[^>]*aria-label="Etap 6: Przyjęcie formalne/.test(eu847Html)
-  ), 'Consilium Register or active cur link mismatch on 2025/0395/COD or 2025/0847/COD');
+    (eu847Signed
+      ? /pstep done[^"]*"[^>]*aria-label="Etap 6: Przyjęcie formalne/.test(eu847Html)
+      : /pstep cur clickable"[^>]*aria-label="Etap 6: Przyjęcie formalne/.test(eu847Html))
+  ), `Consilium Register or active cur link mismatch on 2025/0395/COD (tdoc=${eu395Rec?.tdoc}, pub=${eu395Pub}) or 2025/0847/COD (tdoc=${eu847Rec?.tdoc}, signed=${eu847Signed})`);
 
   const euPpwrHtml = vEU('2022/0396/COD');
   check('v6.1', 'EU 2022/0396/COD (PPWR) links Step 3 Parlament UE to CELLAR EP adopted text (52024AP0318)', Boolean(

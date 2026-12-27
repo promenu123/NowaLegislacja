@@ -2939,11 +2939,20 @@ async function main() {
     }
     console.error(`  CELLAR safeguard complete: recoveredLive=${recoveredLive}, preservedFromPrev=${preservedFromPrev}, totalEu=${euMap.size}`);
   }
-  // Never let a truncated CELLAR event/title response erase existing milestones, CELEX, or titles from prevEuMap
+  // Never let a truncated CELLAR event/title response erase existing milestones, CELEX, Council docs, or titles from prevEuMap
   for (const [pid, rec] of euMap.entries()) {
     const prev = prevEuMap.get(pid);
     if (!prev) continue;
-    if ((!rec.ev || rec.ev.length === 0) && prev.ev?.length) rec.ev = [...prev.ev];
+    if (prev.ev?.length) {
+      if (!rec.ev || rec.ev.length === 0) rec.ev = [...prev.ev];
+      else {
+        const haveEv = new Set(rec.ev.map(([d, c]) => `${d}|${c}`));
+        for (const pair of prev.ev) {
+          const k = `${pair[0]}|${pair[1]}`;
+          if (!haveEv.has(k)) { haveEv.add(k); rec.ev.push(pair); }
+        }
+      }
+    }
     if (!rec.act && prev.act) { rec.act = prev.act; rec.st = 'adopted'; }
     if (!rec.t && prev.t) rec.t = prev.t;
     if (!rec.te && prev.te) rec.te = prev.te;
@@ -3027,12 +3036,15 @@ async function main() {
     }
     if (!rec.t) rec.t = rec.te || rec.id;
 
-    // Pick best Council mandate / general approach doc & trilogue agreement doc (preferring non-agenda unique ST docs!)
-    const docs = (councilDocsByProc.get(rec.id) || []).sort((a, b) => b[0].localeCompare(a[0]));
+    // Pick best Council mandate / general approach doc & trilogue agreement doc (deterministic tie-break + prevDataset fallback)
+    const prev = prevEuMap.get(rec.id);
+    const docs = (councilDocsByProc.get(rec.id) || []).sort((a, b) => b[0].localeCompare(a[0]) || String(a[2] || '').localeCompare(String(b[2] || '')));
     const mand = pickBestDoc(docs, /GENAPP|APPRGEN|MAND|POS_R1/) || pickBestDoc(docs, /COREPER|CONSIL/);
     const tri = pickBestDoc(docs, /AGREE|AGRPROV|SIGN/);
     if (mand) rec.cdoc = mand[2];
+    else if (prev?.cdoc) { rec.cdoc = prev.cdoc; if (prev.cdocPub != null) rec.cdocPub = prev.cdocPub; }
     if (tri) rec.tdoc = tri[2];
+    else if (prev?.tdoc) { rec.tdoc = prev.tdoc; if (prev.tdocPub != null) rec.tdocPub = prev.tdocPub; }
 
     if (rec.id.endsWith('/COD') && (rec.act || rec.ev.some(([, c]) => c === 'PUB_OJ')) && rec.d && rec.ld) {
       const pubEv = rec.ev.find(([, c]) => c === 'PUB_OJ' || c.includes('PUB'));
