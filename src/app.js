@@ -1176,7 +1176,7 @@ window.__BOOT_APP__ = function () {
   function euStatus(x) {
     if (x.cj?.length) return { txt: `Skarga TSUE · ${D.infringements[x.cj[0]]?.caseNo || ''}`, dot: 'red', open: true };
     const dli = directiveDelayInfo(x);
-    if (dli.fullOverdue) return { txt: `Brak zgłoszeń NIM · ${diffDays(dli.dlMain, TODAY)} d po terminie`, dot: 'red', open: true };
+    if (dli.fullOverdue) return { txt: `Brak zgłoszeń NIM · ${plPlural(diffDays(dli.dlMain, TODAY), 'dzień', 'dni', 'dni')} po terminie`, dot: 'red', open: true };
     if (dli.partialOverdue) return { txt: `Po częściowym terminie · główny do ${fmt(dli.dlNextFuture)}`, dot: 'amber', open: true };
     const eu = analyzeEuState(x);
     if (eu.phase === 'withdrawn') return { txt: 'Wycofany przez KE', dot: '', open: false };
@@ -1346,7 +1346,7 @@ window.__BOOT_APP__ = function () {
     }
     if (sn?.veto) {
       if (sn.vetoRes === 'rejected') return { txt: 'Weto · ustawa upadła', dot: 'red', open: false };
-      if (sn.vetoRes === 'overridden') return { txt: 'Weto odrzucone (3/5) · podpis 7 d', dot: 'blue', open: true };
+      if (sn.vetoRes === 'overridden') return { txt: 'Weto odrzucone (3/5) · podpis 7 dni', dot: 'blue', open: true };
       if (sn.vetoRes === 'committee_ready') return { txt: 'Weto · czeka na głosowanie Sejmu', dot: 'red', open: true };
       return { txt: 'Weto Prezydenta (w Sejmie)', dot: 'red', open: true };
     }
@@ -7831,7 +7831,7 @@ window.__BOOT_APP__ = function () {
       const isPartial = late && !!dli?.partialOverdue;
       const subTxt = isPartial
         ? `częściowy termin · kolejny: ${fmt(dli.dlNextFuture)}`
-        : (late ? `brak zgłoszeń NIM · ${diffDays(u.dl, TODAY)} d` : `za ${diffDays(TODAY, u.dl)} d`);
+        : (late ? `brak zgłoszeń NIM · ${plPlural(diffDays(u.dl, TODAY), 'dzień', 'dni', 'dni')}` : `za ${plPlural(diffDays(TODAY, u.dl), 'dzień', 'dni', 'dni')}`);
       const subClr = isPartial ? '#8A530B' : (late ? 'var(--red)' : 'var(--muted)');
       return `<tr class="${TECH_DIR.test(u.t) ? 'tech-r hide' : ''}">
       <td class="mono small" style="white-space:nowrap"><b>${fmt(u.dl)}</b><div class="xs" style="color:${subClr}">${subTxt}</div></td>
@@ -7941,7 +7941,7 @@ window.__BOOT_APP__ = function () {
 
     const renderOpenRow = o => {
       const left = diffDays(TODAY, o.end);
-      const leftTxt = left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `zostało ${left} d`);
+      const leftTxt = left === 0 ? 'ostatni dzień' : (left === 1 ? 'został 1 dzień' : `${(left % 10 >= 2 && left % 10 <= 4 && (left % 100 < 12 || left % 100 > 14)) ? 'zostały' : 'zostało'} ${left} dni`);
       return `<tr data-k="${esc(o.actType)}"><td class="mono small" style="white-space:nowrap"><b>${fmt(o.end)}</b><div class="xs" style="color:${left <= 14 ? 'var(--red)' : 'var(--green)'}">${leftTxt}</div></td><td class="small muted" style="white-space:nowrap">${esc(ACT_TYPE_L[o.actType] || o.actType)}${o.dg ? `<div class="mono xs">${esc(o.dg)}</div>` : ''}</td><td class="small"><a href="#/hys/${encodeURIComponent(o.id)}"><b>${esc(o.t)}</b></a>${o.lang === 'en' ? ' <span class="mono xs muted">[EN]</span>' : ''}<div class="xs muted">${esc((o.topics || []).join(' · '))}${o.fb ? ' · ' + o.fb.toLocaleString('pl-PL') + ' opinii' : ''}</div></td><td style="white-space:nowrap"><a class="btn sm" href="${esc(o.u)}" target="_blank" rel="noopener">Zgłoś uwagę ${ICO_EXT}</a></td></tr>`;
     };
     const renderSecRow = s => {
@@ -8194,7 +8194,7 @@ window.__BOOT_APP__ = function () {
         $('#cal-cnt').textContent = items.length.toLocaleString('pl-PL');
         $('#cal-b').innerHTML = items.length ? items.map(({ e }) => {
           const left = diffDays(TODAY, e.d);
-          const leftTxt = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : `za ${left} d`);
+          const leftTxt = left === 0 ? 'dziś' : (left === 1 ? 'jutro' : `za ${plPlural(left, 'dzień', 'dni', 'dni')}`);
           return `<tr>
           <td class="mono small" style="white-space:nowrap"><b>${fmt(e.d)}</b><div class="xs muted">${leftTxt}</div></td>
           <td class="small muted" style="white-space:nowrap">${KL[e.k] || e.k}</td>
