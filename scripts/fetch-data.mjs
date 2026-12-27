@@ -2988,7 +2988,7 @@ async function main() {
     // Query by procedure year STRSTARTS(STR(?proc), "${yr}/") with OPTIONAL preparatory act ?pw/?com + dossier_*_reference
     // so adopted/reclassified dossiers lacking ?pw resource_legal_id_celex (e.g. 2025/0395/COD) are never dropped by INNER JOIN.
     const expectedMin = prevEuCountByYr[String(yr)] || 0;
-    const baseQuery = P + `SELECT ?proc ?com ?dType ?dYr ?dNum ?act ?act2 ?date ?legacyDate ?dTitle ?status ?adoptedFlag WHERE {
+    const baseQuery = P + `SELECT ?proc ?com ?dType ?dYr ?dNum ?act ?date ?legacyDate ?dTitle ?status ?adoptedFlag WHERE {
       ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
       FILTER(STRSTARTS(STR(?proc), "${yr}/"))
       OPTIONAL { ?d cdm:dossier_initiated_by_act_preparatory ?pw . OPTIONAL { ?pw cdm:resource_legal_id_celex ?com } OPTIONAL { ?pw cdm:work_date_document ?date } }
@@ -3000,7 +3000,6 @@ async function main() {
       OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
       OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
       OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
-      OPTIONAL { ?d cdm:dossier_contains_work ?aw2 . ?aw2 cdm:resource_legal_id_celex ?act2 . FILTER(REGEX(STR(?act2), "^3202[0-6][RLD]")) }
     }`;
     const baseRowMap = new Map();
     const seenYrProcs = new Set();
@@ -3008,7 +3007,7 @@ async function main() {
       const rows = await sparql(baseQuery);
       for (const r of rows) {
         const synCom = synthesizeComCelex(r);
-        const k = `${r.proc}|${synCom}|${r.act || ''}|${r.act2 || ''}|${r.status || ''}`;
+        const k = `${r.proc}|${synCom}|${r.act || ''}|${r.status || ''}`;
         if (!baseRowMap.has(k)) baseRowMap.set(k, r);
         if (r.proc) seenYrProcs.add(r.proc);
       }
@@ -3047,39 +3046,83 @@ async function main() {
     console.error(`  ${yr}: ${seenYrProcs.size} procs (${baseRows.length} rows), ${plByCom.size} PL, ${enByCom.size} EN, ${evRows.length} events`);
   }
 
-  // Safeguard: recover ANY procedure from prevDataset or Golden Set missed by CELLAR's yearly scan via FILTER(STR(?proc) IN (...))
-  // (avoids Virtuoso's literal hash-index misses on typed VALUES ?proc batches and avoids ?com INNER JOIN).
+  // Safeguard: recover ANY procedure from prevDataset or Golden Set missed by CELLAR's yearly scan
+  // Pass 1: fast indexed VALUES ?com lookup for procedures with known COM CELEX; Pass 2: sequential lean FILTER(STR(?proc) IN) batches with retry.
   const goldenOv = loadCuratedOverrides();
-  const missingPrevIds = [...new Set([...prevEuMap.keys(), ...Object.keys(goldenOv.eu || {})])].filter(id => !euMap.has(id));
+  let missingPrevIds = [...new Set([...prevEuMap.keys(), ...Object.keys(goldenOv.eu || {})])].filter(id => !euMap.has(id));
   let cellarRecoveredLive = 0;
   let cellarPreservedFromPrev = 0;
   if (missingPrevIds.length) {
-    console.error(`  Recovering ${missingPrevIds.length} EU procedures missed by CELLAR yearly scan via FILTER(STR(?proc) IN) batches...`);
-    for (let i = 0; i < missingPrevIds.length; i += 25) {
-      const batch = missingPrevIds.slice(i, i + 25);
-      const inList = batch.map(id => `"${id}"`).join(',');
-      const [bRows, eRows] = await Promise.all([
-        sparql(P + `SELECT ?proc ?com ?dType ?dYr ?dNum ?act ?act2 ?date ?legacyDate ?dTitle ?status ?adoptedFlag WHERE {
-          ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
-          FILTER(STR(?proc) IN (${inList}))
-          OPTIONAL { ?d cdm:dossier_initiated_by_act_preparatory ?pw . OPTIONAL { ?pw cdm:resource_legal_id_celex ?com } OPTIONAL { ?pw cdm:work_date_document ?date } }
-          OPTIONAL { ?d cdm:dossier_type_reference ?dType }
-          OPTIONAL { ?d cdm:dossier_year_reference ?dYr }
-          OPTIONAL { ?d cdm:dossier_number_reference ?dNum }
-          OPTIONAL { ?d cdm:dossier_date_creation_legacy ?legacyDate }
-          OPTIONAL { ?d cdm:dossier_title ?dTitle }
-          OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
-          OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
-          OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
-          OPTIONAL { ?d cdm:dossier_contains_work ?aw2 . ?aw2 cdm:resource_legal_id_celex ?act2 . FILTER(REGEX(STR(?act2), "^3202[0-6][RLD]")) }
-        }`),
-        sparql(P + `SELECT ?proc ?d ?c ?doc WHERE {
-          ?dos cdm:procedure_code_interinstitutional_reference_procedure ?proc .
-          FILTER(STR(?proc) IN (${inList}))
+    console.error(`  Recovering ${missingPrevIds.length} EU procedures missed by CELLAR yearly scan (indexed COM pass + sequential STR(?proc) IN)...`);
+    // Pass 1: fast B-tree indexed lookup by known COM CELEX (for items with prev.com)
+    const missingWithCom = missingPrevIds.filter(id => prevEuMap.get(id)?.com);
+    for (let i = 0; i < missingWithCom.length; i += 40) {
+      const batchIds = missingWithCom.slice(i, i + 40);
+      const comVals = [...new Set(batchIds.map(id => prevEuMap.get(id).com))].map(c => `"${c}"^^xsd:string`).join(' ');
+      const bRows = await sparql(P + `SELECT ?proc ?com ?dType ?dYr ?dNum ?act ?date ?legacyDate ?dTitle ?status ?adoptedFlag WHERE {
+        VALUES ?com { ${comVals} }
+        ?pw cdm:resource_legal_id_celex ?com .
+        ?d cdm:dossier_initiated_by_act_preparatory ?pw ;
+           cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+        OPTIONAL { ?pw cdm:work_date_document ?date }
+        OPTIONAL { ?d cdm:dossier_type_reference ?dType }
+        OPTIONAL { ?d cdm:dossier_year_reference ?dYr }
+        OPTIONAL { ?d cdm:dossier_number_reference ?dNum }
+        OPTIONAL { ?d cdm:dossier_date_creation_legacy ?legacyDate }
+        OPTIONAL { ?d cdm:dossier_title ?dTitle }
+        OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
+        OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
+        OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
+      }`);
+      if (bRows.length) {
+        const eRows = await sparql(P + `SELECT ?proc ?d ?c ?doc WHERE {
+          VALUES ?com { ${comVals} }
+          ?pw cdm:resource_legal_id_celex ?com .
+          ?dos cdm:dossier_initiated_by_act_preparatory ?pw ;
+               cdm:procedure_code_interinstitutional_reference_procedure ?proc .
           ?ev cdm:event_legal_part_of_dossier ?dos ; cdm:event_legal_date ?d ; cdm:event_legal_has_type_concept_type_event_legal ?c .
           OPTIONAL { ?ev cdm:event_legal_document_reference ?doc . FILTER(STRSTARTS(?doc, "ST ")) }
-        }`),
-      ]);
+        }`);
+        const bComs = [...new Set(bRows.map(r => synthesizeComCelex(r)).filter(Boolean))];
+        const [bPl, bEn] = bComs.length ? await Promise.all([fetchCelexTitles(bComs, LANG_PL), fetchCelexTitles(bComs, LANG_EN)]) : [new Map(), new Map()];
+        mergeEuRows(bRows, bPl, bEn);
+        mergeEvRows(eRows);
+      }
+      await sleep(300);
+    }
+    for (const pid of missingPrevIds) {
+      if (euMap.has(pid)) cellarRecoveredLive++;
+    }
+    // Pass 2: sequential lean FILTER(STR(?proc) IN) with retry for any procedures without ?com (e.g. PROP_ADOPTED dossiers)
+    const stillMissing = missingPrevIds.filter(id => !euMap.has(id));
+    for (let i = 0; i < stillMissing.length; i += 20) {
+      const batch = stillMissing.slice(i, i + 20);
+      const inList = batch.map(id => `"${id}"`).join(',');
+      const bQuery = P + `SELECT ?proc ?com ?dType ?dYr ?dNum ?act ?date ?legacyDate ?dTitle ?status ?adoptedFlag WHERE {
+        ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+        FILTER(STR(?proc) IN (${inList}))
+        OPTIONAL { ?d cdm:dossier_initiated_by_act_preparatory ?pw . OPTIONAL { ?pw cdm:resource_legal_id_celex ?com } OPTIONAL { ?pw cdm:work_date_document ?date } }
+        OPTIONAL { ?d cdm:dossier_type_reference ?dType }
+        OPTIONAL { ?d cdm:dossier_year_reference ?dYr }
+        OPTIONAL { ?d cdm:dossier_number_reference ?dNum }
+        OPTIONAL { ?d cdm:dossier_date_creation_legacy ?legacyDate }
+        OPTIONAL { ?d cdm:dossier_title ?dTitle }
+        OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
+        OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
+        OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
+      }`;
+      let bRows = await sparql(bQuery);
+      if (!bRows.length) {
+        await sleep(1200);
+        bRows = await sparql(bQuery);
+      }
+      await sleep(300);
+      const eRows = bRows.length ? await sparql(P + `SELECT ?proc ?d ?c ?doc WHERE {
+        ?dos cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+        FILTER(STR(?proc) IN (${inList}))
+        ?ev cdm:event_legal_part_of_dossier ?dos ; cdm:event_legal_date ?d ; cdm:event_legal_has_type_concept_type_event_legal ?c .
+        OPTIONAL { ?ev cdm:event_legal_document_reference ?doc . FILTER(STRSTARTS(?doc, "ST ")) }
+      }`) : [];
       const bComs = [...new Set(bRows.map(r => synthesizeComCelex(r)).filter(Boolean))];
       const [bPl, bEn] = bComs.length ? await Promise.all([fetchCelexTitles(bComs, LANG_PL), fetchCelexTitles(bComs, LANG_EN)]) : [new Map(), new Map()];
       mergeEuRows(bRows, bPl, bEn);
@@ -3093,7 +3136,7 @@ async function main() {
           cellarPreservedFromPrev++;
         }
       }
-      await sleep(250);
+      await sleep(450);
     }
     console.error(`  CELLAR safeguard complete: recoveredLive=${cellarRecoveredLive}, preservedFromPrev=${cellarPreservedFromPrev}, totalEu=${euMap.size}`);
   }
