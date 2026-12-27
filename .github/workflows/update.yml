@@ -36,12 +36,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Przywróć trwały cache (RCL / HYS / walidator linków / najnowszy dataset) i poprzedni snapshot diffów
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             data/rcl-id-cache.json
@@ -93,11 +93,11 @@ jobs:
         run: |
           node scripts/build.mjs
           node scripts/generate-pdfs.mjs
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: public
       - name: Odczekaj na rejestrację artefaktu GitHub Pages
         run: sleep 3
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

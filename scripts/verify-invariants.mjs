@@ -778,11 +778,22 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   ), 'Missing #q-cta-top or #q-cta-foot in vSearch');
 
   // Global Active-Step Invariant: EVERY incomplete track across ALL 7,300+ records MUST show an explicit active/terminal step (0 dead tracks!)
-  const regdel3075Html = vSecondaryAct('regdel-3075');
-  check('TrackState', 'regdel-3075 (SCRUTINY_FINISHED / PUBLICATION) marks Step 4 done (Brak sprzeciwu) and Step 5 Dz.Urz. UE as cur (Czeka na publikację)', Boolean(
-    /class="pstep done[^"]*"[^>]*aria-label="Etap 4: Kontrola PE i Rady — zakończony, Brak sprzeciwu/.test(regdel3075Html) &&
-    /class="pstep cur[^"]*"[^>]*aria-label="Etap 5: Dz\.Urz\. UE i stosowanie — w toku, Czeka na publikację/.test(regdel3075Html)
-  ), 'regdel-3075 missing cur on Step 5 or Brak sprzeciwu on Step 4');
+  const scrutinyFinishedActs = (dataset.secondaryActs || []).filter(s =>
+    s.k === 'del' && s.st === 'SCRUTINY_FINISHED' && !/^3\d{4}[RLD]/i.test(s.id || '')
+  );
+  if (scrutinyFinishedActs.length > 0) {
+    const badSf = scrutinyFinishedActs.filter(s => {
+      const html = vSecondaryAct(s.id);
+      return !(
+        /class="pstep done[^"]*"[^>]*aria-label="Etap [34]: Kontrola PE i Rady(?:\s*\(RTS\))? — zakończony, Brak sprzeciwu/.test(html) &&
+        /class="pstep cur[^"]*"[^>]*aria-label="Etap [45]: Dz\.Urz\. UE i stosowanie — w toku, Czeka na publikację/.test(html)
+      );
+    });
+    check('TrackState', `All ${scrutinyFinishedActs.length} unpublished SCRUTINY_FINISHED delegated acts mark Kontrola PE i Rady done (Brak sprzeciwu) and Dz.Urz. UE as cur (Czeka na publikację)`, badSf.length === 0, `failed=${badSf.map(x => x.id).join(', ')}`);
+  } else {
+    const appWaitOjCheck = /waitOj\s*=[\s\S]{0,160}SCRUTINY_FINISHED/.test(fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8'));
+    check('TrackState', 'SCRUTINY_FINISHED delegated-act waitOj rule present in src/app.js (0 currently awaiting OJ publication)', appWaitOjCheck, 'waitOj SCRUTINY_FINISHED rule missing in src/app.js');
+  }
 
   const ACTIVE_OR_TERM = new Set(['cur', 'amend', 'sen-back', 'late', 'nodata']);
   const scanDeadTracks = (list, renderFn, idFn, allowFuturePl = false) => {

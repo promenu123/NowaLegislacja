@@ -1357,14 +1357,19 @@ async function resolveDirectRclLinks(wplip, sejm) {
 
   // Crawl recent RCL bulk pages (100 projects per request, >=1.1s throttle) if cache is shallow or >12h stale
   const cacheAgeMs = cache.updatedAt ? (Date.now() - new Date(cache.updatedAt).getTime()) : Infinity;
+  let rclHostUnreachable = false;
   if (Object.keys(cache.byCode).length < 1500 || cacheAgeMs > 12 * 3600 * 1000) {
     console.error('  Crawling RCL bulk listings (pSize=100, >=1.1s throttle) to resolve direct /projekt/{id} URLs...');
+    let rclBulkNetFails = 0;
+    let rclBulkAnyOk = false;
     for (const [typeId, maxPages] of [[2, 24], [10, 40]]) {
+      if (rclHostUnreachable) break;
       for (let pg = 1; pg <= maxPages; pg++) {
         await sleep(1100);
         try {
           const url = `https://legislacja.rcl.gov.pl/lista?typeId=${typeId}&pSize=100&pNumber=${pg}`;
           const res = await fetch(url, { headers: BROWSER_HTML_HEADERS, signal: AbortSignal.timeout(15000) });
+          rclBulkAnyOk = true;
           if (!res.ok) { console.error(`  RCL typeId=${typeId} pg=${pg} HTTP ${res.status}`); break; }
           const html = await res.text();
           if (/Request Rejected/i.test(html) || html.length < 5000) {
@@ -1400,13 +1405,20 @@ async function resolveDirectRclLinks(wplip, sejm) {
           if (pageHits === 0 && oldestDate === '9999-99-99') break;
           if (oldestDate < '2023-12-13') break;
         } catch (e) {
+          rclBulkNetFails++;
           console.error(`  RCL crawl error typeId=${typeId} pg=${pg}:`, e.message);
+          if (!rclBulkAnyOk && rclBulkNetFails >= 2) {
+            rclHostUnreachable = true;
+            console.error('  RCL host unreachable (2 consecutive bulk network errors) — tripping circuit breaker and preserving cached RCL IDs.');
+          }
           break;
         }
       }
     }
-    cache.updatedAt = new Date().toISOString();
-    cacheDirty = true;
+    if (rclBulkAnyOk) {
+      cache.updatedAt = new Date().toISOString();
+      cacheDirty = true;
+    }
   }
 
   const wpByNum = new Map();
@@ -1425,11 +1437,12 @@ async function resolveDirectRclLinks(wplip, sejm) {
   }
 
   // PRIORITY 1: Resolve authoritative api.sejm.gov.pl getIdFromLegislacja?number=RM-* redirects FIRST!
-  // Always query missing RM-* numbers politely (>=1250ms) with F5 WAF circuit breaker so dual-registry ID proof accumulates safely.
+  // Always query missing RM-* numbers politely (>=1250ms) with F5 WAF & network circuit breakers so dual-registry ID proof accumulates safely.
   const maxLiveRm = process.argv.includes('--resolve-rm') ? 60 : 50;
   let sjUpgraded = 0;
   let sjResolvedLive = 0;
   let rmWafHits = 0;
+  let rmNetFails = 0;
   for (const s of sejm) {
     if (!s.sn) continue;
     const linkedW = s.wp ? wpByNum.get(s.wp) : null;
@@ -1453,11 +1466,12 @@ async function resolveDirectRclLinks(wplip, sejm) {
       continue;
     }
 
-    if (rmNum && !(rmNum in cache.byRm) && sjResolvedLive < maxLiveRm && rmWafHits < 2) {
+    if (rmNum && !(rmNum in cache.byRm) && !rclHostUnreachable && sjResolvedLive < maxLiveRm && rmWafHits < 2 && rmNetFails < 3) {
       await sleep(1250);
       try {
         const probeUrl = `https://legislacja.rcl.gov.pl/getIdFromLegislacja?number=${encodeURIComponent(rmNum)}`;
         const r = await fetch(probeUrl, { headers: BROWSER_HTML_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(10000) });
+        rmNetFails = 0;
         const loc = (r.headers.get('location') || '').replace(/^http:\/\//i, 'https://');
         const locRid = extractRclId(loc);
         if (loc && locRid && !blockedIds.has(locRid)) {
@@ -1493,7 +1507,13 @@ async function resolveDirectRclLinks(wplip, sejm) {
             cacheDirty = true;
           }
         }
-      } catch {}
+      } catch (e) {
+        rmNetFails++;
+        if (rmNetFails >= 3) {
+          rclHostUnreachable = true;
+          console.error(`  RCL getIdFromLegislacja network error (${rmNum}: ${e.message}) — tripping circuit breaker after ${rmNetFails} failures.`);
+        }
+      }
     }
 
     // Fallback: inherit direct /projekt/{id} from linked WPLiP only if not blocked and same-cadence
@@ -1504,7 +1524,7 @@ async function resolveDirectRclLinks(wplip, sejm) {
     }
   }
   if (cacheDirty) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
-  console.error(`  Direct RCL /projekt/{id} resolved: WPLiP=${wpResolved}/${wplip.length}, Sejm upgraded=${sjUpgraded} (live RM redirects: ${sjResolvedLive}, wafHits: ${rmWafHits})`);
+  console.error(`  Direct RCL /projekt/{id} resolved: WPLiP=${wpResolved}/${wplip.length}, Sejm upgraded=${sjUpgraded} (live RM redirects: ${sjResolvedLive}, wafHits: ${rmWafHits}, netFails: ${rmNetFails}${rclHostUnreachable ? ', host unreachable — fast-skipped' : ''})`);
 }
 
 /* ---------- v6.1: CELLAR EP Adopted Texts (5YYYYAPNNNN) for COD/CNS/APP procedures ---------- */
@@ -1621,7 +1641,7 @@ async function enrichRclActiveStages(wplip) {
   }).filter(x => x.prio > 0).sort((a, b) => b.prio - a.prio || (b.w.d || '').localeCompare(a.w.d || ''));
 
   const MAX_LIVE = 75;
-  let cachedHits = 0, liveFetched = 0, enriched = 0, dirty = false;
+  let cachedHits = 0, liveFetched = 0, enriched = 0, stageNetFails = 0, dirty = false;
   for (const { w } of scored) {
     const rid = extractRclId(w.rclU);
     if (!rid) continue;
@@ -1631,7 +1651,10 @@ async function enrichRclActiveStages(wplip) {
       if (ent.stage && ent.url) { w.rclStage = ent.stage; w.rclStageU = ent.url; enriched++; }
       continue;
     }
-    if (liveFetched >= MAX_LIVE) continue;
+    if (liveFetched >= MAX_LIVE || stageNetFails >= 3) {
+      if (ent?.stage && ent?.url) { w.rclStage = ent.stage; w.rclStageU = ent.url; enriched++; }
+      continue;
+    }
     await sleep(1050);
     liveFetched++;
     try {
@@ -1639,8 +1662,18 @@ async function enrichRclActiveStages(wplip) {
         headers: BROWSER_HTML_HEADERS,
         signal: AbortSignal.timeout(12000),
       });
-      if (!r.ok) { cache.byId[rid] = { stage: '', url: '', ts: now }; dirty = true; continue; }
+      stageNetFails = 0;
+      if (!r.ok) {
+        if (ent?.stage && ent?.url) { w.rclStage = ent.stage; w.rclStageU = ent.url; enriched++; }
+        else { cache.byId[rid] = { stage: '', url: '', ts: now }; dirty = true; }
+        continue;
+      }
       const html = await r.text();
+      if (/Request Rejected|The requested URL was rejected/i.test(html)) {
+        stageNetFails++;
+        if (ent?.stage && ent?.url) { w.rclStage = ent.stage; w.rclStageU = ent.url; enriched++; }
+        continue;
+      }
       const rx = new RegExp(`<a[^>]+href="(\\/projekt\\/${rid}\\/katalog\\/\\d+[^"]*)"[^>]*>([\\s\\S]*?)<\\/a>`, 'gi');
       const kats = [];
       let m;
@@ -1653,12 +1686,12 @@ async function enrichRclActiveStages(wplip) {
       dirty = true;
       if (last) { w.rclStage = last.label; w.rclStageU = last.u; enriched++; }
     } catch {
-      cache.byId[rid] = { stage: '', url: '', ts: now };
-      dirty = true;
+      stageNetFails++;
+      if (ent?.stage && ent?.url) { w.rclStage = ent.stage; w.rclStageU = ent.url; enriched++; }
     }
   }
   if (dirty) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
-  console.error(`  RCL active stage katalogs: ${enriched}/${scored.length} open Radar/Golden/EU bills (cached: ${cachedHits}, live: ${liveFetched})`);
+  console.error(`  RCL active stage katalogs: ${enriched}/${scored.length} open Radar/Golden/EU bills (cached: ${cachedHits}, live: ${liveFetched}, netFails: ${stageNetFails})`);
 }
 
 /* ---------- P0-1 & P0-2: Enforce Authoritative EU<->Sejm Transposition Links (zero incidental citations, zero MP/ leaks) ---------- */
@@ -2588,7 +2621,7 @@ async function main() {
       }
     });
     await mapPool(needHydrate, 8, async s => {
-      const det = await fetchJSON(`https://api.sejm.gov.pl/sejm/term10/processes/${s.n}`, 'application/json', 2, 15000);
+      const det = await fetchJSON(`https://api.sejm.gov.pl/sejm/term10/processes/${s.n}`, 'application/json', 3, 25000);
       if (!det) return;
       const flat = [];
       const cmts = new Set();
@@ -2733,37 +2766,25 @@ async function main() {
     return;
   }
 
+  /* Load previous dataset snapshot BEFORE full scan so transient CELLAR / Sejm / RCL / Gov.pl glitches can never delete valid records */
+  const prevFullPath = path.join(DATA_DIR, 'dataset.json');
+  const prevFullDataset = fs.existsSync(prevFullPath) ? (() => { try { return JSON.parse(fs.readFileSync(prevFullPath, 'utf8')); } catch { return null; } })() : null;
+  const prevEuMap = new Map((prevFullDataset?.eu || []).map(e => [e.id, e]));
+  const prevSejmMap = new Map((prevFullDataset?.sejm || []).map(s => [String(s.n), s]));
+  const prevEuCountByYr = {};
+  for (const e of prevFullDataset?.eu || []) {
+    const cyr = (e.com || '').slice(1, 5);
+    if (/^202\d$/.test(cyr)) prevEuCountByYr[cyr] = (prevEuCountByYr[cyr] || 0) + 1;
+  }
+
   /* 1. ALL EU Legislative Procedures 2020–2026 + PL & EN titles + Official Adopted Titles + Events */
   console.error('1/9 Fetching ALL EU procedures 2020–2026 (PL + EN titles & full CELLAR milestones)...');
   const euMap = new Map();
   const councilDocsByProc = new Map(); // proc -> latest public ST doc for mandate/general approach/trilogue
-  for (let yr = 2020; yr <= 2026; yr++) {
-    const baseRows = await sparql(P + `SELECT ?proc ?com ?act ?act2 ?date ?status ?adoptedFlag WHERE {
-      ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
-      ?d cdm:dossier_initiated_by_act_preparatory ?pw .
-      ?pw cdm:resource_legal_id_celex ?com .
-      FILTER(STRSTARTS(?com, "5${yr}PC"))
-      OPTIONAL { ?pw cdm:work_date_document ?date }
-      OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
-      OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
-      OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
-      OPTIONAL { ?d cdm:dossier_contains_work ?aw2 . ?aw2 cdm:resource_legal_id_celex ?act2 . FILTER(REGEX(STR(?act2), "^3202[0-6][RLD]")) }
-    }`);
-    const yrComs = [...new Set(baseRows.map(r => r.com).filter(Boolean))];
-    const [plByCom, enByCom, evRows] = await Promise.all([
-      fetchCelexTitles(yrComs, LANG_PL),
-      fetchCelexTitles(yrComs, LANG_EN),
-      sparql(P + `SELECT ?proc ?d ?c ?doc WHERE {
-        ?dos cdm:procedure_code_interinstitutional_reference_procedure ?proc .
-        ?dos cdm:dossier_initiated_by_act_preparatory ?pw .
-        ?pw cdm:resource_legal_id_celex ?com . FILTER(STRSTARTS(?com, "5${yr}PC"))
-        ?ev cdm:event_legal_part_of_dossier ?dos ; cdm:event_legal_date ?d ; cdm:event_legal_has_type_concept_type_event_legal ?c .
-        OPTIONAL { ?ev cdm:event_legal_document_reference ?doc . FILTER(STRSTARTS(?doc, "ST ")) }
-      }`),
-    ]);
-
-    for (const r of baseRows) {
+  const mergeEuRows = (rows, plByCom, enByCom) => {
+    for (const r of rows) {
       const id = r.proc;
+      if (!id) continue;
       const bestAct = (r.act && /^3\d{4}[RLD]/.test(r.act)) ? r.act : ((r.act2 && /^3\d{4}[RLD]/.test(r.act2)) ? r.act2 : '');
       const isAdp = (r.status || '').split('/').pop() === 'PROP_ADOPTED' || r.adoptedFlag === '1' || r.adoptedFlag === 'true' || !!bestAct;
       if (!euMap.has(id)) {
@@ -2795,10 +2816,11 @@ async function main() {
         else if (isAdp && cur.st === 'pending') cur.st = 'adopted';
         if (!cur.t && plByCom.get(r.com)) cur.t = plByCom.get(r.com);
         if (!cur.te && enByCom.get(r.com)) cur.te = enByCom.get(r.com);
-        if (r.com < cur.com) { cur.com = r.com; if (r.date && (!cur.d || r.date < cur.d)) cur.d = r.date; }
+        if (r.com && (!cur.com || r.com < cur.com)) { cur.com = r.com; if (r.date && (!cur.d || r.date < cur.d)) cur.d = r.date; }
       }
     }
-
+  };
+  const mergeEvRows = (evRows) => {
     for (const er of evRows) {
       const rec = euMap.get(er.proc);
       if (!rec) continue;
@@ -2811,7 +2833,121 @@ async function main() {
         councilDocsByProc.get(er.proc).push([er.d, code, er.doc]);
       }
     }
-    console.error(`  ${yr}: ${baseRows.length} procs, ${plByCom.size} PL, ${enByCom.size} EN, ${evRows.length} events`);
+  };
+
+  for (let yr = 2020; yr <= 2026; yr++) {
+    // CELLAR's public Virtuoso cluster occasionally returns silently truncated 200 OK result sets on STRSTARTS scans;
+    // retry up to 3x and union rows whenever unique procedures fall below previous high-watermark for this year.
+    const expectedMin = prevEuCountByYr[String(yr)] || 0;
+    const baseQuery = P + `SELECT ?proc ?com ?act ?act2 ?date ?status ?adoptedFlag WHERE {
+      ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+      ?d cdm:dossier_initiated_by_act_preparatory ?pw .
+      ?pw cdm:resource_legal_id_celex ?com .
+      FILTER(STRSTARTS(?com, "5${yr}PC"))
+      OPTIONAL { ?pw cdm:work_date_document ?date }
+      OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
+      OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
+      OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
+      OPTIONAL { ?d cdm:dossier_contains_work ?aw2 . ?aw2 cdm:resource_legal_id_celex ?act2 . FILTER(REGEX(STR(?act2), "^3202[0-6][RLD]")) }
+    }`;
+    const baseRowMap = new Map();
+    const seenYrProcs = new Set();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const rows = await sparql(baseQuery);
+      for (const r of rows) {
+        const k = `${r.proc}|${r.com}|${r.act || ''}|${r.act2 || ''}|${r.status || ''}`;
+        if (!baseRowMap.has(k)) baseRowMap.set(k, r);
+        if (r.proc) seenYrProcs.add(r.proc);
+      }
+      if (!expectedMin || seenYrProcs.size >= expectedMin) break;
+      console.error(`  [CELLAR retry ${attempt}/3] ${yr}: got ${seenYrProcs.size} unique procs (< prev ${expectedMin}), retrying...`);
+      await sleep(700 * attempt);
+    }
+    const baseRows = [...baseRowMap.values()];
+    const yrComs = [...new Set(baseRows.map(r => r.com).filter(Boolean))];
+    const evQuery = P + `SELECT ?proc ?d ?c ?doc WHERE {
+      ?dos cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+      ?dos cdm:dossier_initiated_by_act_preparatory ?pw .
+      ?pw cdm:resource_legal_id_celex ?com . FILTER(STRSTARTS(?com, "5${yr}PC"))
+      ?ev cdm:event_legal_part_of_dossier ?dos ; cdm:event_legal_date ?d ; cdm:event_legal_has_type_concept_type_event_legal ?c .
+      OPTIONAL { ?ev cdm:event_legal_document_reference ?doc . FILTER(STRSTARTS(?doc, "ST ")) }
+    }`;
+    const [plByCom, enByCom, evRowsFirst] = await Promise.all([
+      fetchCelexTitles(yrComs, LANG_PL),
+      fetchCelexTitles(yrComs, LANG_EN),
+      sparql(evQuery),
+    ]);
+    let evRows = evRowsFirst;
+    const evProcs = new Set(evRowsFirst.map(r => r.proc).filter(Boolean));
+    if (seenYrProcs.size >= 50 && evProcs.size < Math.floor(seenYrProcs.size * 0.75)) {
+      console.error(`  [CELLAR ev retry] ${yr}: events covered only ${evProcs.size}/${seenYrProcs.size} procs, retrying...`);
+      await sleep(800);
+      const evRows2 = await sparql(evQuery);
+      const evKeySet = new Set(evRowsFirst.map(r => `${r.proc}|${r.d}|${r.c}|${r.doc || ''}`));
+      for (const r of evRows2) {
+        const k = `${r.proc}|${r.d}|${r.c}|${r.doc || ''}`;
+        if (!evKeySet.has(k)) { evKeySet.add(k); evRows.push(r); }
+      }
+    }
+
+    mergeEuRows(baseRows, plByCom, enByCom);
+    mergeEvRows(evRows);
+    console.error(`  ${yr}: ${seenYrProcs.size} procs (${baseRows.length} rows), ${plByCom.size} PL, ${enByCom.size} EN, ${evRows.length} events`);
+  }
+
+  // Safeguard: recover ANY procedure from prevDataset or Golden Set missed by CELLAR's yearly scan via targeted VALUES batches
+  const goldenOv = loadCuratedOverrides();
+  const missingPrevIds = [...new Set([...prevEuMap.keys(), ...Object.keys(goldenOv.eu || {})])].filter(id => !euMap.has(id));
+  if (missingPrevIds.length) {
+    console.error(`  Recovering ${missingPrevIds.length} EU procedures missed by CELLAR yearly scan via targeted VALUES batches...`);
+    let recoveredLive = 0;
+    let preservedFromPrev = 0;
+    for (let i = 0; i < missingPrevIds.length; i += 35) {
+      const batch = missingPrevIds.slice(i, i + 35);
+      const vals = batch.map(id => `"${id}"^^xsd:string`).join(' ');
+      const [bRows, eRows] = await Promise.all([
+        sparql(P + `SELECT ?proc ?com ?act ?date ?status ?adoptedFlag WHERE {
+          VALUES ?proc { ${vals} }
+          ?d cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+          ?d cdm:dossier_initiated_by_act_preparatory ?pw .
+          ?pw cdm:resource_legal_id_celex ?com .
+          OPTIONAL { ?pw cdm:work_date_document ?date }
+          OPTIONAL { ?d cdm:procedure_code_interinstitutional_has_status_file-status ?status }
+          OPTIONAL { ?d cdm:dossier_adopted-proposal ?adoptedFlag }
+          OPTIONAL { ?d cdm:dossier_produces_resource_legal ?aw . ?aw cdm:resource_legal_id_celex ?act }
+        }`),
+        sparql(P + `SELECT ?proc ?d ?c ?doc WHERE {
+          VALUES ?proc { ${vals} }
+          ?dos cdm:procedure_code_interinstitutional_reference_procedure ?proc .
+          ?ev cdm:event_legal_part_of_dossier ?dos ; cdm:event_legal_date ?d ; cdm:event_legal_has_type_concept_type_event_legal ?c .
+          OPTIONAL { ?ev cdm:event_legal_document_reference ?doc . FILTER(STRSTARTS(?doc, "ST ")) }
+        }`),
+      ]);
+      const bComs = [...new Set(bRows.map(r => r.com).filter(Boolean))];
+      const [bPl, bEn] = bComs.length ? await Promise.all([fetchCelexTitles(bComs, LANG_PL), fetchCelexTitles(bComs, LANG_EN)]) : [new Map(), new Map()];
+      mergeEuRows(bRows, bPl, bEn);
+      mergeEvRows(eRows);
+      for (const pid of batch) {
+        if (euMap.has(pid)) {
+          recoveredLive++;
+        } else if (prevEuMap.has(pid)) {
+          const prev = prevEuMap.get(pid);
+          euMap.set(pid, { ...prev, wp: [], sj: [], sec: [], cj: [], ev: [...(prev.ev || [])], dl: [...(prev.dl || [])], eif: [...(prev.eif || [])] });
+          preservedFromPrev++;
+        }
+      }
+    }
+    console.error(`  CELLAR safeguard complete: recoveredLive=${recoveredLive}, preservedFromPrev=${preservedFromPrev}, totalEu=${euMap.size}`);
+  }
+  // Never let a truncated CELLAR event/title response erase existing milestones, CELEX, or titles from prevEuMap
+  for (const [pid, rec] of euMap.entries()) {
+    const prev = prevEuMap.get(pid);
+    if (!prev) continue;
+    if ((!rec.ev || rec.ev.length === 0) && prev.ev?.length) rec.ev = [...prev.ev];
+    if (!rec.act && prev.act) { rec.act = prev.act; rec.st = 'adopted'; }
+    if (!rec.t && prev.t) rec.t = prev.t;
+    if (!rec.te && prev.te) rec.te = prev.te;
+    if (!rec.d && prev.d) rec.d = prev.d;
   }
 
   // Fallback recovery (non-OPTIONAL batch) for recently adopted NLE/COD procedures whose CELEX is only under dossier_contains_work
@@ -3393,9 +3529,20 @@ async function main() {
     /Rzecznik|Prezes.*NIK|Prezes.*UODO|Prezes.*IPN|Rady Polityki|KRRiT|Krajowej Rady|wybór|powołanie/i.test(s.t || '')
   );
   console.error(`  Pre-hydrating ${preHydrate.length} Sejm processes (100% projektów ustaw + 2026/UE + exact stageType veto/TK/d3)...`);
-  await mapPool(preHydrate, 6, async s => {
-    const det = await fetchJSON(`https://api.sejm.gov.pl/sejm/term10/processes/${s.n}`, 'application/json', 2, 15000);
-    if (!det) return;
+  let sejmPreservedSn = 0;
+  await mapPool(preHydrate, 5, async s => {
+    const det = await fetchJSON(`https://api.sejm.gov.pl/sejm/term10/processes/${s.n}`, 'application/json', 3, 25000);
+    if (!det) {
+      const prev = prevSejmMap.get(String(s.n));
+      if (prev?.sn) {
+        s.sn = { ...prev.sn };
+        if (!s.eli && prev.eli) s.eli = prev.eli;
+        if (!s.du && prev.du) s.du = prev.du;
+        if (!s.prom && prev.prom) s.prom = prev.prom;
+        sejmPreservedSn++;
+      }
+      return;
+    }
     if (det.passed && det.ELI && det.titleFinal && /^Rządowy|^Poselski|^Senacki|^Obywatelski|^Komisyjny|^Prezydencki/i.test(s.t)) {
       s.t = /^ustawa\b/i.test(clean(det.titleFinal)) ? clean(det.titleFinal) : `Ustawa ${clean(det.titleFinal)}`;
     }
@@ -3530,6 +3677,9 @@ async function main() {
       }
     }
   });
+  if (sejmPreservedSn > 0) {
+    console.error(`  Sejm pre-hydration safeguard: preserved previous .sn snapshot for ${sejmPreservedSn} timed-out/aborted processes.`);
+  }
 
   // Smart chronological + RM-adoption-date + title/content-token 1-to-1 WPLiP <-> Sejm matcher (strips POPRZEDNI TYTUŁ!)
   const MONTHS_PL = { stycznia:'01', lutego:'02', marca:'03', kwietnia:'04', maja:'05', czerwca:'06', lipca:'07', sierpnia:'08', wrzesnia:'09', pazdziernika:'10', listopada:'11', grudnia:'12' };

@@ -309,7 +309,8 @@ const lastReqByHost = new Map();
 const hostTimeoutStreak = new Map();
 async function politeFetch(url) {
   const host = new URL(url).hostname.toLowerCase();
-  if ((hostTimeoutStreak.get(host) || 0) >= 2 && !/(legislacja\.rcl\.gov\.pl|api\.sejm\.gov\.pl)$/i.test(host)) {
+  const maxStreak = /(legislacja\.rcl\.gov\.pl|api\.sejm\.gov\.pl)$/i.test(host) ? 3 : 2;
+  if ((hostTimeoutStreak.get(host) || 0) >= maxStreak) {
     return { ok: false, status: 0, finalUrl: url, contentType: '', isPdf: false, byteLen: 0, html: '', error: 'host_unreachable_fast' };
   }
   const minDelay = /(legislacja\.rcl\.gov\.pl|sejm\.gov\.pl)$/i.test(host) ? 1150 : 450;
@@ -484,7 +485,7 @@ async function main() {
       stats.fetched++;
       if (isRclUrl) liveRclFetched++;
       const res = needsEliFallback ? { error: 'cloud_timeout_direct', finalUrl: t.url } : await politeFetch(t.url);
-      if (isRclUrl && /Request Rejected|The requested URL was rejected/i.test(res.html || '')) {
+      if (isRclUrl && (res.error || /Request Rejected|The requested URL was rejected/i.test(res.html || ''))) {
         rclWafStreak++;
       } else if (isRclUrl && res.ok) {
         rclWafStreak = 0;
@@ -641,7 +642,9 @@ async function main() {
           semanticMatches,
         };
       }
-      vCache.entries[t.url] = entry;
+      if (!(existing && existing.status === 'ok' && entry.status === 'blocked')) {
+        vCache.entries[t.url] = entry;
+      }
     }
 
     stats[entry.status] = (stats[entry.status] || 0) + 1;
@@ -715,7 +718,7 @@ async function main() {
 
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   console.log('\n=== Signa Semantic Link Validation Summary ===');
-  console.log(`Elapsed:       ${secs}s (fetched=${stats.fetched}, cached=${stats.cached}, total=${stats.total})`);
+  console.log(`Elapsed:       ${secs}s (fetched=${stats.fetched}, cached=${stats.cached}, skipped=${stats.skippedBudget}, total=${stats.total})`);
   console.log(`OK:            ${stats.ok}`);
   console.log(`Mismatch:      ${stats.mismatch}`);
   console.log(`Cadence fail:  ${stats.cadence_fail}`);
