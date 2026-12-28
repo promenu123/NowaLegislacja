@@ -8316,7 +8316,7 @@ window.__BOOT_APP__ = function () {
       {
         name: 'Lilianna Krawczyk',
         role: 'Prawo UE, ESG i legislacja',
-        photo: 'assets/media/founder-lilianna.jpg',
+        photo: 'assets/media/founder-lilianna.jpg?v=2',
         points: [
           'Od lat doradza firmom w sprawach ESG, energetyki i prawa produktowego UE — od CSRD po PPWR.',
           'Współtworzy standardy w Grupie Roboczej ds. ESG przy Ministerstwie Finansów.',
@@ -8326,7 +8326,7 @@ window.__BOOT_APP__ = function () {
       {
         name: 'Jakub Kaczmara',
         role: 'Produkt, dane i operacje',
-        photo: 'assets/media/founder-jakub.jpg',
+        photo: 'assets/media/founder-jakub.jpg?v=2',
         points: [
           'Projektuje systemy zmieniające rozproszone rejestry UE i Polski w jedno źródło danych.',
           'Prowadził strategię, operacje (EMEA) i analitykę w chmurze, doradztwie, przemyśle i e-commerce.',
@@ -8351,7 +8351,7 @@ window.__BOOT_APP__ = function () {
         <div class="about-founders">
           ${founders.map(f => `<article class="founder-card">
             <div class="founder-photo-wrap">
-              <img class="founder-photo" src="${esc(f.photo)}" alt="${esc(f.name)} — ${esc(f.role)}" width="720" height="720" loading="eager">
+              <img class="founder-photo" src="${esc(f.photo)}" alt="${esc(f.name)} — ${esc(f.role)}" width="1200" height="900" loading="eager">
             </div>
             <div class="founder-body">
               <h3 class="founder-name">${esc(f.name)}</h3>
