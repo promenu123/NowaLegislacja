@@ -103,10 +103,10 @@ jobs:
           fi
           node scripts/fetch-data.mjs --apply-overrides
           cp data/dataset.json data/dataset-latest.json
-      - name: Zastosuj nadpisania Golden Set przy szybkim pushu kodu
+      - name: Zastosuj nadpisania Golden Set oraz powiązania ELI/HYS przy szybkim pushu kodu
         if: github.event_name == 'push'
         run: |
-          node scripts/fetch-data.mjs --apply-overrides
+          node scripts/fetch-data.mjs --sync-eli-hys
           cp data/dataset.json data/dataset-latest.json
       - name: Raport świeżości źródeł (sourceHealth -> $GITHUB_STEP_SUMMARY)
         if: always()
@@ -120,7 +120,7 @@ jobs:
         run: |
           TMP_STATE=$(mktemp -d)
           mkdir -p "$TMP_STATE/data"
-          for f in dataset.json snapshot-prev.json rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json verified-links-cache.json; do
+          for f in dataset.json snapshot-prev.json rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json hys-override-cache.json verified-links-cache.json; do
             [ -f "data/$f" ] && cp "data/$f" "$TMP_STATE/data/$f"
           done
           git -C "$TMP_STATE" init -b data-state

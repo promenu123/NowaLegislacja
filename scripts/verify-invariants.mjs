@@ -915,6 +915,39 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
       }
     }
   }
+
+  // Dec 28 UX & Data Accuracy invariants: styled tooltip on .prov-pill, non-redundant curtext-bar, ELI RM regs & EUDR HYS #12137
+  const provHtml = vEU('2021/0366/COD');
+  check('UX-v7.1', '.prov-pill uses styled data-tip + tabindex="0" (no duplicate native title tooltip)', Boolean(
+    /class="prov-pill verified" tabindex="0" data-tip="/.test(provHtml) &&
+    !/class="prov-pill[^"]*"\s+title="/.test(provHtml)
+  ), 'prov-pill missing data-tip/tabindex or still emitting title attribute');
+
+  check('UX-v7.1', 'EUDR (2021/0366/COD) surfaces curated Have Your Say #12137 consultation', Boolean(
+    euById.get('2021/0366/COD')?.hys?.id === 12137 &&
+    /initiatives\/12137_pl/.test(provHtml)
+  ), `eudr hys=${JSON.stringify(euById.get('2021/0366/COD')?.hys?.id)}`);
+
+  const plainEuRec = (dataset.eu || []).find(e => !e.act && !e.epAp && !e.tdoc && !e.cdoc && e.com);
+  if (plainEuRec) {
+    const plainEuHtml = vEU(plainEuRec.id);
+    check('UX-v7.1', `Unchanged initial EU COM proposal (${plainEuRec.id}) omits redundant upper curtext-bar`, !/class="curtext-bar/.test(plainEuHtml), `curtext-bar still rendered on unchanged initial EU draft ${plainEuRec.id}`);
+  }
+  const enactedSejm = (dataset.sejm || []).find(s => /^DU\/202[4-6]\//.test(s.eli || '') && polishActKind(s).isBill);
+  if (enactedSejm) {
+    const enHtml = vSejm(enactedSejm.n);
+    check('UX-v7.1', `Enacted Polish law (Druk ${enactedSejm.n}) shows "Tekst opublikowany" with direct Dz.U. PDF primary CTA`, Boolean(
+      /curtext-k"><span>Tekst opublikowany<\/span>/.test(enHtml) &&
+      /class="curtext-btn primary" href="https:\/\/dziennikustaw\.gov\.pl\/D\d+01\.pdf"/.test(enHtml)
+    ), `enacted law ${enactedSejm.n} missing Tekst opublikowany or direct PDF primary button`);
+  }
+
+  const eliMatchedRegs = (dataset.wplip || []).filter(w => /^(RD|RC|RM|RB)\d+/i.test(w.n || '') && /^DU\/\d{4}\/\d+$/i.test(w.eli || ''));
+  const rd349Html = vWplip('RD349');
+  check('UX-v7.1', 'Polish RM regulations (R*) match Sejm ELI API (>= 250 matched) and RD349 links Step 4 Dziennik Ustaw as done PDF', Boolean(
+    eliMatchedRegs.length >= 250 &&
+    /pstep done clickable"[^>]*aria-label="Etap 4: Dziennik Ustaw[\s\S]{0,450}D2026000150101\.pdf/.test(rd349Html)
+  ), `eliMatchedRegs=${eliMatchedRegs.length}, rd349 eli=${wpByNum.get('RD349')?.eli || 'none'}`);
 }
 
 /* ==========================================================================

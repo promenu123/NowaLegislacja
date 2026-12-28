@@ -1784,6 +1784,191 @@ async function enrichRclActiveStages(wplip) {
   return { liveOk: liveOkCount > 0, liveCount: liveOkCount, enriched, unreachable: stageNetFails >= 3 };
 }
 
+/* ---------- Official ELI API matching for Polish Council of Ministers Regulations (R* in WPLiP -> DU/YYYY/POS) ---------- */
+function normPlRegSubject(rawTitle) {
+  const s = String(rawTitle || '').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+  const isAmending = /\bzmieniajac(e|ego)\b/.test(s);
+  const isRepealing = /\buchylajac(e|ego)\b/.test(s);
+  const isPrezes = /\bprezesa\s+rady\s+ministrow\b/.test(s);
+  // Strip boilerplate preamble so WPLiP ("Projekt rozporządzenia Rady Ministrów zmieniającego rozporządzenie w sprawie...")
+  // aligns 1:1 with ELI ("Rozporządzenie Rady Ministrów z dnia 10 listopada 2026 r. zmieniające rozporządzenie w sprawie...")
+  const stripped = s
+    .replace(/^projekt\s+/i, '')
+    .replace(/^rozporzadzeni[ae]\s+(prezesa\s+)?rady\s+ministrow\s*/i, '')
+    .replace(/^z\s+dnia\s+\d{1,2}\s+[a-z]+\s+\d{4}\s*r\.?\s*/i, '')
+    .replace(/^(zmieniajac(?:e|ego)|uchylajac(?:e|ego))\s+rozporzadzeni[ae]\s+/i, '')
+    .replace(/^w\s+sprawie\s+/i, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const stop = new Set(['oraz', 'albo', 'lub', 'dla', 'pod', 'nad', 'bez', 'przy', 'przez', 'jego', 'ich', 'tym', 'tego', 'ktore', 'ktorych', 'roku', 'dnia', 'sprawie', 'ustawy', 'rozporzadzenia', 'rozporzadzenie', 'rady', 'ministrow', 'prezesa', 'rzeczpospolitej', 'polskiej']);
+  const tokens = new Set(stripped.split(' ').filter(t => t.length >= 3 && !stop.has(t)));
+  return { stripped, tokens, isAmending, isRepealing, isPrezes };
+}
+
+async function linkWplipRegulationsToEli(wplip) {
+  const regEntries = (wplip || []).filter(w => /^(RD|RC|RM|RB)\d+/i.test(w.n || '') && w.st !== 'Wycofany');
+  if (!regEntries.length) return { liveOk: false, matched: 0, totalDone: 0 };
+
+  const curYr = Number(TODAY.slice(0, 4)) || 2026;
+  const years = [];
+  for (let y = 2024; y <= curYr; y++) years.push(y);
+
+  const eliActs = [];
+  let fetchedYears = 0;
+  for (const yr of years) {
+    const data = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/DU/${yr}`, 'application/json', 2, 25000);
+    const items = data?.items || [];
+    if (!items.length) continue;
+    fetchedYears++;
+    for (const a of items) {
+      if (a.type !== 'Rozporządzenie') continue;
+      if (!/^Rozporządzenie\s+(Prezesa\s+)?Rady\s+Ministrów\b/i.test(a.title || '')) continue;
+      if (!a.ELI || !/^DU\/\d{4}\/\d+$/i.test(a.ELI)) continue;
+      const meta = normPlRegSubject(a.title);
+      if (meta.tokens.size < 2 && meta.stripped.length < 18) continue;
+      eliActs.push({
+        eli: a.ELI,
+        du: a.displayAddress || a.ELI,
+        prom: safeIso(a.promulgation || a.announcementDate || ''),
+        title: a.title || '',
+        ...meta,
+      });
+    }
+  }
+  if (!fetchedYears) {
+    console.error('  ELI RM regulations sync: API unavailable, preserving prior w.eli values');
+    return { liveOk: false, matched: 0, totalDone: regEntries.filter(w => w.st === 'Zrealizowany').length };
+  }
+
+  // Score all valid (WPLiP R* <-> ELI RM regulation) candidate pairs, then greedily assign unique 1-to-1 best matches
+  const candidates = [];
+  const dayMs = 86400000;
+  for (const w of regEntries) {
+    // Only link Zrealizowany (or entries without status that clearly already promulgated? Keep strict: Zrealizowany or exact match >= 0.90!)
+    const wMeta = normPlRegSubject(w.t);
+    if (wMeta.tokens.size < 2 && wMeta.stripped.length < 18) continue;
+    const wDateMs = w.d && /^\d{4}-\d{2}-\d{2}$/.test(w.d) ? Date.parse(w.d) : NaN;
+    for (const a of eliActs) {
+      if (wMeta.isAmending !== a.isAmending) continue;
+      if (wMeta.isRepealing !== a.isRepealing) continue;
+      if (wMeta.isPrezes !== a.isPrezes) continue;
+      if (!Number.isNaN(wDateMs) && a.prom) {
+        const aDateMs = Date.parse(a.prom);
+        if (!Number.isNaN(aDateMs)) {
+          const diffDays = (aDateMs - wDateMs) / dayMs;
+          // Promulgation must be within [-30d, +600d] of WPLiP entry date
+          if (diffDays < -30 || diffDays > 600) continue;
+        }
+      }
+      let score = 0;
+      if (wMeta.stripped && wMeta.stripped === a.stripped) {
+        score = 1.0;
+      } else {
+        let inter = 0;
+        for (const t of wMeta.tokens) if (a.tokens.has(t)) inter++;
+        const union = wMeta.tokens.size + a.tokens.size - inter;
+        if (!union || inter < 2) continue;
+        score = inter / union;
+      }
+      // Require very high precision: >= 0.78 for Zrealizowany, >= 0.92 for open entries whose KPRM CSV lagged behind Dz.U.
+      const minScore = w.st === 'Zrealizowany' ? 0.78 : 0.92;
+      if (score >= minScore) {
+        const dateDiff = (!Number.isNaN(wDateMs) && a.prom) ? Math.abs(Date.parse(a.prom) - wDateMs) / dayMs : 180;
+        candidates.push({ w, a, score, dateDiff });
+      }
+    }
+  }
+  candidates.sort((x, y) => (y.score - x.score) || (x.dateDiff - y.dateDiff));
+  const usedW = new Set();
+  const usedEli = new Set();
+  let matched = 0;
+  for (const c of candidates) {
+    if (usedW.has(c.w.n) || usedEli.has(c.a.eli)) continue;
+    usedW.add(c.w.n);
+    usedEli.add(c.a.eli);
+    c.w.eli = c.a.eli;
+    c.w.du = c.a.du;
+    c.w.prom = c.a.prom;
+    matched++;
+  }
+  const totalDone = regEntries.filter(w => w.st === 'Zrealizowany').length;
+  console.error(`  ELI RM regulations matched: ${matched} (${eliActs.length} ELI RM acts scanned across ${years.join(',')}; Zrealizowany R*=${totalDone})`);
+  return { liveOk: true, matched, totalDone };
+}
+
+/* ---------- Have Your Say curated ID overrides (fills gaps where HYS omits COM reference, e.g. EUDR #12137) ---------- */
+async function enrichOverrideHys(euMap) {
+  const ov = loadCuratedOverrides();
+  const targets = [];
+  for (const [pid, cfg] of Object.entries(ov.eu || {})) {
+    const hysId = Number(cfg?.hysId || 0);
+    if (!hysId) continue;
+    const rec = euMap.get(pid);
+    if (!rec) continue;
+    if (rec.hys && Number(rec.hys.id) === hysId) continue;
+    targets.push({ pid, rec, hysId });
+  }
+  if (!targets.length) return 0;
+
+  const cachePath = path.join(DATA_DIR, 'hys-override-cache.json');
+  let cache = {};
+  if (fs.existsSync(cachePath)) {
+    try { cache = JSON.parse(fs.readFileSync(cachePath, 'utf8')) || {}; } catch {}
+  }
+  let dirty = false;
+  let enriched = 0;
+  for (const { rec, hysId } of targets) {
+    let entry = cache[String(hysId)] || null;
+    if (!entry) {
+      const det = await fetchJSON(`https://ec.europa.eu/info/law/better-regulation/brpapi/groupInitiatives/${hysId}`, 'application/json', 2, 25000);
+      if (det) {
+        const pubs = det.publications || [];
+        const tr = det.initiativeTranslations || [];
+        const plTitle = clean(tr.find(t => t.language === 'PL' && t.field === 'SHORT_TITLE')?.value || det.shortTitle || '');
+        const enTitle = clean(det.shortTitle || '');
+        const plSum = clean(tr.find(t => t.language === 'PL' && t.field === 'SUMMARY')?.value || det.dossierSummary || '');
+        let totalFb = 0;
+        let consultStart = '';
+        let consultEnd = '';
+        let isOpen = det.receivingFeedbackStatus === 'OPEN';
+        const consultTypes = new Set(['CALL_FOR_EVIDENCE', 'OPC_LAUNCHED', 'IIA', 'ROADMAP', 'PROP_REG', 'PROP_DIR', 'PROP_DEC', 'COMMUNIC']);
+        for (const p of pubs) {
+          totalFb += Number(p.totalFeedback || 0);
+          if (p.feedbackStatus === 'OPEN') isOpen = true;
+          if (consultTypes.has(p.type)) {
+            const sd = isoSlashDate(p.startDate || p.publishedDate);
+            const ed = isoSlashDate(p.endDate);
+            if (sd && (!consultStart || sd < consultStart)) consultStart = sd;
+            if (ed && (!consultEnd || ed > consultEnd)) consultEnd = ed;
+          }
+        }
+        entry = {
+          id: Math.round(det.id || hysId),
+          t: plTitle,
+          te: enTitle,
+          sum: plSum,
+          dg: det.dg || '',
+          fb: totalFb,
+          st: isOpen ? 'OPEN' : 'CLOSED',
+          cs: consultStart,
+          ce: consultEnd,
+        };
+        cache[String(hysId)] = entry;
+        dirty = true;
+      }
+    }
+    if (entry) {
+      rec.hys = entry;
+      enriched++;
+    }
+  }
+  if (dirty) fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
+  console.error(`  Curated Have Your Say overrides attached: ${enriched}/${targets.length}`);
+  return enriched;
+}
+
 /* ---------- P0-1 & P0-2: Enforce Authoritative EU<->Sejm Transposition Links (zero incidental citations, zero MP/ leaks) ---------- */
 async function enforceAuthoritativeEuSejmJoins(euMap, wplip, sejm) {
   const wpByNum = new Map(wplip.map(w => [w.n, w]));
@@ -2380,6 +2565,18 @@ async function main() {
     return;
   }
 
+  if (process.argv.includes('--sync-eli-hys')) {
+    const outPath = path.join(DATA_DIR, 'dataset.json');
+    const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    const euMap = new Map((dataset.eu || []).map(r => [r.id, r]));
+    await linkWplipRegulationsToEli(dataset.wplip);
+    await enrichOverrideHys(euMap);
+    applyCuratedOverridesAndProvenance(dataset);
+    fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
+    console.error('DONE (--sync-eli-hys):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB');
+    return;
+  }
+
   if (process.argv.includes('--patch-refresh')) {
     const outPath = path.join(DATA_DIR, 'dataset.json');
     const dataset = JSON.parse(fs.readFileSync(outPath, 'utf8'));
@@ -2636,7 +2833,7 @@ async function main() {
           n: num, t: title, typ: clean(r['Typ dokumentu']).split('–')[0].trim(), org: clean(r['Organ odpowiedzialny']),
           pl: truncWord(r['Planowane przyjęcie przez RM'], 180), st: clean(r['Status realizacji']).slice(0, 40),
           d: safeIso(clean(r['Data publikacji'])), g: capSent(goal, 760), es: capSent(essence, 620),
-          u: clean(r['Podgląd']), eu: linkedEu, sj: prev?.sj || '', ...(prev?.rclU ? { rclU: prev.rclU } : {}),
+          u: clean(r['Podgląd']), eu: linkedEu, sj: prev?.sj || '', ...(prev?.rclU ? { rclU: prev.rclU } : {}), ...(prev?.eli ? { eli: prev.eli, du: prev.du || '', prom: prev.prom || '' } : {}),
         };
       });
     } else {
@@ -2839,10 +3036,12 @@ async function main() {
     cal.sort((a, b) => a.d.localeCompare(b.d));
     dataset.calendar = cal.slice(0, 200);
 
-    // 7. Apply v6.1 enrichments, Golden Set curated overrides, compute Data Provenance, rebuild stats & changelog
-    console.error('[patch] 7/7 Applying v6.1 enrichments, curated overrides, Data Provenance & rebuilding changelog...');
+    // 7. Apply v6.1 enrichments, ELI RM regulation matching, curated HYS overrides, Data Provenance & changelog
+    console.error('[patch] 7/7 Applying v6.1 enrichments, ELI RM matching, curated HYS & overrides...');
     await enrichEuEpAdoptedTexts(euMap);
+    await enrichOverrideHys(euMap);
     linkRegDelOpenConsultations(dataset.secondaryActs, dataset.openConsultations);
+    await linkWplipRegulationsToEli(dataset.wplip);
     const rclStagePatch = await enrichRclActiveStages(dataset.wplip);
     dataset.eu = [...euMap.values()].sort((a, b) => (b.ld || b.d).localeCompare(a.ld || a.d));
     applyCuratedOverridesAndProvenance(dataset);
@@ -4091,9 +4290,11 @@ async function main() {
   }
   calendar.sort((a, b) => a.d.localeCompare(b.d));
 
-  console.error('9/9 Running v6.1 enrichments (EP adopted texts, RegDel consultations, active RCL stages)...');
+  console.error('9/9 Running v6.1 enrichments (EP adopted texts, curated HYS, RegDel consultations, ELI RM regulations, active RCL stages)...');
   await enrichEuEpAdoptedTexts(euMap);
+  await enrichOverrideHys(euMap);
   linkRegDelOpenConsultations(secondaryActs, finalOpenList);
+  await linkWplipRegulationsToEli(wplip);
   const rclStageFull = await enrichRclActiveStages(wplip);
 
   const euList = [...euMap.values()].sort((a, b) => (b.ld || b.d).localeCompare(a.ld || a.d));
