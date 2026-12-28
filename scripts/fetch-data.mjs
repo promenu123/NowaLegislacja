@@ -2229,7 +2229,7 @@ function applyCuratedOverridesAndProvenance(dataset) {
     }
   }
 
-  // 4. Apply KPRP signed-law PDF links (data/kprp-links.json) and Sejm overrides (hard-lock wp, eu, rclU, dropLinks)
+  // 4. Apply KPRP signed-law PDF links (data/kprp-links.json), Senate RP links (data/senat-links.json), and Sejm overrides
   const kprpPath = path.join(DATA_DIR, 'kprp-links.json');
   if (fs.existsSync(kprpPath)) {
     try {
@@ -2240,6 +2240,19 @@ function applyCuratedOverridesAndProvenance(dataset) {
         if (!s || typeof pdfUrl !== 'string' || !/^https:\/\/(www\.)?prezydent\.pl\/.+\.pdf/i.test(pdfUrl)) continue;
         s.sn = s.sn || {};
         s.sn.prezInfoU = pdfUrl;
+      }
+    } catch {}
+  }
+  const senatPath = path.join(DATA_DIR, 'senat-links.json');
+  if (fs.existsSync(senatPath)) {
+    try {
+      const senatStore = JSON.parse(fs.readFileSync(senatPath, 'utf8'));
+      const senatMap = senatStore?.links && typeof senatStore.links === 'object' ? senatStore.links : {};
+      for (const [snNum, senUrl] of Object.entries(senatMap)) {
+        const s = sjMap.get(String(snNum));
+        if (!s || typeof senUrl !== 'string' || !/^https:\/\/(www\.)?senat\.gov\.pl\//i.test(senUrl)) continue;
+        s.sn = s.sn || {};
+        s.sn.senU = senUrl;
       }
     } catch {}
   }

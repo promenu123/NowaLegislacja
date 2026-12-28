@@ -80,7 +80,7 @@ function bootApp() {
 }
 
 const app = bootApp();
-const { runSearch, computeFacetCounts, compileSubQueryMatcher, plStem, enStem, formatProseSentence, formatStageHtml, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vLanding, vEU, vSecondaryAct, vSejm, vWplip, vHys, vMinisterial, vGuidance, vSearch, vRadar, vBrief, vConsult, vCalendar, vOverdue, vAbout, searchState, euStatus, wplipKind, polishActKind, truncSentences, getRadarData, RADAR_DEFS, ALL, comitNormalized, euById, wpByNum, sjByNum, D: dataset } = app;
+const { runSearch, computeFacetCounts, compileSubQueryMatcher, plStem, enStem, formatProseSentence, formatStageHtml, LEGAL_CONCEPTS, renderConceptBanner, suggestFuzzyTokens, findMatchRanges, vLanding, vEU, vSecondaryAct, vSejm, vWplip, vHys, vMinisterial, vGuidance, vSearch, vRadar, vBrief, vConsult, vCalendar, vOverdue, vAbout, searchState, euStatus, wplipKind, polishActKind, secActFormInfo, senateStepLink, sejmPrintPdfUrl, truncSentences, getRadarData, RADAR_DEFS, ALL, comitNormalized, euById, wpByNum, sjByNum, D: dataset } = app;
 const TODAY = new Date().toISOString().slice(0, 10);
 const DATA_DATE = (dataset.generated || TODAY).slice(0, 10);
 
@@ -954,6 +954,90 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     eliMatchedRegs.length >= 250 &&
     /pstep done clickable"[^>]*aria-label="Etap 4: Dziennik Ustaw[\s\S]{0,450}D2026000150101\.pdf/.test(rd349Html)
   ), `eliMatchedRegs=${eliMatchedRegs.length}, rd349 eli=${wpByNum.get('RD349')?.eli || 'none'}`);
+
+  // v7.2: Global Senate Step 5 links (senat.gov.pl registry + direct signed Senat PDF, zero Sejm druk.xsp) & unified EU Level-2 naming
+  const senatLinksPath = path.join(ROOT, 'data', 'senat-links.json');
+  const senatLinks = fs.existsSync(senatLinksPath) ? JSON.parse(fs.readFileSync(senatLinksPath, 'utf8')) : null;
+  check('UX-v7.2', 'data/senat-links.json maps Druk 2869 to senat.gov.pl/prace/druki/record,14869.html', Boolean(
+    senatLinks && senatLinks.links && senatLinks.links['2869'] === 'https://www.senat.gov.pl/prace/druki/record,14869.html'
+  ), `got=${senatLinks?.links?.['2869'] || 'missing'}`);
+
+  const s2869 = sjByNum.get('2869');
+  if (s2869) {
+    const html2869 = vSejm('2869');
+    const step5M = html2869.match(/aria-label="Etap 5: Senat[\s\S]{0,500}/);
+    const step5Chunk = step5M ? step5M[0] : '';
+    check('UX-v7.2', 'Druk 2869 Step 5 (Senat) links directly to senat.gov.pl (Karta w Senacie), never Sejm druk.xsp', Boolean(
+      /https:\/\/www\.senat\.gov\.pl\/prace\/druki\/record,14869\.html/.test(step5Chunk) &&
+      /Karta w Senacie/.test(step5Chunk) &&
+      !/druk\.xsp/.test(step5Chunk)
+    ), `step5=${step5Chunk.slice(0, 220)}`);
+  }
+
+  const sejmWithSenPr = (dataset.sejm || []).filter(s => s.sn?.senPr);
+  const badSenSteps = [];
+  for (const s of sejmWithSenPr) {
+    const lnk = senateStepLink(s.sn);
+    if (!lnk) { badSenSteps.push(`${s.n}:null`); continue; }
+    if (/druk\.xsp/i.test(lnk.url)) badSenSteps.push(`${s.n}:druk.xsp`);
+    const isSenatDomain = /^https:\/\/(?:www\.)?senat\.gov\.pl\//.test(lnk.url);
+    const isDirectPdf = /^https:\/\/api\.sejm\.gov\.pl\/sejm\/term10\/prints\/\d+\/\d+\.pdf$/.test(lnk.url);
+    if (!isSenatDomain && !isDirectPdf) badSenSteps.push(`${s.n}:${lnk.url}`);
+  }
+  check('UX-v7.2', `All ${sejmWithSenPr.length} Sejm bills with Senate resolutions link Step 5 (Senat) to senat.gov.pl or direct signed Senat PDF (0 druk.xsp)`, sejmWithSenPr.length > 50 && badSenSteps.length === 0, `total=${sejmWithSenPr.length}, bad=${badSenSteps.slice(0, 5).join(', ')}`);
+
+  // Unified EU Level-2 naming: Comitology Implementing Decisions & RTS Delegated Regulations
+  const comitDecInfo = secActFormInfo({ isComit: true, k: 'impl', c: 'D120430/01', t: 'Commission Implementing Decision amending Implementing Decision (EU) 2025/123' });
+  const comitRegInfo = secActFormInfo({ isComit: true, k: 'impl', c: 'D120001/01', t: 'Commission Implementing Regulation laying down technical rules' });
+  const rtsRegInfo = secActFormInfo({ k: 'del', c: '32026R2058', t: 'Commission Delegated Regulation (EU) 2026/2058 with regard to regulatory technical standards (RTS)' });
+  check('UX-v7.2', 'secActFormInfo classifies Comitology Implementing Decision as "Projekt decyzji wykonawczej" and RTS Delegated Regulation as "Rozporządzenie delegowane"', Boolean(
+    comitDecInfo.full === 'Projekt decyzji wykonawczej' &&
+    comitDecInfo.badge === 'Projekt decyzji wyk.' &&
+    comitDecInfo.upper === 'PROJEKT DECYZJI WYKONAWCZEJ KE' &&
+    comitRegInfo.full === 'Projekt rozporządzenia wykonawczego' &&
+    rtsRegInfo.full === 'Rozporządzenie delegowane' &&
+    rtsRegInfo.badge === 'Rozp. delegowane' &&
+    rtsRegInfo.upper === 'ROZPORZĄDZENIE DELEGOWANE UE'
+  ), `dec=${comitDecInfo.full}, reg=${comitRegInfo.full}, rts=${rtsRegInfo.full}`);
+
+  const sampleComitDec = comitNormalized.find(c => /\bimplementing\s+decision\b|\bdecyzj[aię]\s+wykonawcz/i.test(`${c.t || ''} ${c.te || ''}`));
+  if (sampleComitDec) {
+    const htmlCd = vSecondaryAct(sampleComitDec.id);
+    check('UX-v7.2', `Comitology Implementing Decision (${sampleComitDec.id}) renders "Projekt decyzji wykonawczej" (never generic "Projekt wykonawczy")`, Boolean(
+      /PROJEKT DECYZJI WYKONAWCZEJ KE/.test(htmlCd) &&
+      /Projekt decyzji wykonawczej/.test(htmlCd) &&
+      !/Projekt wykonawczy KE/.test(htmlCd)
+    ), `id=${sampleComitDec.id}`);
+  }
+
+  const sampleRtsReg = (dataset.secondaryActs || []).find(s => s.k === 'del' && /^3\d{4}R/i.test(s.c || '') && /regulatory technical standards|regulacyjnych standardów technicznych/i.test(`${s.t || ''} ${s.te || ''}`));
+  if (sampleRtsReg) {
+    const htmlRts = vSecondaryAct(sampleRtsReg.id);
+    check('UX-v7.2', `RTS Delegated Regulation (${sampleRtsReg.id}) renders "Rozporządzenie delegowane" (never "Standard RTS (ESA)" as primary type)`, Boolean(
+      /ROZPORZĄDZENIE DELEGOWANE UE/.test(htmlRts) &&
+      /Rozporządzenie delegowane/.test(htmlRts) &&
+      !/STANDARD RTS \(ESA\)/.test(htmlRts)
+    ), `id=${sampleRtsReg.id}`);
+  }
+
+  const legacyBadBadges = ALL.filter(a => /^(Standard RTS|Standard ITS|Projekt wykonawczy)/i.test(a.typeLabel || ''));
+  check('UX-v7.2', '0 items in ALL search index use legacy fragmented typeLabel (Standard RTS / Standard ITS / Projekt wykonawczy)', legacyBadBadges.length === 0, `bad=${legacyBadBadges.length} (${legacyBadBadges.slice(0, 3).map(a => a.uid + ':' + a.typeLabel).join(', ')})`);
+
+  // Filter alignment verification
+  const delRes = runSearch({ actType: 'del' });
+  const implRes = runSearch({ actType: 'impl' });
+  const qDecWyk = runSearch({ q: 'decyzja wykonawcza' });
+  const qRozpDel = runSearch({ q: 'rozporządzenie delegowane' });
+  const qRts = runSearch({ q: 'RTS' });
+  check('UX-v7.2', 'Search #f-type filters (del/impl) and plain-Polish legal queries (decyzja wykonawcza, rozporządzenie delegowane, RTS) work accurately', Boolean(
+    /Rozporządzenia i akty delegowane \(art\. 290\)/.test(searchHtmlV7) &&
+    /Rozporządzenia i decyzje wykonawcze \(art\. 291\)/.test(searchHtmlV7) &&
+    delRes.length > 50 && delRes.every(r => r.it.actTypeKey === 'del') &&
+    implRes.length > 100 && implRes.every(r => r.it.actTypeKey === 'impl') &&
+    qDecWyk.length > 10 &&
+    qRozpDel.length > 10 &&
+    qRts.length > 5
+  ), `del=${delRes.length}, impl=${implRes.length}, qDecWyk=${qDecWyk.length}, qRozpDel=${qRozpDel.length}, qRts=${qRts.length}`);
 }
 
 /* ==========================================================================
