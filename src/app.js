@@ -773,6 +773,9 @@ window.__BOOT_APP__ = function () {
       return vp ? { url: vp, label: `Weto · Druk ${sn.vetoPr}` } : { url: '', label: '' };
     }
     if (sn?.tk) return { url: '', label: '' };
+    if (sn?.prez && sn?.prezInfoU) {
+      return { url: sn.prezInfoU, label: 'Informacja KPRP (PDF)' };
+    }
     if (sejmHasAcceptedSenAmendments(sn, false)) {
       const ap = sn.senRepPr ? sejmPrintUrl(sn.senRepPr) : (sn.senPr ? sejmPrintUrl(sn.senPr) : '');
       const apNum = sn.senRepPr || sn.senPr || '';

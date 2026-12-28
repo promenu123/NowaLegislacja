@@ -2275,6 +2275,10 @@ function applyCuratedOverridesAndProvenance(dataset) {
         delete s.sn.rclVerified;
       }
     }
+    if (typeof ov.prezInfoU === 'string' && ov.prezInfoU) {
+      s.sn = s.sn || {};
+      s.sn.prezInfoU = ov.prezInfoU;
+    }
   }
 
   // 5. Compute deterministic Data Provenance (`linkConfidence` + per-link breakdown) across ALL records
