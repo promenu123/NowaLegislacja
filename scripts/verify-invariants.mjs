@@ -517,11 +517,17 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   ), 'sj-foot wrapper or pingpong-note count mismatch');
 
   const sj3261Html = vSejm('3261');
-  check('v6.1', 'Sejm 3261 (accepted Senate amendments) renders dual Aktualna treść links + RCL Dz.U. disclaimer & Prezydent Druk 3434', Boolean(
+  check('v6.1', 'Sejm 3261 (accepted Senate amendments) renders dual Najnowsza wersja links + RCL Dz.U. disclaimer & clean Prezydent step (no Sejm committee report)', Boolean(
     /id="sj-curtext"[\s\S]{0,1200}3261_u\.htm[\s\S]{0,600}druk\.xsp\?nr=3434/.test(sj3261Html) &&
     /nie zawiera późniejszych poprawek Senatu/.test(sj3261Html) &&
-    /aria-label="Etap 6: Prezydent[\s\S]{0,450}druk\.xsp\?nr=3434/.test(sj3261Html)
-  ), 'Sejm 3261 Aktualna treść or Prezydent link mismatch');
+    !/aria-label="Etap 6: Prezydent[\s\S]{0,450}druk\.xsp\?nr=3434/.test(sj3261Html)
+  ), 'Sejm 3261 curtext or clean Prezydent step mismatch');
+
+  const sj2869Html = vSejm('2869');
+  check('UX-v7.1', 'Sejm 2869 links Step 6 Prezydent to official KPRP PDF from data/kprp-links.json', Boolean(
+    /aria-label="Etap 6: Prezydent[\s\S]{0,450}prezydent\.pl\/storage\/file\/.+\.pdf/.test(sj2869Html) &&
+    /Informacja KPRP \(PDF\)/.test(sj2869Html)
+  ), 'Sejm 2869 missing KPRP PDF link on Step 6 Prezydent');
 
   const sj3444Html = vSejm('3444');
   const sj3444StepHrefs = [...sj3444Html.matchAll(/class="plink" href="([^"]+)"/g)].map(m => m[1]);

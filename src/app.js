@@ -766,8 +766,6 @@ window.__BOOT_APP__ = function () {
   }
   function prezTextLink(sj, sn, opts) {
     const allowT3 = opts?.allowT3 !== false;
-    // P0-2: accept ONLY statutory Dz.U. (DU/...) ELIs — never Monitor Polski (MP/...)!
-    if (sj?.eli && /^DU\//i.test(sj.eli)) return { url: dzuPdfUrl(sj.eli), label: 'Tekst (PDF)' };
     if (sn?.veto) {
       const vp = sn.vetoPr ? sejmPrintUrl(sn.vetoPr) : '';
       return vp ? { url: vp, label: `Weto · Druk ${sn.vetoPr}` } : { url: '', label: '' };
@@ -776,10 +774,12 @@ window.__BOOT_APP__ = function () {
     if (sn?.prez && sn?.prezInfoU) {
       return { url: sn.prezInfoU, label: 'Informacja KPRP (PDF)' };
     }
+    // P0-2: accept ONLY statutory Dz.U. (DU/...) ELIs — never Monitor Polski (MP/...)!
+    if (sj?.eli && /^DU\//i.test(sj.eli)) return { url: dzuPdfUrl(sj.eli), label: 'Tekst (PDF)' };
+    // Hybrid A+B: never leak a Sejm committee report (Druk XXXX) onto the Prezydent tile;
+    // accepted Senate amendments + base III-reading text are surfaced in the upper "Najnowsza wersja po pracach" bar.
     if (sejmHasAcceptedSenAmendments(sn, false)) {
-      const ap = sn.senRepPr ? sejmPrintUrl(sn.senRepPr) : (sn.senPr ? sejmPrintUrl(sn.senPr) : '');
-      const apNum = sn.senRepPr || sn.senPr || '';
-      if (ap) return { url: ap, label: `Popr. · ${apNum}` };
+      return { url: '', label: '' };
     }
     if (allowT3 && sn?.t3 && sj?.n) {
       const u = sejmPassedActUrl(sj.n, sn.t3);

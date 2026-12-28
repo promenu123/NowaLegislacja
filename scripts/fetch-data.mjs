@@ -2229,7 +2229,20 @@ function applyCuratedOverridesAndProvenance(dataset) {
     }
   }
 
-  // 4. Apply Sejm overrides (hard-lock wp, eu, rclU, dropLinks)
+  // 4. Apply KPRP signed-law PDF links (data/kprp-links.json) and Sejm overrides (hard-lock wp, eu, rclU, dropLinks)
+  const kprpPath = path.join(DATA_DIR, 'kprp-links.json');
+  if (fs.existsSync(kprpPath)) {
+    try {
+      const kprpStore = JSON.parse(fs.readFileSync(kprpPath, 'utf8'));
+      const kprpMap = kprpStore?.links && typeof kprpStore.links === 'object' ? kprpStore.links : {};
+      for (const [snNum, pdfUrl] of Object.entries(kprpMap)) {
+        const s = sjMap.get(String(snNum));
+        if (!s || typeof pdfUrl !== 'string' || !/^https:\/\/(www\.)?prezydent\.pl\/.+\.pdf/i.test(pdfUrl)) continue;
+        s.sn = s.sn || {};
+        s.sn.prezInfoU = pdfUrl;
+      }
+    } catch {}
+  }
   for (const [sn, ov] of Object.entries(overrides.sejm || {})) {
     const s = sjMap.get(sn);
     if (!s) continue;

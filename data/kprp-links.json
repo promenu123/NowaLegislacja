@@ -1,0 +1,9 @@
+{
+  "_meta": {
+    "description": "Oficjalne linki do Informacji o ustawach podpisanych (PDF) z prezydent.pl (KPRP), mapowane po numerze druku sejmowego X kadencji. Aktualizowane przez: node scripts/import-kprp-html.mjs <plik.html>",
+    "updatedAt": "2026-12-28"
+  },
+  "links": {
+    "2869": "https://www.prezydent.pl/storage/file/core_files/2026/12/21/15b20b075eb77f32cd3c07252331146c/druk%202869%20Inf.%20pras.%20ws.%20ustawy%20o%20%C5%BBandarmerii%20Wojskowej.pdf"
+  }
+}
