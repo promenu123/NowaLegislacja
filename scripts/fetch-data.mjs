@@ -1815,30 +1815,69 @@ async function linkWplipRegulationsToEli(wplip) {
   const years = [];
   for (let y = 2024; y <= curYr; y++) years.push(y);
 
+  const cachePath = path.join(DATA_DIR, 'eli-rm-cache.json');
+  let cache = { years: {} };
+  try {
+    if (fs.existsSync(cachePath)) {
+      const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+      if (parsed && typeof parsed.years === 'object') cache = parsed;
+    }
+  } catch { /* ignore corrupt cache */ }
+
   const eliActs = [];
   let fetchedYears = 0;
+  let cachedYears = 0;
+  let cacheDirty = false;
   for (const yr of years) {
-    const data = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/DU/${yr}`, 'application/json', 2, 25000);
+    let data = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/DU/${yr}`, 'application/json', 3, 25000);
+    if (!data?.items?.length) {
+      data = await fetchJSON(`https://api.sejm.gov.pl/eli/acts/search?publisher=DU&year=${yr}&type=Rozporz%C4%85dzenie&limit=5000`, 'application/json', 3, 25000);
+    }
     const items = data?.items || [];
-    if (!items.length) continue;
-    fetchedYears++;
-    for (const a of items) {
-      if (a.type !== 'Rozporządzenie') continue;
-      if (!/^Rozporządzenie\s+(Prezesa\s+)?Rady\s+Ministrów\b/i.test(a.title || '')) continue;
-      if (!a.ELI || !/^DU\/\d{4}\/\d+$/i.test(a.ELI)) continue;
+    let yearRmList = [];
+    if (items.length) {
+      fetchedYears++;
+      for (const a of items) {
+        if (a.type !== 'Rozporządzenie') continue;
+        if (!/^Rozporządzenie\s+(Prezesa\s+)?Rady\s+Ministrów\b/i.test(a.title || '')) continue;
+        if (!a.ELI || !/^DU\/\d{4}\/\d+$/i.test(a.ELI)) continue;
+        yearRmList.push({
+          eli: a.ELI,
+          du: a.displayAddress || a.ELI,
+          prom: safeIso(a.promulgation || a.announcementDate || ''),
+          title: a.title || '',
+        });
+      }
+      if (yearRmList.length) {
+        cache.years[String(yr)] = yearRmList;
+        cacheDirty = true;
+      }
+    }
+    if (!yearRmList.length && Array.isArray(cache.years?.[String(yr)]) && cache.years[String(yr)].length) {
+      yearRmList = cache.years[String(yr)];
+      cachedYears++;
+      console.error(`  ELI RM regulations sync (${yr}): live fetch failed, using ${yearRmList.length} cached acts`);
+    }
+    for (const a of yearRmList) {
       const meta = normPlRegSubject(a.title);
       if (meta.tokens.size < 2 && meta.stripped.length < 18) continue;
       eliActs.push({
-        eli: a.ELI,
-        du: a.displayAddress || a.ELI,
-        prom: safeIso(a.promulgation || a.announcementDate || ''),
-        title: a.title || '',
+        eli: a.eli,
+        du: a.du,
+        prom: a.prom,
+        title: a.title,
         ...meta,
       });
     }
   }
-  if (!fetchedYears) {
-    console.error('  ELI RM regulations sync: API unavailable, preserving prior w.eli values');
+  if (cacheDirty) {
+    try {
+      cache.updated = new Date().toISOString();
+      fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2));
+    } catch { /* ignore cache write errors */ }
+  }
+  if (!fetchedYears && !cachedYears) {
+    console.error('  ELI RM regulations sync: API unavailable and no cache, preserving prior w.eli values');
     return { liveOk: false, matched: 0, totalDone: regEntries.filter(w => w.st === 'Zrealizowany').length };
   }
 

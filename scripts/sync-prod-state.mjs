@@ -92,7 +92,8 @@ async function main() {
     process.exit(0);
   }
 
-  candidates.sort((a, b) => String(b.ds.generated).localeCompare(String(a.ds.generated)));
+  const prio = src => src.startsWith('prod:') ? 3 : src.startsWith('cache/state:') ? 2 : 1;
+  candidates.sort((a, b) => String(b.ds.generated).localeCompare(String(a.ds.generated)) || (prio(b.src) - prio(a.src)));
   const winner = candidates[0];
   console.log('[sync-prod-state] Candidates:', candidates.map(c => `${c.src}=${c.ds.generated} (EU=${c.ds.eu.length})`).join(' | '));
 
