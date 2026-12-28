@@ -6931,6 +6931,7 @@ window.__BOOT_APP__ = function () {
           inSen: (has3rd && !senDate && !senDone && !x.eli && pk.isBill && !vetoD && !tkD) ? 1 : 0,
           senBack: senBackDate, senDone: senDone ? 1 : 0,
           toPrez: toPrezD, prez: prezSignD,
+          prezInfoU: sn?.prezInfoU || '',
           veto: vetoD, vetoPr, vetoRepPr, vetoRes, vetoResD,
           tk: tkD, tkPost: tkPostD,
           gap: (pk.isBill && (x.eli || x.p) && !has3rd) ? 1 : 0,
