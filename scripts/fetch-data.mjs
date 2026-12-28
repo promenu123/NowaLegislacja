@@ -2468,6 +2468,233 @@ function applyCuratedOverridesAndProvenance(dataset) {
   console.error(`  Golden Set overrides & Data Provenance applied: strippedBadRcl=${strippedRcl} | EU(ver=${verEu},heu=${heuEu}) | WPLiP(ver=${verWp},heu=${heuWp}) | Sejm(ver=${verSj},heu=${heuSj})`);
 }
 
+const HARMONISED_STD_RX = /\bEN\s+(?:(?:ISO\/IEC|ISO|IEC)\s+)?\d{3,6}(?:\s+\d{3}(?:-\d+)*|(?:\s*-\s*\d+)*)(?:\s+V\d+\.\d+\.\d+|:(?:19|20)\d{2})?(?:\s*(?:\/|\+)\s*(?:A\d+|AC|AMD\d+)(?::(?:19|20)\d{2})?)*\b/g;
+
+function extractHarmonisedStandardCodes(xhtml) {
+  const plain = String(xhtml || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|\u00a0/gi, ' ')
+    .replace(/[–—]/g, '-')
+    .replace(/\s+/g, ' ');
+  const seen = new Set();
+  const out = [];
+  for (const raw of (plain.match(HARMONISED_STD_RX) || [])) {
+    const code = raw.replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ').trim();
+    // Filter out accidental year-only tokens like "EN 2024" or too-short fragments
+    if (/^EN\s+(?:19|20)\d{2}$/.test(code)) continue;
+    if (!seen.has(code)) {
+      seen.add(code);
+      out.push(code);
+    }
+  }
+  return out;
+}
+
+function inferHarmonisedMeta(tPl, tEn, otherBases = []) {
+  const txt = `${tPl || ''} ${tEn || ''} ${(otherBases || []).join(' ')}`;
+  const rules = [
+    { rx: /32024R1689|2024\/1689|system[óo]w\s+AI|sztucznej\s+inteligencji|artificial\s+intelligence/i, base: '32024R1689', area: 'AI Act', sectors: ['cyber'] },
+    { rx: /32024R2847|2024\/2847|cyber\s+resilience|odpornoś\w*\s+cybernetyczn/i, base: '32024R2847', area: 'CRA', sectors: ['cyber'] },
+    { rx: /32014L0053|2014\/53|2022\/2191|2020\/167|urządze[ńn]\s+radiow|radio\s+equipment|18031|łączności\s+komórkowej|łączności\s+wielopunktowej|telekomunikacj/i, base: '32014L0053', area: 'RED / IoT', sectors: ['cyber'] },
+    { rx: /32019R0945|2019\/945|2024\/2103|2021\/1067|bezzałogow\w*\s+statk|unmanned\s+aircraft/i, base: '32019R0945', area: 'Drony / UAS', sectors: ['cyber'] },
+    { rx: /32016L2102|2016\/2102|2018\/2048|stron\w*\s+internetow\w*\s+i\s+aplikacj\w*\s+mobiln/i, base: '32016L2102', area: 'Dostępność cyfrowa', sectors: ['cyber'] },
+    { rx: /32023R1542|2023\/1542|\bbateri[aię]\b|\bbatter(?:y|ies)\b/i, base: '32023R1542', area: 'Baterie', sectors: ['przemysl'] },
+    { rx: /32023R0988|2023\/988|2019\/1698|artykułów\s+dla\s+dzieci|bezpieczeństwa\s+produktów/i, base: '32023R0988', area: 'GPSR / Produkty', sectors: ['przemysl'] },
+    { rx: /32019L0904|2019\/904|pojemników\s+na\s+napoje|zakrętki\s+i\s+wieczka/i, base: '32019L0904', area: 'Opakowania / SUP', sectors: ['przemysl'] },
+    { rx: /32023R1230|2023\/1230/i, base: '32023R1230', area: 'Maszyny', sectors: ['przemysl'] },
+    { rx: /32006L0042|2006\/42|2023\/1586|2019\/436|dla\s+maszyn|for\s+machinery/i, base: '32006L0042', area: 'Maszyny', sectors: ['przemysl'] },
+    { rx: /32024R1781|2024\/1781|32009L0125|2009\/125|2019\/2018|2019\/2024|2023\/2533|2023\/2534|2019\/2020|2019\/2021|2019\/2022|2019\/2023|2019\/1784|2015\/1095|2021\/936|814\/2013|813\/2013|811\/2013|2015\/1187|2015\/1189|ekoprojekt|ecodesign|etykietowan\w*\s+energetyczn|energy\s+labelling/i, base: '32024R1781', area: 'Ekoprojekt', sectors: ['przemysl'] },
+    { rx: /32014L0035|2014\/35|2023\/2723|2019\/1956|niskiego\s+napięcia|low\s+voltage|sprzęt\w*\s+elektryczn/i, base: '32014L0035', area: 'LVD (elektryczne)', sectors: ['przemysl'] },
+    { rx: /32014L0030|2014\/30|2019\/1326|kompatybilnoś\w*\s+elektromagnetyczn|electromagnetic\s+compatibility/i, base: '32014L0030', area: 'EMC', sectors: ['przemysl'] },
+    { rx: /32016R0425|2016\/425|2026\/1279|2023\/941|2020\/668|środk\w*\s+ochrony\s+indywidualnej|personal\s+protective\s+equipment|odzieży\s+ochronnej|rękawic\s+ochronnych/i, base: '32016R0425', area: 'ŚOI / PPE', sectors: ['przemysl'] },
+    { rx: /32014L0068|2014\/68|2025\/165|2019\/1616|urządze[ńn]\s+ciśnieniow|pressure\s+equipment|zbiornik\w*\s+ciśnieniow|32014L0029|2014\/29/i, base: '32014L0068', area: 'Ciśnieniowe (PED)', sectors: ['przemysl'] },
+    { rx: /32014L0034|2014\/34|2022\/1668|2019\/1202|atmosfer\w*\s+potencjalnie\s+wybuchow|explosive\s+atmospheres|ochrony\s+typu\s+n|\bATEX\b/i, base: '32014L0034', area: 'ATEX', sectors: ['przemysl'] },
+    { rx: /32016R0426|2016\/426|2024\/2944|spalających\s+paliwa\s+gazowe|spalających\s+gaz|appliances\s+burning\s+gaseous/i, base: '32016R0426', area: 'Urządzenia gazowe', sectors: ['przemysl'] },
+    { rx: /32014L0033|2014\/33|2021\/76|\bdźwig[óo]w\b|\blifts\b/i, base: '32014L0033', area: 'Dźwigi', sectors: ['przemysl'] },
+    { rx: /32014L0032|2014\/32|2014\/31|przyrząd\w*\s+pomiarow|measuring\s+instruments|wag\s+nieautomatycznych/i, base: '32014L0032', area: 'Pomiarowe (MID)', sectors: ['przemysl'] },
+    { rx: /32024R3110|2024\/3110|32011R0305|305\/2011|wyrob\w*\s+budowlan|construction\s+products/i, base: '32024R3110', area: 'Wyroby budowlane', sectors: ['przemysl'] },
+    { rx: /765\/2008|32008R0765|akredytacj/i, base: '32008R0765', area: 'Akredytacja CE', sectors: ['przemysl'] },
+    { rx: /32016L0797|2016\/797|2023\/2584|system[óo]w\s+kolejowych/i, base: '32016L0797', area: 'Koleje', sectors: ['przemysl'] },
+    { rx: /32011L0065|2011\/65|32006R1907|1907\/2006|2009\/128|nawoz\w*|fertilising|32019R1009|2019\/1009|32013L0029|2013\/29|32014L0028|2014\/28|pirotechniczn|materiał\w*\s+wybuchow|kolei\s+linowych|cableway|2016\/424/i, base: '32012R1025', area: 'Przemysł / CE', sectors: ['przemysl'] },
+    { rx: /32017R0745|2017\/745|2021\/1182|wyrob\w*\s+medyczn|medical\s+devices/i, base: '32017R0745', area: 'Wyroby medyczne (MDR)', sectors: [] },
+    { rx: /32017R0746|2017\/746|2021\/1195|in\s+vitro|sterylizacj\w*\s+produktów\s+stosowanych\s+w\s+ochronie\s+zdrowia/i, base: '32017R0746', area: 'Wyroby IVDR', sectors: [] },
+    { rx: /32009L0048|2009\/48|2023\/740|2021\/1992|zabawek|zabawk|toys/i, base: '32009L0048', area: 'Zabawki', sectors: [] },
+    { rx: /32013L0053|2013\/53|2022\/1954|2019\/919|rekreacyjnych\s+jednostek|małych\s+statków|recreational\s+craft/i, base: '32013L0053', area: 'Jednostki pływające', sectors: [] },
+    { rx: /97\/67\/WE|usług\w*\s+pocztowych/i, base: '31997L0067', area: 'Usługi pocztowe', sectors: [] },
+  ];
+  const fallbackBase = (otherBases || []).find(b => b && b !== '32012R1025') || '32012R1025';
+  for (const r of rules) {
+    if (r.rx.test(txt)) {
+      const exactBase = (otherBases || []).find(b => b && b !== '32012R1025') || r.base;
+      return { base: exactBase, stdArea: r.area, stdSectors: r.sectors };
+    }
+  }
+  return { base: fallbackBase, stdArea: 'Normy CE', stdSectors: ['przemysl'] };
+}
+
+async function enrichHarmonisedStandards(secondaryActs, euMap) {
+  const P = 'PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n';
+  const LANG_PL = 'http://publications.europa.eu/resource/authority/language/POL';
+  const LANG_EN = 'http://publications.europa.eu/resource/authority/language/ENG';
+  const cachePath = path.join(DATA_DIR, 'harmonised-std-cache.json');
+  let stdCache = {};
+  if (fs.existsSync(cachePath)) {
+    try { stdCache = JSON.parse(fs.readFileSync(cachePath, 'utf8')) || {}; } catch {}
+  }
+
+  const procByAct = new Map();
+  for (const rec of euMap.values()) {
+    if (rec.act) procByAct.set(rec.act, rec.id);
+  }
+
+  const secMap = new Map((secondaryActs || []).map(s => [s.id || s.c, s]));
+  let rows = [];
+  try {
+    rows = await sparql(P + `SELECT DISTINCT ?sub ?date ?otherBase ?titlePl ?titleEn WHERE {
+      ?bw cdm:resource_legal_id_celex "32012R1025"^^xsd:string .
+      ?sw cdm:resource_legal_based_on_resource_legal ?bw ;
+          cdm:resource_legal_id_celex ?sub ;
+          cdm:work_date_document ?date .
+      FILTER(?date >= "2021-01-01"^^xsd:date)
+      FILTER(REGEX(STR(?sub), "^3202[1-9][DLR]"))
+      OPTIONAL {
+        ?sw cdm:resource_legal_based_on_resource_legal ?obW .
+        ?obW cdm:resource_legal_id_celex ?otherBase .
+        FILTER(STR(?otherBase) != "32012R1025")
+      }
+      OPTIONAL { ?expPl cdm:expression_belongs_to_work ?sw ; cdm:expression_uses_language <${LANG_PL}> ; cdm:expression_title ?titlePl . }
+      OPTIONAL { ?expEn cdm:expression_belongs_to_work ?sw ; cdm:expression_uses_language <${LANG_EN}> ; cdm:expression_title ?titleEn . }
+    } ORDER BY DESC(?date) LIMIT 600`);
+  } catch (e) {
+    console.error('  WARN: CELLAR 32012R1025 query failed, preserving existing harmonised standards:', e.message);
+  }
+
+  const byCelex = new Map();
+  for (const r of rows) {
+    const c = r.sub;
+    if (!c) continue;
+    if (!byCelex.has(c)) {
+      byCelex.set(c, {
+        c,
+        d: safeIso(r.date),
+        tPl: clean(r.titlePl || ''),
+        tEn: clean(r.titleEn || ''),
+        otherBases: new Set(),
+      });
+    }
+    const entry = byCelex.get(c);
+    if (r.otherBase && r.otherBase !== '32012R1025') entry.otherBases.add(r.otherBase);
+    if (!entry.tPl && r.titlePl) entry.tPl = clean(r.titlePl);
+    if (!entry.tEn && r.titleEn) entry.tEn = clean(r.titleEn);
+  }
+
+  let added = 0;
+  for (const item of byCelex.values()) {
+    const tPl = item.tPl || item.tEn || item.c;
+    const tEn = item.tEn || '';
+    const meta = inferHarmonisedMeta(tPl, tEn, [...item.otherBases]);
+    const pid = procByAct.get(meta.base) || '';
+    if (secMap.has(item.c)) {
+      const ex = secMap.get(item.c);
+      ex.isHarmonisedStd = 1;
+      ex.stdArea = meta.stdArea;
+      ex.stdSectors = meta.stdSectors;
+      if (!ex.base || ex.base === '32012R1025') ex.base = meta.base;
+      if (!ex.proc && pid) ex.proc = pid;
+      if (!ex.t || ex.t === ex.c) ex.t = tPl;
+      if (!ex.te && tEn) ex.te = tEn;
+    } else {
+      const obj = {
+        id: item.c,
+        c: item.c,
+        k: 'impl',
+        d: item.d,
+        t: tPl,
+        te: tEn,
+        base: meta.base,
+        proc: pid,
+        st: 'PUBLISHED',
+        ph: 'PUBLICATION',
+        isHarmonisedStd: 1,
+        stdArea: meta.stdArea,
+        stdSectors: meta.stdSectors,
+      };
+      secMap.set(item.c, obj);
+      added++;
+    }
+    if (pid && euMap.has(pid)) {
+      const parent = euMap.get(pid);
+      if (!Array.isArray(parent.sec)) parent.sec = [];
+      if (!parent.sec.some(x => (x.id || x.c) === item.c)) {
+        parent.sec.push({ id: item.c, c: item.c, k: 'impl', d: item.d, t: tPl, te: tEn, st: 'PUBLISHED', ph: 'PUBLICATION', isHarmonisedStd: 1 });
+      }
+    }
+  }
+
+  // Also tag any already-present secondary act explicitly about harmonised standards
+  const allHarmonised = [];
+  for (const s of secMap.values()) {
+    if (s.isHarmonisedStd || (/norm[ayę]?\s+zharmonizowan|harmonised\s+standard/i.test(`${s.t || ''} ${s.te || ''}`) && /^3202\d[DLR]/i.test(s.c || ''))) {
+      s.isHarmonisedStd = 1;
+      if (!s.stdArea || !Array.isArray(s.stdSectors)) {
+        const meta = inferHarmonisedMeta(s.t, s.te, s.base ? [s.base] : []);
+        s.stdArea = s.stdArea || meta.stdArea;
+        if (!Array.isArray(s.stdSectors)) s.stdSectors = meta.stdSectors;
+        if (!s.base || s.base === '32012R1025') s.base = meta.base;
+      }
+      allHarmonised.push(s);
+    }
+  }
+
+  const uncached = allHarmonised.filter(s => /^3\d{4}[DLR]/i.test(s.c || '') && !stdCache[s.c]);
+  let cacheDirty = false;
+  if (uncached.length) {
+    console.error(`  Fetching EUR-Lex XHTML for ${uncached.length} uncached harmonised-standard decisions...`);
+    await mapPool(uncached, 6, async s => {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 15000);
+      try {
+        const res = await fetch(`https://publications.europa.eu/resource/celex/${encodeURIComponent(s.c)}`, {
+          headers: { Accept: 'application/xhtml+xml, text/html', 'Accept-Language': 'pl,en;q=0.8', 'User-Agent': 'Signa/1.0 (https://signaradar.pl)' },
+          signal: ac.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) return;
+        const html = await res.text();
+        const codes = extractHarmonisedStandardCodes(html);
+        stdCache[s.c] = { stds: codes.slice(0, 250), total: codes.length, fetchedAt: TODAY };
+        cacheDirty = true;
+      } catch {
+        clearTimeout(timer);
+      }
+    });
+  }
+
+  let withCodes = 0;
+  for (const s of allHarmonised) {
+    const cached = stdCache[s.c];
+    if (cached && Array.isArray(cached.stds) && cached.stds.length) {
+      s.stds = cached.stds;
+      if (cached.total && cached.total > cached.stds.length) s.stdTotal = cached.total;
+      else delete s.stdTotal;
+      withCodes++;
+    }
+  }
+
+  if (cacheDirty) {
+    const sortedCache = {};
+    for (const k of Object.keys(stdCache).sort()) sortedCache[k] = stdCache[k];
+    fs.writeFileSync(cachePath, JSON.stringify(sortedCache, null, 2) + '\n', 'utf8');
+  }
+
+  for (const rec of euMap.values()) {
+    if (Array.isArray(rec.sec)) rec.sec.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  }
+
+  console.error(`  Harmonised standards (32012R1025): total=${allHarmonised.length} (+${added} new, ${withCodes} with EN/ISO/IEC codes, cache=${Object.keys(stdCache).length})`);
+  return [...secMap.values()].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+}
+
 async function main() {
   const LANG_PL = 'http://publications.europa.eu/resource/authority/language/POL';
   const LANG_EN = 'http://publications.europa.eu/resource/authority/language/ENG';
@@ -2618,6 +2845,7 @@ async function main() {
     const euMap = new Map((dataset.eu || []).map(r => [r.id, r]));
     await linkWplipRegulationsToEli(dataset.wplip);
     await enrichOverrideHys(euMap);
+    dataset.secondaryActs = await enrichHarmonisedStandards(dataset.secondaryActs || [], euMap);
     applyCuratedOverridesAndProvenance(dataset);
     fs.writeFileSync(outPath, JSON.stringify(dataset), 'utf8');
     console.error('DONE (--sync-eli-hys):', outPath, (fs.statSync(outPath).size / 1024).toFixed(1), 'KB');
@@ -2843,6 +3071,7 @@ async function main() {
         }
       }
     }
+    dataset.secondaryActs = await enrichHarmonisedStandards(dataset.secondaryActs, euMap);
     console.error(`  Secondary acts: +${addedSec} REACH/CLP/2020 (total ${dataset.secondaryActs.length}), synced ${syncedSecLinks} EU<->Sec links, refreshed CET dates on ${regToFix.length} RegDel items`);
 
     // 3. Refresh WPLiP CSV (strip POPRZEDNI TYTUŁ, decode HTML entities)
@@ -3718,7 +3947,7 @@ async function main() {
   for (const rec of euMap.values()) {
     rec.sec.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   }
-  const secondaryActs = [...secondaryMap.values()].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  const secondaryActs = await enrichHarmonisedStandards([...secondaryMap.values()], euMap);
   console.error(`  Linked ${secondaryActs.length} EU delegated/implementing acts (RegDel live: ${regItems.length}) across ${[...euMap.values()].filter(e => e.sec.length).length} EU procedures`);
 
   /* 3. Deterministic Have Your Say COM(YYYY)NNN -> Initiative mapping (FULL summaries!) */

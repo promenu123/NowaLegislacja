@@ -48,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Przywróć trwały cache (RCL / HYS / walidator linków / najnowszy dataset) i poprzedni snapshot diffów
+      - name: Przywróć trwały cache (RCL / HYS / walidator linków / normy CE / najnowszy dataset) i poprzedni snapshot diffów
         uses: actions/cache@v5
         with:
           path: |
@@ -56,6 +56,7 @@ jobs:
             data/rcl-stage-cache.json
             data/hys-com-cache-v5.json
             data/verified-links-cache.json
+            data/harmonised-std-cache.json
             data/snapshot-prev.json
             data/dataset-latest.json
           key: signa-state-${{ github.run_id }}
@@ -68,7 +69,7 @@ jobs:
             echo "Found durable data-state branch — restoring missing/newer cache & baseline files..."
             mkdir -p /tmp/data-state
             git archive origin/data-state | tar -x -C /tmp/data-state || true
-            for f in rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json verified-links-cache.json snapshot-prev.json; do
+            for f in rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json verified-links-cache.json harmonised-std-cache.json snapshot-prev.json; do
               if [ -f "/tmp/data-state/data/$f" ] && { [ ! -f "data/$f" ] || [ "/tmp/data-state/data/$f" -nt "data/$f" ]; }; then
                 cp "/tmp/data-state/data/$f" "data/$f"
               fi
@@ -120,7 +121,7 @@ jobs:
         run: |
           TMP_STATE=$(mktemp -d)
           mkdir -p "$TMP_STATE/data"
-          for f in dataset.json snapshot-prev.json rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json hys-override-cache.json verified-links-cache.json; do
+          for f in dataset.json snapshot-prev.json rcl-id-cache.json rcl-stage-cache.json hys-com-cache-v5.json hys-override-cache.json verified-links-cache.json harmonised-std-cache.json; do
             [ -f "data/$f" ] && cp "data/$f" "$TMP_STATE/data/$f"
           done
           git -C "$TMP_STATE" init -b data-state

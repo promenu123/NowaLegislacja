@@ -4502,6 +4502,58 @@ footer.site-footer a:hover { color: var(--brand-primary); text-decoration: under
   .footer-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 }
 
+/* Harmonised Standards (CE / EN / ISO / IEC) — calm editorial mono pills */
+.std-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.std-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.std-pill {
+  display: inline-flex;
+  align-items: center;
+  font: 500 11.5px/1.25 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #1E293B;
+  white-space: nowrap;
+}
+.std-pill.more {
+  background: #F0F9FF;
+  border-color: #BAE6FD;
+  color: #075985;
+  font-weight: 600;
+}
+.std-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.std-filter-bar .field-input {
+  flex: 1 1 280px;
+  min-width: 220px;
+  margin: 0;
+  height: 36px;
+  padding: 6px 11px;
+  font-size: 13.5px;
+}
+.std-legal-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 @page {
   size: A4 portrait;
   margin: 0;

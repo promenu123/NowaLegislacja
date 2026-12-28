@@ -1114,6 +1114,56 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     if (/class="pstep pend clickable"[^>]*aria-label="Etap 6: Prezydent/.test(html)) badWpPendPrez.push(w.n);
   }
   check('UX-v7.3', '0 WPLiP bills render Step 6 (Prezydent) as pend clickable while still in Sejm/Senat', badWpPendPrez.length === 0, `bad=${badWpPendPrez.length} (${badWpPendPrez.slice(0, 6).join(', ')})`);
+
+  // Module 3: EU Harmonised Standards (CE / EN / ISO / IEC — Reg. 1025/2012)
+  const hStdActs = (dataset.secondaryActs || []).filter(s => s.isHarmonisedStd);
+  const red18031 = hStdActs.find(s => s.c === '32025D0138');
+  const ai18286 = hStdActs.find(s => s.c === '32026D2274');
+  const bat18060 = hStdActs.find(s => s.c === '32026D2048');
+  check('HarmonisedStd', 'dataset.secondaryActs contains >= 100 EU harmonised-standard decisions (32012R1025), incl. RED EN 18031 (32025D0138), AI Act EN 18286 (32026D2274) & Batteries EN 18060 (32026D2048)', Boolean(
+    hStdActs.length >= 100 &&
+    red18031 && (red18031.stds || []).includes('EN 18031-1:2024') &&
+    ai18286 && (ai18286.stds || []).includes('EN 18286:2026') &&
+    bat18060 && (bat18060.stds || []).includes('EN 18060:2025')
+  ), `total=${hStdActs.length}, red=${!!red18031}, ai=${!!ai18286}, bat=${!!bat18060}`);
+
+  const badHStdForm = hStdActs.filter(s => /^3\d{4}D/i.test(s.c || '') && secActFormInfo(s).full !== 'Decyzja wykonawcza');
+  check('HarmonisedStd', '100% of 3YYYYD* harmonised-standard acts classify strictly as "Decyzja wykonawcza"', badHStdForm.length === 0, `bad=${badHStdForm.slice(0, 5).map(x => x.c).join(', ')}`);
+
+  const qEn18031 = runSearch({ q: 'EN 18031' });
+  const qEn18286 = runSearch({ q: 'EN 18286' });
+  const hstdFilterRes = runSearch({ actType: 'hstd' });
+  check('HarmonisedStd', 'Search resolves EN 18031 -> 32025D0138 and EN 18286 -> 32026D2274 in Top 3, and #f-type="hstd" filters all CE standard decisions', Boolean(
+    qEn18031.slice(0, 3).some(r => r.it.uid === 'sec:32025D0138') &&
+    qEn18286.slice(0, 3).some(r => r.it.uid === 'sec:32026D2274') &&
+    hstdFilterRes.length >= 100 && hstdFilterRes.every(r => r.it.isHarmonisedStd) &&
+    /value="hstd"[^>]*>Normy zharmonizowane UE \(CE \/ EN\)/.test(searchHtmlV7)
+  ), `en18031Top=${qEn18031.slice(0, 3).map(r => r.it.uid).join(',')}, en18286Top=${qEn18286.slice(0, 3).map(r => r.it.uid).join(',')}, hstdCnt=${hstdFilterRes.length}`);
+
+  const html18031 = vSecondaryAct('32025D0138');
+  check('HarmonisedStd', 'Detail card #/akt/32025D0138 renders Wykaz norm zharmonizowanych (CE / EN), EN 18031-1/2/3 pills, and PKN/CEN-CENELEC legal note', Boolean(
+    /id="sec-stds"/.test(html18031) &&
+    /EN 18031-1:2024/.test(html18031) &&
+    /EN 18031-2:2024/.test(html18031) &&
+    /EN 18031-3:2024/.test(html18031) &&
+    /PKN oraz CEN\/CENELEC\/ETSI/.test(html18031)
+  ), '32025D0138 card missing harmonised standards section or pills');
+
+  const radarPrzemStdsHtml = vRadar('przemysl', 'tab=normy');
+  const radarCyberStdsHtml = vRadar('cyber', 'tab=normy');
+  const rdPrzemStds = getRadarData('przemysl').harmonisedStds || [];
+  const rdCyberStds = getRadarData('cyber').harmonisedStds || [];
+  check('HarmonisedStd', 'Przemysł & Cyber Radars render dedicated Normy CE tab with sector-scoped decisions (0 medical/toy noise in B2B radars)', Boolean(
+    rdPrzemStds.length >= 50 &&
+    rdCyberStds.length >= 10 &&
+    !rdPrzemStds.some(x => x.stdArea === 'Zabawki' || x.stdArea === 'Wyroby medyczne (MDR)') &&
+    !rdCyberStds.some(x => x.stdArea === 'Zabawki' || x.stdArea === 'Wyroby medyczne (MDR)') &&
+    /data-tab="stds"/.test(radarPrzemStdsHtml) &&
+    /id="radar-std-q"/.test(radarPrzemStdsHtml) &&
+    /data-tab="stds"/.test(radarCyberStdsHtml) &&
+    /EN 18031-1:2024/.test(radarCyberStdsHtml) &&
+    /EN 18286:2026/.test(radarCyberStdsHtml)
+  ), `przem=${rdPrzemStds.length}, cyber=${rdCyberStds.length}`);
 }
 
 /* ==========================================================================

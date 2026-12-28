@@ -203,6 +203,26 @@ window.__BOOT_APP__ = function () {
     </div>`;
   }
 
+  function renderStdPillsHtml(stds, stdTotal, terms = [], maxShow = 4) {
+    if (!Array.isArray(stds) || !stds.length) return '';
+    const total = Math.max(stds.length, Number(stdTotal) || 0);
+    let ordered = stds;
+    const cleanTerms = (Array.isArray(terms) ? terms : []).map(t => norm(t)).filter(t => t.length >= 2);
+    if (cleanTerms.length) {
+      const matched = [];
+      const rest = [];
+      for (const code of stds) {
+        const nc = norm(code);
+        if (cleanTerms.some(t => nc.includes(t))) matched.push(code);
+        else rest.push(code);
+      }
+      if (matched.length) ordered = [...matched, ...rest];
+    }
+    const visible = ordered.slice(0, maxShow);
+    const hidden = Math.max(0, total - visible.length);
+    return `<div class="std-pills">${visible.map(code => `<span class="std-pill">${cleanTerms.length ? highlightMatch(code, terms) : esc(code)}</span>`).join('')}${hidden > 0 ? `<span class="std-pill more">+${hidden} więcej</span>` : ''}</div>`;
+  }
+
   const ICO_EXT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17L17 7M9 7h8v8"/></svg>';
   const ICO_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   const ICO_ARROW_R = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 5l7 7-7 7"/></svg>';
@@ -1570,6 +1590,12 @@ window.__BOOT_APP__ = function () {
     const baseEu = s.proc ? euById.get(s.proc) : null;
     const baseHasPl = !!(baseEu && (baseEu.wp?.length || baseEu.sj?.length));
     const fi = secActFormInfo(s);
+    const isHStd = !!s.isHarmonisedStd;
+    const stdCodes = Array.isArray(s.stds) ? s.stds : [];
+    const stdCodesHay = stdCodes.length ? stdCodes.join(' ') : '';
+    const subStr = isHStd
+      ? [s.stdArea ? 'Normy CE · ' + s.stdArea : 'Normy CE · rozp. 1025/2012', s.proc ? 'akt bazowy: ' + s.proc : (s.base && s.base !== '32012R1025' ? actHuman(s.base) : '')].filter(Boolean).join(' · ')
+      : [s.k === 'del' ? (isRts ? 'Art. 290 TFUE · RTS (ESA)' : 'Art. 290 TFUE') : (isIts ? 'Art. 291 TFUE · ITS (ESA)' : (isCouncilImpl ? 'Art. 291 ust. 2 TFUE · Rada UE' : 'Art. 291 TFUE')), s.proc ? 'akt bazowy: ' + s.proc : (s.bCode || s.base || '')].filter(Boolean).join(' · ');
     ALL.push({
       uid: 'sec:' + sid,
       kind: 'sec',
@@ -1579,7 +1605,7 @@ window.__BOOT_APP__ = function () {
       ownActShort: actShortNum(s.c),
       typeLabel: fi.badge,
       typeCls: s.k === 'del' ? 'del' : 'impl',
-      sub: [s.k === 'del' ? (isRts ? 'Art. 290 TFUE · RTS (ESA)' : 'Art. 290 TFUE') : (isIts ? 'Art. 291 TFUE · ITS (ESA)' : (isCouncilImpl ? 'Art. 291 ust. 2 TFUE · Rada UE' : 'Art. 291 TFUE')), s.proc ? 'akt bazowy: ' + s.proc : (s.bCode || s.base || '')].filter(Boolean).join(' · '),
+      sub: subStr,
       title: s.t,
       titleEn: s.te || '',
       date: safeDate,
@@ -1587,6 +1613,10 @@ window.__BOOT_APP__ = function () {
       deadline: nextUpcomingDate([hysOpenObj?.end, s.sEnd, futurePlanDate]),
       stageKey,
       actTypeKey: s.k === 'del' ? 'del' : 'impl',
+      isHarmonisedStd: isHStd,
+      stdArea: s.stdArea || '',
+      stdSectors: Array.isArray(s.stdSectors) ? s.stdSectors : [],
+      stds: stdCodes,
       dg: s.dg || baseEu?.hys?.dg || '',
       stTxt: st.txt,
       stDot: st.dot,
@@ -1595,9 +1625,9 @@ window.__BOOT_APP__ = function () {
       hasHys: !!hysOpenObj,
       hasPl: baseHasPl,
       hasEuPlLink: baseHasPl,
-      hayPl: norm(`${sid} ${s.c} ${s.cc || ''} ${actHuman(s.c)} ${fi.full} ${s.base} ${s.bCode || ''} ${s.proc} ${s.dg || ''} ${s.t} delegowany wykonawczy rady regdel komitologia ${isRts ? 'rts standard techniczny esa eba esma eiopa lamfalussy' : ''} ${isIts ? 'its standard techniczny esa eba esma eiopa lamfalussy' : ''}`),
-      hayEn: norm(`${s.te || ''} ${s.bTitle || ''} ${s.sum || ''} delegated implementing council ${isRts ? 'rts technical standards esa eba esma eiopa' : ''} ${isIts ? 'its technical standards esa eba esma eiopa' : ''}`),
-      isNoise: isIndividualNoise(`${s.t} ${s.te || ''} ${s.bTitle || ''}`, s.c || sid),
+      hayPl: norm(`${sid} ${s.c} ${s.cc || ''} ${actHuman(s.c)} ${fi.full} ${s.base} ${s.bCode || ''} ${s.proc} ${s.dg || ''} ${s.t} delegowany wykonawczy rady regdel komitologia ${isRts ? 'rts standard techniczny esa eba esma eiopa lamfalussy' : ''} ${isIts ? 'its standard techniczny esa eba esma eiopa lamfalussy' : ''} ${isHStd ? 'normy zharmonizowane norma zharmonizowana ce cen cenelec etsi 1025/2012 domniemanie zgodnosci ' + (s.stdArea || '') + ' ' + stdCodesHay : ''}`),
+      hayEn: norm(`${s.te || ''} ${s.bTitle || ''} ${s.sum || ''} delegated implementing council ${isRts ? 'rts technical standards esa eba esma eiopa' : ''} ${isIts ? 'its technical standards esa eba esma eiopa' : ''} ${isHStd ? 'harmonised standards harmonized standard ce presumption of conformity ' + stdCodesHay : ''}`),
+      isNoise: isHStd ? false : isIndividualNoise(`${s.t} ${s.te || ''} ${s.bTitle || ''}`, s.c || sid),
       raw: s,
     });
   }
@@ -3202,6 +3232,7 @@ window.__BOOT_APP__ = function () {
     const actType = opts.actType || '';
     if (skipField !== 'actType' && actType) {
       if (actType === 'eu_pl') { if (!it.hasEuPlLink) return false; }
+      else if (actType === 'hstd') { if (!it.isHarmonisedStd) return false; }
       else if (it.actTypeKey !== actType) return false;
     }
     const year = opts.year || '';
@@ -3227,7 +3258,7 @@ window.__BOOT_APP__ = function () {
       scope: { all: 0, eu_all: 0, eu: 0, sec: 0, pl_all: 0, wp: 0, sejm: 0, eu_pl: 0, ref: 0 },
       scopeBase: { all: 0, eu_all: 0, eu: 0, sec: 0, pl_all: 0, wp: 0, sejm: 0, eu_pl: 0, ref: 0 },
       stage: { '': 0, open: 0, hot: 0, consult: 0, vacatio: 0, eu_work: 0, eu_trilogue: 0, sec_work: 0, pl_gov: 0, pl_sejm: 0, pl_senat: 0, pl_prez: 0, published: 0, late: 0, stopped: 0 },
-      actType: { '': 0, dir: 0, reg: 0, dec: 0, del: 0, impl: 0, guidance: 0, pl_bill: 0, pl_reg: 0, pl_other: 0 },
+      actType: { '': 0, dir: 0, reg: 0, dec: 0, del: 0, impl: 0, hstd: 0, guidance: 0, pl_bill: 0, pl_reg: 0, pl_other: 0 },
       year: { '': 0, '2026': 0, '2025': 0, '2024': 0, '2020-2023': 0, ongoing: 0 },
     };
     const incScope = (bag, it) => {
@@ -3268,6 +3299,7 @@ window.__BOOT_APP__ = function () {
       if (matchesSearchFacets(it, state, 'actType')) {
         counts.actType['']++;
         if (it.actTypeKey) counts.actType[it.actTypeKey] = (counts.actType[it.actTypeKey] || 0) + 1;
+        if (it.isHarmonisedStd) counts.actType.hstd++;
       }
       if (matchesSearchFacets(it, state, 'year')) {
         counts.year['']++;
@@ -3393,6 +3425,9 @@ window.__BOOT_APP__ = function () {
         score += 145;
       } else if (nqCompact.length >= 3 && (it.nCode.startsWith(nq) || it.nCodeCompact.startsWith(nqCompact))) {
         score += 155;
+      }
+      if (it.isHarmonisedStd && it.stds?.length && nq.length >= 4 && it.stds.some(sc => norm(sc).includes(nq))) {
+        score += 190;
       }
 
       // Concept & primary foundational act boost (+130 top concept primary, +90 any matched concept primary)
@@ -4665,7 +4700,8 @@ window.__BOOT_APP__ = function () {
           const showEnSub = !!(it.titleEn && it.titleEn.trim() !== it.title.trim() && (matchedEn || searchState.scope === 'sec'));
           const titleHtml = terms.length ? highlightMatch(it.title, terms) : esc(it.title);
           const codeHtml = terms.length ? highlightMatch(it.code, terms) : esc(it.code);
-          const snipHtml = terms.length && !showEnSub ? buildMatchSnippet(it, terms, 145) : '';
+          const stdPillsHtml = it.isHarmonisedStd && it.stds?.length ? renderStdPillsHtml(it.stds, it.raw?.stdTotal, terms, 4) : '';
+          const snipHtml = terms.length && !showEnSub && !stdPillsHtml ? buildMatchSnippet(it, terms, 145) : '';
           const watched = isWatched(it.uid);
           return `<a class="rrow" href="${esc(it.href)}" ${it.ext ? 'target="_blank" rel="noopener"' : ''}>
           <div class="rtype-col">
@@ -4675,6 +4711,7 @@ window.__BOOT_APP__ = function () {
           <div class="rrow-main">
             <div class="rrow-title">${titleHtml}</div>
             ${showEnSub ? `<div class="rrow-en">EN: ${terms.length ? highlightMatch(it.titleEn, terms) : esc(it.titleEn)}</div>` : ''}
+            ${stdPillsHtml}
             ${snipHtml ? `<div class="rrow-snip">${snipHtml}</div>` : ''}
             <div class="rrow-meta">
               <span class="rrow-src ${itemSourceCls(it)}">${esc(itemSourceLabel(it, false))}</span>
@@ -4882,6 +4919,7 @@ window.__BOOT_APP__ = function () {
                   <option value="dec" ${searchState.actType === 'dec' ? 'selected' : ''}>Decyzje i inne akty UE</option>
                   <option value="del" ${searchState.actType === 'del' ? 'selected' : ''}>Rozporządzenia i akty delegowane (art. 290)</option>
                   <option value="impl" ${searchState.actType === 'impl' ? 'selected' : ''}>Rozporządzenia i decyzje wykonawcze (art. 291)</option>
+                  <option value="hstd" ${searchState.actType === 'hstd' ? 'selected' : ''}>Normy zharmonizowane UE (CE / EN)</option>
                   <option value="guidance" ${searchState.actType === 'guidance' ? 'selected' : ''}>Wytyczne agencji UE</option>
                 </optgroup>
                 <optgroup label="Prawo polskie">
@@ -6186,8 +6224,38 @@ window.__BOOT_APP__ = function () {
       return { links: [] };
     })();
 
+    const isHStd = !!s.isHarmonisedStd;
+    const hStdCodes = Array.isArray(s.stds) ? s.stds : [];
+    const hStdTotal = Math.max(hStdCodes.length, Number(s.stdTotal) || 0);
+    if (isHStd && hStdCodes.length > 0) {
+      setTimeout(() => {
+        const gridEl = $('#act-std-grid');
+        const filterInp = $('#act-std-filter');
+        const toggleBtn = $('#act-std-more');
+        const cntEl = $('#act-std-cnt');
+        if (!gridEl) return;
+        let showAll = hStdCodes.length <= 24;
+        const paint = () => {
+          const q = (filterInp?.value || '').trim();
+          const nq = norm(q);
+          const matched = nq ? hStdCodes.filter(c => norm(c).includes(nq)) : hStdCodes;
+          const visible = (nq || showAll) ? matched : matched.slice(0, 24);
+          gridEl.innerHTML = visible.length
+            ? visible.map(c => `<span class="std-pill">${q ? highlightMatch(c, q.split(/\s+/).filter(Boolean)) : esc(c)}</span>`).join('')
+            : '<span class="xs muted">Brak sygnatur pasujących do filtra.</span>';
+          if (cntEl) cntEl.textContent = nq ? `${matched.length} z ${hStdTotal}` : `${hStdTotal}`;
+          if (toggleBtn) {
+            toggleBtn.classList.toggle('hide', !!nq || matched.length <= 24);
+            toggleBtn.textContent = showAll ? 'Zwiń listę ↑' : `Pokaż wszystkie (${matched.length}) ↓`;
+          }
+        };
+        if (filterInp) filterInp.addEventListener('input', paint);
+        if (toggleBtn) toggleBtn.addEventListener('click', () => { showAll = !showAll; paint(); });
+      }, 0);
+    }
+
     return `<div class="view"><div class="ed-wrap">
-      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: 'Akty Poziomu 2', href: '#/projekty?scope=sec' }, { label: docIdPart }])}
+      ${renderBreadcrumbs([{ label: 'Start', href: '#/' }, { label: isHStd ? 'Normy zharmonizowane UE' : 'Akty Poziomu 2', href: isHStd ? '#/projekty?type=hstd' : '#/projekty?scope=sec' }, { label: docIdPart }])}
       <div class="ed-stack">
         <section class="ed-hero">
           <div class="doc-top-bar" style="margin-top:0">
@@ -6204,17 +6272,19 @@ window.__BOOT_APP__ = function () {
               {
                 k: 'Forma i podstawa',
                 v: fi.full,
-                s: isRts ? 'art. 290 TFUE · standard RTS (ESA)' : (isIts ? 'art. 291 TFUE · standard ITS (ESA)' : (isDel ? 'art. 290 TFUE · sprzeciw PE i Rady' : (isCouncilImpl ? 'art. 291 ust. 2 TFUE · Rada UE' : (isRpsAct ? 'art. 5a RPS · komitologia' : 'art. 291 TFUE · komitet 27 państw')))),
+                s: isHStd ? 'art. 10 ust. 6 rozp. (UE) 1025/2012 · normy CE' : (isRts ? 'art. 290 TFUE · standard RTS (ESA)' : (isIts ? 'art. 291 TFUE · standard ITS (ESA)' : (isDel ? 'art. 290 TFUE · sprzeciw PE i Rady' : (isCouncilImpl ? 'art. 291 ust. 2 TFUE · Rada UE' : (isRpsAct ? 'art. 5a RPS · komitologia' : 'art. 291 TFUE · komitet 27 państw'))))),
               },
               {
-                k: isDel || isRts ? 'Kontrola PE i Rady' : (isCouncilImpl ? 'Organ przyjmujący' : 'Komitet / organ'),
-                v: isDel || isRts ? (s.sc || '2 mies.') : (isCouncilImpl ? 'Rada Unii Europejskiej' : (isIts ? 'ESA (EBA/ESMA/EIOPA)' : (s.cm ? 'Komitet ' + s.cm : 'Komitet komitologiczny'))),
-                sHtml: isDel && s.eg ? `<a href="${esc(egUrl)}" target="_blank" rel="noopener">Grupa ekspertów ${esc(s.eg)} ↗</a>` : (s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener">Rejestr Komitologii ↗</a>` : esc(isCouncilImpl ? 'WPZiB / uprawnienia Rady' : 'rozp. (UE) 182/2011')),
+                k: isHStd ? 'Obszar / domniemanie CE' : (isDel || isRts ? 'Kontrola PE i Rady' : (isCouncilImpl ? 'Organ przyjmujący' : 'Komitet / organ')),
+                v: isHStd ? (s.stdArea || 'Normy zharmonizowane CE') : (isDel || isRts ? (s.sc || '2 mies.') : (isCouncilImpl ? 'Rada Unii Europejskiej' : (isIts ? 'ESA (EBA/ESMA/EIOPA)' : (s.cm ? 'Komitet ' + s.cm : 'Komitet komitologiczny')))),
+                sHtml: isHStd
+                  ? esc(hStdTotal ? `${plPlural(hStdTotal, 'norma EN/ISO/IEC', 'normy EN/ISO/IEC', 'norm EN/ISO/IEC')} w Dz.Urz. UE` : 'Wykaz odniesień w Dz.Urz. UE')
+                  : (isDel && s.eg ? `<a href="${esc(egUrl)}" target="_blank" rel="noopener">Grupa ekspertów ${esc(s.eg)} ↗</a>` : (s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener">Rejestr Komitologii ↗</a>` : esc(isCouncilImpl ? 'WPZiB / uprawnienia Rady' : 'rozp. (UE) 182/2011'))),
               },
               {
                 k: 'Akt podstawowy',
                 v: isCouncilImpl ? 'Rada UE' : (s.dg ? dgName(s.dg) : 'Komisja Europejska'),
-                sHtml: parentEu ? `<a href="#/eu/${encodeURIComponent(parentEu.id)}">Procedura ${esc(parentEu.id)} →</a>` : (baseCelexUrl ? `<a href="${esc(baseCelexUrl)}" target="_blank" rel="noopener">Akt bazowy ${esc(s.base)} ↗</a>` : esc(s.bCode || s.base || 'Akt podstawowy UE')),
+                sHtml: parentEu ? `<a href="#/eu/${encodeURIComponent(parentEu.id)}">Procedura ${esc(parentEu.id)} →</a>` : (baseCelexUrl ? `<a href="${esc(baseCelexUrl)}" target="_blank" rel="noopener">${esc(actHuman(s.base) || s.base)} ↗</a>` : esc(s.bCode || s.base || 'Akt podstawowy UE')),
               },
             ],
           })}
@@ -6224,9 +6294,23 @@ window.__BOOT_APP__ = function () {
         ${renderPathSection({
           title: 'Ścieżka legislacyjna',
           regBarHtml: secRegBarHtml,
-          tracks: [{ title: trackTitle, note: isDel ? 'Rejestr RegDel KE' : (isCouncilImpl ? 'EUR-Lex' : 'Komitologia / EUR-Lex'), provHtml: renderProvenancePill('verified', 'single'), eu: true, steps }],
-          footHtml: `<span><b>Zasada trybu:</b> ${esc(legalNote)}</span>`,
+          tracks: [{ title: trackTitle, note: isDel ? 'Rejestr RegDel KE' : (isCouncilImpl || isHStd ? 'EUR-Lex' : 'Komitologia / EUR-Lex'), provHtml: renderProvenancePill('verified', 'single'), eu: true, steps }],
+          footHtml: `<span><b>Zasada trybu:</b> ${esc(isHStd ? 'Decyzja wykonawcza Komisji Europejskiej wydana na podstawie art. 10 ust. 6 rozporządzenia (UE) nr 1025/2012 w sprawie normalizacji europejskiej. Publikacja odniesienia do normy zharmonizowanej w Dzienniku Urzędowym UE nadaje producentowi domniemanie zgodności z wymaganiami zasadniczymi (CE); wycofanie odniesienia znosi to domniemanie od wskazanej daty.' : legalNote)}</span>`,
         })}
+
+        ${isHStd ? `<section class="ed-sec" id="sec-stds">
+          <div class="ed-sec-head">
+            <div class="ed-sec-title"><h2>Wykaz norm zharmonizowanych (CE / EN)</h2></div>
+            <span class="mono xs muted" id="act-std-cnt">${hStdTotal ? plPlural(hStdTotal, 'norma', 'normy', 'norm') : 'Dz.Urz. UE'}</span>
+          </div>
+          ${hStdCodes.length ? `
+            ${hStdCodes.length > 12 ? `<div class="std-filter-bar"><input type="search" id="act-std-filter" class="field-input" placeholder="Filtruj sygnaturę normy (np. EN 18031, ISO 13849, 301 489)…"></div>` : ''}
+            <div class="std-grid" id="act-std-grid">${hStdCodes.slice(0, 24).map(c => `<span class="std-pill">${esc(c)}</span>`).join('')}</div>
+            ${hStdCodes.length > 24 ? `<div class="mt-2"><button type="button" class="btn sm" id="act-std-more">Pokaż wszystkie (${hStdCodes.length}) ↓</button></div>` : ''}
+            ${hStdTotal > hStdCodes.length ? `<div class="xs muted mt-2">Wykaz obejmuje pierwsze ${hStdCodes.length} z ${hStdTotal} sygnatur; pełną tabelę i daty wycofania zawiera tekst decyzji w EUR-Lex.</div>` : ''}
+          ` : `<p class="small muted" style="margin:0">Szczegółowy wykaz i załącznik z datami wycofania odniesień znajdują się w opublikowanym tekście decyzji w Dzienniku Urzędowym UE powyżej.</p>`}
+          <p class="std-legal-note">Wykaz urzędowy sygnatur wyodrębniony z Dziennika Urzędowego UE (rozp. 1025/2012). Pełne treści norm technicznych chronione są prawem autorskim i dystrybuowane przez PKN oraz CEN/CENELEC/ETSI.</p>
+        </section>` : ''}
 
         <section class="ed-sec">
           <div class="ed-sec-head">
@@ -6235,7 +6319,7 @@ window.__BOOT_APP__ = function () {
           <div class="ed-prose">
             ${s.sum
               ? renderDescription(s.sum, regUrl || eurlexUrl, regUrl ? 'Pełna karta w RegDel' : 'Tekst w EUR-Lex')
-              : renderDescription(`${isRts ? 'Regulacyjny standard techniczny (RTS) opracowany przez europejski urząd nadzoru (EBA/EIOPA/ESMA) i przyjęty przez KE jako akt delegowany.' : (isIts ? 'Wykonawczy standard techniczny (ITS) przyjęty przez KE bez procedury komitologicznej (art. 15 rozp. ESA).' : (isDel ? 'Akt delegowany Komisji Europejskiej wydawany na podstawie upoważnienia w akcie podstawowym (art. 290 TFUE).' : (isCouncilImpl ? 'Akt wykonawczy Rady UE przyjmowany bezpośrednio przez Radę (art. 291 ust. 2 TFUE).' : 'Akt wykonawczy Komisji Europejskiej procedowany w trybie komitologii (rozp. 182/2011).')))} ${s.bTitle ? 'Akt podstawowy: ' + s.bTitle + '.' : ''}`, regUrl || s.u || eurlexUrl, regUrl ? 'Otwórz w RegDel' : (s.u ? 'Otwórz w Rejestrze Komitologii' : 'Otwórz w EUR-Lex'))}
+              : renderDescription(`${isHStd ? 'Decyzja wykonawcza Komisji Europejskiej publikująca lub aktualizująca odniesienia do norm zharmonizowanych (EN / ISO / IEC) w Dzienniku Urzędowym UE na podstawie rozporządzenia (UE) nr 1025/2012.' : (isRts ? 'Regulacyjny standard techniczny (RTS) opracowany przez europejski urząd nadzoru (EBA/EIOPA/ESMA) i przyjęty przez KE jako akt delegowany.' : (isIts ? 'Wykonawczy standard techniczny (ITS) przyjęty przez KE bez procedury komitologicznej (art. 15 rozp. ESA).' : (isDel ? 'Akt delegowany Komisji Europejskiej wydawany na podstawie upoważnienia w akcie podstawowym (art. 290 TFUE).' : (isCouncilImpl ? 'Akt wykonawczy Rady UE przyjmowany bezpośrednio przez Radę (art. 291 ust. 2 TFUE).' : 'Akt wykonawczy Komisji Europejskiej procedowany w trybie komitologii (rozp. 182/2011).'))))} ${s.bTitle ? 'Akt podstawowy: ' + s.bTitle + '.' : ''}`, regUrl || s.u || eurlexUrl, regUrl ? 'Otwórz w RegDel' : (s.u ? 'Otwórz w Rejestrze Komitologii' : 'Otwórz w EUR-Lex'))}
           </div>
           ${parentEu ? `<div class="doc-list mt-2"><a class="doc-item" href="#/eu/${encodeURIComponent(parentEu.id)}">
             <div><div class="doc-item-t doc-item-head"><b style="color:var(--brand)">Akt podstawowy: ${esc(parentEu.id)}</b>${parentEu.act ? ' · ' + esc(parentEu.act) : ''} ${renderProvenancePill('verified', 'single')}</div><div class="doc-item-m">${esc(trunc(parentEu.t, 110))}</div></div>
@@ -8713,7 +8797,12 @@ window.__BOOT_APP__ = function () {
       return !seenDl.has(k) && seenDl.add(k);
     }).sort((a, b) => a.d.localeCompare(b.d));
 
-    const out = { cfg, items, euTech, plBills, ministerial, guidance, signals, changelog, deadlines, openCons };
+    const harmonisedStds = ALL
+      .filter(it => it.isHarmonisedStd && Array.isArray(it.stdSectors) && it.stdSectors.includes(cfg.slug))
+      .map(it => ({ ...it, title: cleanWorkTitle(it.title) }))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    const out = { cfg, items, euTech, plBills, ministerial, guidance, signals, changelog, deadlines, openCons, harmonisedStds };
     radarDataCache.set(cfg.slug, out);
     return out;
   }
@@ -8739,16 +8828,20 @@ window.__BOOT_APP__ = function () {
 
   function vRadar(slugRaw, qStr) {
     const slug = RADAR_DEFS[slugRaw] ? slugRaw : 'przemysl';
-    const openSigId = new URLSearchParams(qStr || '').get('sig') || '';
+    const qsParams = new URLSearchParams(qStr || '');
+    const openSigId = qsParams.get('sig') || '';
     const rd = getRadarData(slug);
-    const { cfg, euTech, plBills, ministerial, guidance, signals, changelog, deadlines } = rd;
+    const { cfg, euTech, plBills, ministerial, guidance, signals, changelog, deadlines, harmonisedStds = [] } = rd;
     const isCyber = slug === 'cyber';
+    const hasStdsTab = harmonisedStds.length > 0;
     let activeTag = 'all';
-    let activeTab = 'changes';
-    const daysByTab = { changes: 90, eu: 0, pl: 0 };
+    const initTabParam = (qsParams.get('tab') || '').toLowerCase();
+    let activeTab = (initTabParam === 'normy' && hasStdsTab) ? 'stds' : (['changes', 'eu', 'pl'].includes(initTabParam) ? initTabParam : 'changes');
+    const daysByTab = { changes: 90, eu: 0, pl: 0, stds: 0 };
     let showNoise = false;
     let openOnly = false;
-    const limits = { changes: 12, eu: 12, pl: 12, min: 10 };
+    let stdQuery = '';
+    const limits = { changes: 12, eu: 12, pl: 12, min: 10, stds: 12 };
 
     window.__radarPreset = cfg.presetUids;
     window.__radarJump = id => {
@@ -8814,7 +8907,16 @@ window.__BOOT_APP__ = function () {
         .filter(m => withinDays(m.d, daysByTab.pl))
         .filter(m => !openOnly || m.kind !== 'ordinance');
 
-      return { sigScoped, dlScoped, chVis, chNoiseCount, euVis, euNoiseCount, guidVis, plVis, minVis };
+      const stdTagBase = activeTag === 'all'
+        ? harmonisedStds
+        : filterTag(harmonisedStds, x => [x.stdArea], x => `${x.stdArea} ${x.code} ${x.title} ${x.raw?.base || ''} ${(x.stds || []).join(' ')}`);
+      const stdScoped = stdTagBase.length ? stdTagBase : (activeTag === 'all' ? harmonisedStds : []);
+      const stdTerms = norm(stdQuery).split(/\s+/).filter(Boolean);
+      const stdVis = stdScoped
+        .filter(x => withinDays(x.date, daysByTab.stds))
+        .filter(x => !stdTerms.length || stdTerms.every(t => x.hayPl.includes(t) || x.hayEn.includes(t)));
+
+      return { sigScoped, dlScoped, chVis, chNoiseCount, euVis, euNoiseCount, guidVis, plVis, minVis, stdVis };
     }
 
     function buildSignalsHtml(sc) {
@@ -8907,9 +9009,11 @@ window.__BOOT_APP__ = function () {
             ${shownActs.map(it => {
               const revN = it.raw?.revs?.length || 0;
               const annN = it.raw?.annexes?.length || 0;
+              const stdPills = it.isHarmonisedStd && it.stds?.length ? renderStdPillsHtml(it.stds, it.raw?.stdTotal, [], 4) : '';
               return `<div class="lrow">
                 <div class="lrow-main">
                   <a class="lrow-title" href="${it.href}" title="${esc(it.title)}">${esc(it.title)}</a>
+                  ${stdPills}
                   <div class="lrow-meta">
                     ${renderTagsHtml(it.rTags || [it.rTag], isCyber ? 'eu' : '')}
                     <span class="mono">${esc(it.code)}</span>
@@ -8935,6 +9039,21 @@ window.__BOOT_APP__ = function () {
             <div class="lrow-act"><a class="btn sm" href="${esc(g.u)}" target="_blank" rel="noopener">Otwórz ${ICO_EXT}</a></div>
           </div>`).join('')}</div>
         </div>` : ''}`;
+      }
+
+      if (activeTab === 'stds') {
+        const curD = daysByTab.stds;
+        const stdRowsHtml = buildStdListHtml(sc);
+        const totalCodes = sc.stdVis.reduce((sum, x) => sum + Math.max(x.stds?.length || 0, Number(x.raw?.stdTotal) || 0), 0);
+        const cntTxt = `${plPlural(sc.stdVis.length, 'decyzja', 'decyzje', 'decyzji')}${totalCodes ? ` · ${totalCodes.toLocaleString('pl-PL')} norm` : ''}`;
+        return `${renderPeriodSubbar(curD, cntTxt, {})}
+        <div class="std-filter-bar radar-std-bar">
+          <input type="search" id="radar-std-q" class="field-input" value="${esc(stdQuery)}" placeholder="${isCyber ? 'Filtruj normę lub obszar: EN 18031, EN 18286, AI Act, RED, 301 489…' : 'Filtruj normę lub obszar: ISO 13849, EN 18060, maszyny, baterie, ATEX, LVD…'}">
+          <button type="button" id="radar-std-clr" class="btn sm ${stdQuery.trim() ? '' : 'hide'}">Wyczyść</button>
+          <a class="btn sm" href="#/projekty?type=hstd">Wszystkie normy UE →</a>
+        </div>
+        <div id="radar-std-list">${stdRowsHtml}</div>
+        <p class="std-legal-note">Wykaz urzędowy sygnatur z Dziennika Urzędowego UE (art. 10 ust. 6 rozp. 1025/2012). Pełne treści norm technicznych chronione są prawem autorskim i dystrybuowane przez PKN oraz CEN/CENELEC/ETSI.</p>`;
       }
 
       const shownBills = sc.plVis.slice(0, limits.pl);
@@ -8989,24 +9108,35 @@ window.__BOOT_APP__ = function () {
       </div>`;
     }
 
-    function bindBodyControls() {
-      $$('#radar-body [data-days]').forEach(b => b.addEventListener('click', () => {
-        daysByTab[activeTab] = Number(b.dataset.days);
-        limits.changes = 12; limits.eu = 12; limits.pl = 12; limits.min = 10;
-        renderDynamic();
-      }));
-      const nt = $('#radar-noise-toggle');
-      if (nt) nt.addEventListener('change', () => {
-        showNoise = nt.checked;
-        limits.changes = 12; limits.eu = 12;
-        renderDynamic();
-      });
-      const ot = $('#radar-open-toggle');
-      if (ot) ot.addEventListener('change', () => {
-        openOnly = ot.checked;
-        limits.eu = 12; limits.pl = 12; limits.min = 10;
-        renderDynamic();
-      });
+    function buildStdListHtml(sc) {
+      const shownStds = sc.stdVis.slice(0, limits.stds);
+      const terms = stdQuery.trim() ? stdQuery.trim().split(/\s+/).filter(Boolean) : [];
+      if (!shownStds.length) {
+        return `<div class="box subtle small muted">Brak decyzji ws. norm zharmonizowanych dla bieżącego filtra.${activeTag !== 'all' ? ' Kliknij „Wszystkie” powyżej, aby zobaczyć pełny wykaz norm sektora.' : ''}</div>`;
+      }
+      return `<div class="list-panel">
+        ${shownStds.map(it => {
+          const titleHtml = terms.length ? highlightMatch(it.title, terms) : esc(it.title);
+          const pillsHtml = renderStdPillsHtml(it.stds, it.raw?.stdTotal, terms, 4);
+          return `<div class="lrow">
+            <div class="lrow-main">
+              <a class="lrow-title" href="${it.href}" title="${esc(it.title)}">${titleHtml}</a>
+              ${pillsHtml}
+              <div class="lrow-meta">
+                ${it.stdArea ? `<span class="ltag ${isCyber ? 'eu' : ''}">${esc(it.stdArea)}</span>` : ''}
+                <span class="mono">${esc(it.code)}</span>
+                ${it.date ? `<span>·</span><span class="mono">${fmt(it.date)}</span>` : ''}
+                <span>·</span><span>Decyzja wykonawcza KE</span>
+              </div>
+            </div>
+            <div class="lrow-act"><button type="button" class="btn sm ${isWatched(it.uid) ? 'dark' : ''}" data-w="${esc(it.uid)}" onclick="window.__toggleWatch('${esc(it.uid)}')">${isWatched(it.uid) ? 'Obserwujesz ✓' : 'Obserwuj'}</button></div>
+          </div>`;
+        }).join('')}
+        ${sc.stdVis.length > shownStds.length ? `<button type="button" class="list-foot-btn" data-more="stds">Pokaż więcej decyzji (wyświetlono ${shownStds.length} z ${sc.stdVis.length})</button>` : ''}
+      </div>`;
+    }
+
+    function bindMoreButtons() {
       const radarAreaLbl = ({ przemysl: 'Przemysł & Produkt', cyber: 'Cyber & AI', esg: 'ESG & Energia', finanse: 'Finanse' })[cfg.slug] || 'Cały serwis';
       $$('#radar-body [data-more]').forEach(b => b.addEventListener('click', () => {
         const key = b.dataset.more || 'changes';
@@ -9026,6 +9156,49 @@ window.__BOOT_APP__ = function () {
       }));
     }
 
+    function bindBodyControls() {
+      $$('#radar-body [data-days]').forEach(b => b.addEventListener('click', () => {
+        daysByTab[activeTab] = Number(b.dataset.days);
+        limits.changes = 12; limits.eu = 12; limits.pl = 12; limits.min = 10; limits.stds = 12;
+        renderDynamic();
+      }));
+      const nt = $('#radar-noise-toggle');
+      if (nt) nt.addEventListener('change', () => {
+        showNoise = nt.checked;
+        limits.changes = 12; limits.eu = 12;
+        renderDynamic();
+      });
+      const ot = $('#radar-open-toggle');
+      if (ot) ot.addEventListener('change', () => {
+        openOnly = ot.checked;
+        limits.eu = 12; limits.pl = 12; limits.min = 10;
+        renderDynamic();
+      });
+      const sq = $('#radar-std-q');
+      const sqClr = $('#radar-std-clr');
+      const updateStdListOnly = () => {
+        const sc = getScopedState();
+        const host = $('#radar-std-list');
+        if (host) host.innerHTML = buildStdListHtml(sc);
+        const tabStds = $('#radar-tabs [data-tab="stds"]');
+        if (tabStds) tabStds.textContent = `Normy CE (${sc.stdVis.length})`;
+        if (sqClr) sqClr.classList.toggle('hide', !stdQuery.trim());
+        bindMoreButtons();
+      };
+      if (sq) sq.addEventListener('input', () => {
+        stdQuery = sq.value;
+        limits.stds = 12;
+        updateStdListOnly();
+      });
+      if (sqClr) sqClr.addEventListener('click', () => {
+        stdQuery = '';
+        limits.stds = 12;
+        if (sq) { sq.value = ''; sq.focus(); }
+        updateStdListOnly();
+      });
+      bindMoreButtons();
+    }
+
     function renderDynamic() {
       const sc = getScopedState();
       const sigHost = $('#radar-signals');
@@ -9040,9 +9213,11 @@ window.__BOOT_APP__ = function () {
       const tabCh = $('#radar-tabs [data-tab="changes"]');
       const tabEu = $('#radar-tabs [data-tab="eu"]');
       const tabPl = $('#radar-tabs [data-tab="pl"]');
+      const tabStds = $('#radar-tabs [data-tab="stds"]');
       if (tabCh) tabCh.textContent = `Zmiany (${sc.chVis.length})`;
       if (tabEu) tabEu.textContent = `UE (${sc.euVis.length + sc.guidVis.length})`;
       if (tabPl) tabPl.textContent = `Polska (${sc.plVis.length + sc.minVis.length})`;
+      if (tabStds) tabStds.textContent = `Normy CE (${sc.stdVis.length})`;
 
       bindBodyControls();
     }
@@ -9050,7 +9225,7 @@ window.__BOOT_APP__ = function () {
     setTimeout(() => {
       $$('#radar-pills .rpill').forEach(b => b.addEventListener('click', () => {
         activeTag = b.dataset.tag;
-        limits.changes = 12; limits.eu = 12; limits.pl = 12; limits.min = 10;
+        limits.changes = 12; limits.eu = 12; limits.pl = 12; limits.min = 10; limits.stds = 12;
         $$('#radar-pills .rpill').forEach(x => x.classList.toggle('on', x.dataset.tag === activeTag));
         renderDynamic();
       }));
@@ -9121,9 +9296,10 @@ window.__BOOT_APP__ = function () {
           <div class="ed-sec-head">
             <div class="ed-sec-title"><h2>Przepisy</h2></div>
             <div class="seg-group" id="radar-tabs" role="tablist" aria-label="Widok przepisów">
-              <button type="button" class="seg-btn on" data-tab="changes">Zmiany (${initSc.chVis.length})</button>
-              <button type="button" class="seg-btn" data-tab="eu">UE (${initSc.euVis.length + initSc.guidVis.length})</button>
-              <button type="button" class="seg-btn" data-tab="pl">Polska (${initSc.plVis.length + initSc.minVis.length})</button>
+              <button type="button" class="seg-btn ${activeTab === 'changes' ? 'on' : ''}" data-tab="changes">Zmiany (${initSc.chVis.length})</button>
+              <button type="button" class="seg-btn ${activeTab === 'eu' ? 'on' : ''}" data-tab="eu">UE (${initSc.euVis.length + initSc.guidVis.length})</button>
+              <button type="button" class="seg-btn ${activeTab === 'pl' ? 'on' : ''}" data-tab="pl">Polska (${initSc.plVis.length + initSc.minVis.length})</button>
+              ${hasStdsTab ? `<button type="button" class="seg-btn ${activeTab === 'stds' ? 'on' : ''}" data-tab="stds">Normy CE (${initSc.stdVis.length})</button>` : ''}
             </div>
           </div>
           <div id="radar-body">${buildFeedHtml(initSc)}</div>
