@@ -2241,6 +2241,19 @@ function applyCuratedOverridesAndProvenance(dataset) {
         s.sn = s.sn || {};
         s.sn.prezInfoU = pdfUrl;
       }
+      // Propagate KPRP PDF to co-considered bills sharing the exact same enacted Dz.U. ELI (e.g., 258 <-> 1387, 2007 <-> 2010)
+      const kprpByEli = new Map();
+      for (const s of sjMap.values()) {
+        if (s.eli && /^DU\//i.test(s.eli) && s.sn?.prezInfoU && !kprpByEli.has(s.eli)) {
+          kprpByEli.set(s.eli, s.sn.prezInfoU);
+        }
+      }
+      for (const s of sjMap.values()) {
+        if (s.eli && /^DU\//i.test(s.eli) && !s.sn?.prezInfoU && kprpByEli.has(s.eli)) {
+          s.sn = s.sn || {};
+          s.sn.prezInfoU = kprpByEli.get(s.eli);
+        }
+      }
     } catch {}
   }
   const senatPath = path.join(DATA_DIR, 'senat-links.json');
@@ -2304,6 +2317,10 @@ function applyCuratedOverridesAndProvenance(dataset) {
     if (typeof ov.prezInfoU === 'string' && ov.prezInfoU) {
       s.sn = s.sn || {};
       s.sn.prezInfoU = ov.prezInfoU;
+    }
+    if (typeof ov.tk === 'string' && ov.tk) {
+      s.sn = s.sn || {};
+      s.sn.tk = ov.tk;
     }
   }
 

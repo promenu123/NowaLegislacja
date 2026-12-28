@@ -59,12 +59,14 @@ export function extractKprpPairsFromHtml(html) {
     if (!pdfUrl) continue;
 
     // Extract Sejm print number(s) from Polish wording:
-    // "(nr druku sejmowego 2869)", "(numer druku sejmowego 3120)", "(numer druku 2446)"
+    // "(nr druku sejmowego 2869)", "(nr druku sejmowego 258 i 1387)", "(nr druków sejmowych 2007, 2010)"
     const plain = chunk.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ');
-    const drukMatches = [...plain.matchAll(/(?:nr|numer)\s+druku(?:\s+sejmowego)?\s*(?:nr\s*)?(\d{1,5}(?:-[A-Z])?)/gi)];
-    if (drukMatches.length !== 1) continue; // Require unambiguous 1-to-1 block match!
-    const druk = drukMatches[0][1];
-    if (!found.has(druk)) found.set(druk, pdfUrl);
+    const drukClauses = [...plain.matchAll(/(?:nr|numer(?:y)?)\s+druk(?:u|ów)(?:\s+sejmow(?:ego|ych))?\s*(?:nr\s*)?(\d{1,5}(?:-[A-Z])?(?:\s*(?:,|i|oraz|\/)\s*(?:nr\s*)?\d{1,5}(?:-[A-Z])?)*)/gi)];
+    if (drukClauses.length !== 1) continue; // Require a single unambiguous clause in this block!
+    const nums = [...drukClauses[0][1].matchAll(/\d{1,5}(?:-[A-Z])?/g)].map(x => x[0]);
+    for (const druk of nums) {
+      if (!found.has(druk)) found.set(druk, pdfUrl);
+    }
   }
 
   // Fallback pass for PDFs that embed "druk 2869" directly in the filename (e.g. druk%202869%20Inf...)

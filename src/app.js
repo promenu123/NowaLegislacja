@@ -782,12 +782,12 @@ window.__BOOT_APP__ = function () {
   function prezTextLink(sj, sn, opts) {
     const allowT3 = opts?.allowT3 !== false;
     if (sn?.veto) {
-      const vp = sn.vetoPr ? sejmPrintUrl(sn.vetoPr) : '';
-      return vp ? { url: vp, label: `Weto · Druk ${sn.vetoPr}` } : { url: '', label: '' };
+      const vp = sn.vetoPr ? sejmPrintPdfUrl(sn.vetoPr) : '';
+      return vp ? { url: vp, label: 'Weto (PDF)' } : { url: '', label: '' };
     }
     if (sn?.tk) return { url: '', label: '' };
     if (sn?.prez && sn?.prezInfoU) {
-      return { url: sn.prezInfoU, label: 'Informacja KPRP (PDF)' };
+      return { url: sn.prezInfoU, label: 'KPRP (PDF)' };
     }
     // P0-2: accept ONLY statutory Dz.U. (DU/...) ELIs — never Monitor Polski (MP/...)!
     if (sj?.eli && /^DU\//i.test(sj.eli)) return { url: dzuPdfUrl(sj.eli), label: 'Tekst (PDF)' };
@@ -959,17 +959,62 @@ window.__BOOT_APP__ = function () {
     return /implementing technical standards|wykonawczych standardów technicznych/i.test(`${s.t || ''} ${s.te || ''}`);
   }
   function secActFormInfo(s) {
-    const c = String(s?.c || '');
-    const txt = `${s?.t || ''} ${s?.te || ''}`;
+    const c = String(s?.c || '').trim();
+    const tPl = String(s?.t || '').trim();
+    const tEn = String(s?.te || '').trim();
     const isDel = s?.k === 'del';
     const isComit = !!s?.isComit;
     const isCouncilImpl = !isDel && !isComit && isCouncilImplAct(s);
     const isRps = isComit && comitProcInfo(s).kind === 'rps';
 
     let form = 'act'; // 'reg' | 'dir' | 'dec' | 'act'
-    if (/^3\d{4}R/i.test(c) || /\b(?:delegated|implementing)?\s*regulation\b|\brozporządzeni[aeu]\b/i.test(txt)) form = 'reg';
-    else if (/^3\d{4}L/i.test(c) || /\b(?:delegated|implementing)?\s*directive\b|\bdyrektyw[ayę]\b/i.test(txt)) form = 'dir';
-    else if (/^3\d{4}D/i.test(c) || /\b(?:delegated|implementing)?\s*decision\b|\bdecyzj[aię]\b/i.test(txt)) form = 'dec';
+    // 1. Authoritative CELEX code strictly wins (never combine with title regex via ||!)
+    if (/^3\d{4}R/i.test(c)) form = 'reg';
+    else if (/^3\d{4}L/i.test(c)) form = 'dir';
+    else if (/^3\d{4}D/i.test(c)) form = 'dec';
+    else {
+      // 2. Drafts / RegDel / Comitology without CELEX: check anchored start of title first
+      const mapWord = w => {
+        const lw = String(w || '').toLowerCase();
+        if (lw.startsWith('reg') || lw.startsWith('rozp')) return 'reg';
+        if (lw.startsWith('dir') || lw.startsWith('dyr')) return 'dir';
+        if (lw.startsWith('dec')) return 'dec';
+        return 'act';
+      };
+      const startEnRx = /^(?:["'„”(\[]\s*)?(?:Draft\s+(?:of\s+(?:a\s+)?)?)?(?:Commission|Council)?\s*(?:Delegated|Implementing)?\s*(Regulation|Directive|Decision)\b/i;
+      const startPlRx = /^(?:["'„”(\[]\s*)?(?:Projekt\s*[–—:-]?\s*)?(Rozporządzeni[ae]|Dyrektyw[ay]|Decyzj[ai])\b/i;
+      for (const candidate of [tPl, tEn]) {
+        if (!candidate || form !== 'act') break;
+        const mPl = candidate.match(startPlRx);
+        if (mPl) { form = mapWord(mPl[1]); break; }
+        const mEn = candidate.match(startEnRx);
+        if (mEn) { form = mapWord(mEn[1]); break; }
+      }
+      // 3. Fallback inside title: require explicit institutional/delegated/implementing phrase and pick the EARLIEST match
+      // so cited base acts later in the title ("under Regulation...", "odstępstwa od rozporządzenia...") never override primary form.
+      if (form === 'act') {
+        const phraseRxList = [
+          /\b(?:Commission|Council|Delegated|Implementing)\s+(?:(?:Delegated|Implementing)\s+)?(Regulation|Directive|Decision)\b/gi,
+          /\b(Rozporządzeni[ae]|Dyrektyw[ay]|Decyzj[ai])\s+(?:delegowan\w*|wykonawcz\w*|Komisji|Rady)\b/gi,
+        ];
+        for (const candidate of [tPl, tEn]) {
+          if (!candidate || form !== 'act') break;
+          let bestIdx = Infinity;
+          let bestForm = 'act';
+          for (const rx of phraseRxList) {
+            rx.lastIndex = 0;
+            let m;
+            while ((m = rx.exec(candidate)) !== null) {
+              if (m.index < bestIdx) {
+                bestIdx = m.index;
+                bestForm = mapWord(m[1]);
+              }
+            }
+          }
+          if (bestForm !== 'act') form = bestForm;
+        }
+      }
+    }
 
     if (isComit) {
       if (form === 'dec') return { form, badge: 'Projekt decyzji wyk.', full: 'Projekt decyzji wykonawczej', upper: 'PROJEKT DECYZJI WYKONAWCZEJ KE', shortTag: 'Decyzja wyk.', pubNoun: 'decyzja wykonawcza' };
@@ -6567,13 +6612,16 @@ window.__BOOT_APP__ = function () {
     const b = steps.length;
     const isCode = !!pk.isCode;
     const senWaitMeta = isConstChange ? '60 dni · bezwzgl. większość (art. 235)' : (isBudget ? 'termin 20 dni (art. 223)' : (isUrgent ? 'termin 14 dni (art. 123)' : 'oczekuje'));
-    const prezWaitMeta = isConstChange
-      ? ((sn?.toPrez || senDone) ? 'Podpis 21 dni (bez weta · art. 235)' : 'bez prawa weta (art. 235)')
-      : (isBudget
-        ? ((sn?.toPrez || senDone) ? 'Podpis 7 dni / TK (art. 224)' : 'bez prawa weta (art. 224)')
-        : (isUrgent
-          ? ((sn?.toPrez || senDone) ? 'Podpis 7 dni (tryb pilny · art. 123)' : 'termin 7 dni (art. 123)')
-          : (sn?.toPrez || (senDone && !prezDone) ? 'Czeka na podpis (21 dni)' : 'oczekuje')));
+    const prezWaitOverdue = !!(sn?.toPrez && !prezDone && !vetoDate && !tkPre && diffDays(sn.toPrez, TODAY) > 30);
+    const prezWaitMeta = prezWaitOverdue
+      ? 'W KPRP / możliwy wniosek do TK'
+      : (isConstChange
+        ? ((sn?.toPrez || senDone) ? 'Podpis 21 dni (bez weta · art. 235)' : 'bez prawa weta (art. 235)')
+        : (isBudget
+          ? ((sn?.toPrez || senDone) ? 'Podpis 7 dni / TK (art. 224)' : 'bez prawa weta (art. 224)')
+          : (isUrgent
+            ? ((sn?.toPrez || senDone) ? 'Podpis 7 dni (tryb pilny · art. 123)' : 'termin 7 dni (art. 123)')
+            : (sn?.toPrez || (senDone && !prezDone) ? 'Czeka na podpis (21 dni)' : 'oczekuje'))));
 
     const sejmStepState = stopped ? 'na' : ((pingPong || vetoActive) ? 'amend' : (hasSen || inSen || senDone || x.p ? 'done' : 'cur'));
     let sejmStepUrl = '';
@@ -6630,9 +6678,8 @@ window.__BOOT_APP__ = function () {
 
     const prezStepState = stopped ? 'na' : ((vetoFallen || vetoActive || tkPre) ? 'late' : (prezDone ? 'done' : ((vetoOverridden || (senDone && !prezDone)) ? 'cur' : 'pend')));
     const safePrezUrl = (pLink.url && pLink.url !== printUrl && pLink.url !== senPrintUrl && pLink.url !== sejmStepUrl && pLink.url !== senStepUrl && pLink.url !== dzuPage) ? pLink.url : '';
-    const prezFallbackUrl = (!safePrezUrl && prezStepState === 'cur' && sejmStepUrl !== sejmUrl && senStepUrl !== sejmUrl) ? sejmUrl : '';
-    const finalPrezUrl = (!stopped && (prezDone || sn?.toPrez || vetoDate || tkPre || senDone)) ? (safePrezUrl || prezFallbackUrl) : '';
-    const finalPrezLbl = finalPrezUrl ? (safePrezUrl ? pLink.label : 'Przebieg procesu') : '';
+    const finalPrezUrl = (!stopped && (prezDone || sn?.toPrez || vetoDate || tkPre || senDone)) ? safePrezUrl : '';
+    const finalPrezLbl = finalPrezUrl ? pLink.label : '';
     steps.push({
       idx: b + 3, n: 'Prezydent',
       s: prezStepState,
@@ -6674,10 +6721,12 @@ window.__BOOT_APP__ = function () {
     const pubLoc = isMP ? 'Monitorze Polskim' : 'Dzienniku Ustaw';
     const pubShort = isMP ? 'M.P.' : 'Dz.U.';
     const passedActUrl = sn?.t3 ? sejmPassedActUrl(x.n, sn.t3) : '';
-    const senPrUrl = senateStepLink(sn).url || '';
+    const senStepObj = senateStepLink(sn);
+    const senPrUrl = senStepObj.url || '';
+    const senPrLbl = senStepObj.isSenatSite ? 'Karta i uchwała w Senacie' : 'Uchwała Senatu (PDF)';
     const senRepUrl = sn?.senRepPr ? sejmPrintUrl(sn.senRepPr) : '';
     const repUrl = (sn?.repPr && String(sn.repPr) !== String(x.n)) ? sejmPrintUrl(sn.repPr) : '';
-    const vetoPrUrl = sn?.vetoPr ? sejmPrintUrl(sn.vetoPr) : '';
+    const vetoPrUrl = sn?.vetoPr ? sejmPrintPdfUrl(sn.vetoPr) : '';
     const vetoRepUrl = sn?.vetoRepPr ? sejmPrintUrl(sn.vetoRepPr) : '';
     const senAmended = sejmHasAcceptedSenAmendments(sn, hasDU);
     const senDone = !!(sn?.senDone || sn?.toPrez || sn?.prez || sn?.veto || built.tkPre || hasDU);
@@ -6708,7 +6757,7 @@ window.__BOOT_APP__ = function () {
         date: sn?.veto || '',
         note: built.vetoFallen ? 'Sejm nie odrzucił weta większością 3/5 — ustawa nie wchodzi w życie.' : 'Sejm może odrzucić weto Prezydenta większością 3/5 głosów.',
         links: [
-          vetoPrUrl ? { url: vetoPrUrl, label: `Weto (Druk ${sn.vetoPr})`, primary: true } : null,
+          vetoPrUrl ? { url: vetoPrUrl, label: 'Weto Prezydenta (PDF)', primary: true } : null,
           vetoRepUrl ? { url: vetoRepUrl, label: `Sprawozdanie (Druk ${sn.vetoRepPr})` } : null,
           passedActUrl ? { url: passedActUrl, label: 'Tekst po III czytaniu' } : null,
         ],
@@ -6723,7 +6772,7 @@ window.__BOOT_APP__ = function () {
         note: 'Sejm rozpatruje uchwałę Senatu — tekst końcowy powstanie dopiero po głosowaniu nad poprawkami.',
         links: [
           passedActUrl ? { url: passedActUrl, label: 'Tekst po III czytaniu', primary: true } : null,
-          senPrUrl ? { url: senPrUrl, label: `Poprawki Senatu (Druk ${sn.senPr})` } : null,
+          senPrUrl ? { url: senPrUrl, label: senPrLbl } : null,
           senRepUrl ? { url: senRepUrl, label: `Sprawozdanie komisji (Druk ${sn.senRepPr})` } : null,
         ],
       };
@@ -6731,7 +6780,7 @@ window.__BOOT_APP__ = function () {
     if (pk.isBill && !built.stopped && !inSen && (sn?.toPrez || sn?.prez || senDone) && senAmended) {
       const amendPrintLabel = sn?.senRepPr
         ? `Przyjęte poprawki (Druk ${sn.senRepPr})`
-        : (sn?.senPr ? `Poprawki Senatu (Druk ${sn.senPr})` : '');
+        : (senPrUrl ? senPrLbl : '');
       const amendPrintUrl = senRepUrl || senPrUrl;
       const bothRef = (sn?.senPr && sn?.senRepPr && sn.senPr !== sn.senRepPr)
         ? ` (uchwała Senatu: Druk ${sn.senPr}, sprawozdanie komisji: Druk ${sn.senRepPr})`
@@ -6747,7 +6796,7 @@ window.__BOOT_APP__ = function () {
         links: [
           passedActUrl ? { url: passedActUrl, label: 'Tekst bazowy po III czyt.', primary: true } : null,
           amendPrintUrl ? { url: amendPrintUrl, label: amendPrintLabel } : null,
-          (senPrUrl && senRepUrl && senPrUrl !== senRepUrl) ? { url: senPrUrl, label: `Uchwała Senatu (Druk ${sn.senPr})` } : null,
+          (senPrUrl && senRepUrl && senPrUrl !== senRepUrl) ? { url: senPrUrl, label: senPrLbl } : null,
         ],
       };
     }
@@ -6803,7 +6852,7 @@ window.__BOOT_APP__ = function () {
     const st = sejmStatus(x);
     const initPassedUrl = sn?.t3 ? sejmPassedActUrl(x.n, sn.t3) : '';
     const initSenPrUrl = sn?.senPr ? sejmPrintUrl(sn.senPr) : '';
-    const initVetoPrUrl = sn?.vetoPr ? sejmPrintUrl(sn.vetoPr) : '';
+    const initVetoPrUrl = sn?.vetoPr ? sejmPrintPdfUrl(sn.vetoPr) : '';
     const initVetoRepUrl = sn?.vetoRepPr ? sejmPrintUrl(sn.vetoRepPr) : '';
 
     const { pingPong, vetoActive, vetoFallen, tkPre, stopped: stoppedInit, steps: initSteps } = buildPolishSteps({ x, sn, isGov, pk, ini, linkedWp, sejmUrl });
@@ -6844,9 +6893,13 @@ window.__BOOT_APP__ = function () {
         <div><div class="doc-item-t">Uchwała Senatu w sprawie wyrażenia zgody (${esc(sn.senDu || sn.senEli)})</div><div class="doc-item-m">Oficjalny tekst w Monitorze Polskim · monitorpolski.gov.pl</div></div>
         <span class="doc-ext-tag">Senat M.P. ${ICO_EXT}</span>
       </a>` : ''}
+      ${sn?.prezInfoU ? `<a class="doc-item" href="${esc(sn.prezInfoU)}" target="_blank" rel="noopener">
+        <div><div class="doc-item-t">Informacja KPRP o podpisanej ustawie (PDF)</div><div class="doc-item-m">Oficjalny komunikat Kancelarii Prezydenta RP · prezydent.pl</div></div>
+        <span class="doc-ext-tag">KPRP PDF ${ICO_EXT}</span>
+      </a>` : ''}
       ${initVetoPrUrl ? `<a class="doc-item" href="${esc(initVetoPrUrl)}" target="_blank" rel="noopener">
-        <div><div class="doc-item-t">Wniosek Prezydenta RP o ponowne rozpatrzenie ustawy — weto (Druk nr ${esc(sn.vetoPr)})</div><div class="doc-item-m">Oficjalne uzasadnienie weta Prezydenta · sejm.gov.pl</div></div>
-        <span class="doc-ext-tag">Weto ${ICO_EXT}</span>
+        <div><div class="doc-item-t">Wniosek Prezydenta RP o ponowne rozpatrzenie ustawy — weto (PDF, Druk nr ${esc(sn.vetoPr)})</div><div class="doc-item-m">Bezpośredni dokument PDF uzasadnienia weta Prezydenta · api.sejm.gov.pl</div></div>
+        <span class="doc-ext-tag">Weto PDF ${ICO_EXT}</span>
       </a>` : ''}
       ${initVetoRepUrl ? `<a class="doc-item" href="${esc(initVetoRepUrl)}" target="_blank" rel="noopener">
         <div><div class="doc-item-t">Sprawozdanie komisji Sejmu ws. weta Prezydenta (Druk nr ${esc(sn.vetoRepPr)})</div><div class="doc-item-m">Rekomendacja komisji przed głosowaniem większością 3/5 · sejm.gov.pl</div></div>
@@ -6986,7 +7039,7 @@ window.__BOOT_APP__ = function () {
           toPrez: toPrezD, prez: prezSignD,
           prezInfoU: sn?.prezInfoU || '',
           veto: vetoD, vetoPr, vetoRepPr, vetoRes, vetoResD,
-          tk: tkD, tkPost: tkPostD,
+          tk: tkD || ((!prezSignD && !x.eli && !vetoD) ? (sn?.tk || '') : ''), tkPost: tkPostD,
           gap: (pk.isBill && (x.eli || x.p) && !has3rd) ? 1 : 0,
         };
 
@@ -7057,11 +7110,17 @@ window.__BOOT_APP__ = function () {
               <span class="doc-ext-tag">Senat PDF ${ICO_EXT}</span>
             </a>`);
           }
-          const liveVetoUrl = liveSn.vetoPr ? sejmPrintUrl(liveSn.vetoPr) : '';
+          if (liveSn.prezInfoU) {
+            docItems.push(`<a class="doc-item" href="${esc(liveSn.prezInfoU)}" target="_blank" rel="noopener">
+              <div><div class="doc-item-t">Informacja KPRP o podpisanej ustawie (PDF)</div><div class="doc-item-m">Oficjalny komunikat Kancelarii Prezydenta RP · prezydent.pl</div></div>
+              <span class="doc-ext-tag">KPRP PDF ${ICO_EXT}</span>
+            </a>`);
+          }
+          const liveVetoUrl = liveSn.vetoPr ? sejmPrintPdfUrl(liveSn.vetoPr) : '';
           if (liveVetoUrl) {
             docItems.push(`<a class="doc-item" href="${esc(liveVetoUrl)}" target="_blank" rel="noopener">
-              <div><div class="doc-item-t">Wniosek Prezydenta RP o ponowne rozpatrzenie — weto (Druk nr ${esc(liveSn.vetoPr)})</div><div class="doc-item-m">Oficjalne uzasadnienie weta Prezydenta · sejm.gov.pl</div></div>
-              <span class="doc-ext-tag">Weto ${ICO_EXT}</span>
+              <div><div class="doc-item-t">Wniosek Prezydenta RP o ponowne rozpatrzenie — weto (PDF, Druk nr ${esc(liveSn.vetoPr)})</div><div class="doc-item-m">Bezpośredni dokument PDF uzasadnienia weta Prezydenta · api.sejm.gov.pl</div></div>
+              <span class="doc-ext-tag">Weto PDF ${ICO_EXT}</span>
             </a>`);
           }
           const seenRep = new Set();
@@ -7351,7 +7410,10 @@ window.__BOOT_APP__ = function () {
       // Art. 118–122 Konstytucji RP: Rządowy projekt ustawy (7 etapów: Wykaz RM → Konsultacje i RCL → Przyjęcie przez RM → Sejm → Senat → Prezydent → Dz.U.)
       const wdwNoBill = isWithdrawn && !linkedSj;
       const rmDone = isDone || !!linkedSj;
-      const safeWpPrezUrl = (wpPrezLink.url && wpPrezLink.url !== wpSenPrUrl && wpPrezLink.url !== wpSenActiveUrl && wpPrezLink.url !== wpDzuUrl) ? wpPrezLink.url : '';
+      const wpPrezState = wdwNoBill ? 'na' : ((sn?.veto || wpTkPre) ? 'late' : (sn?.prez || wpSjHasDu ? 'done' : (sn?.toPrez || (wpSenDone && !sn?.prez && !wpSjHasDu) ? 'cur' : 'pend')));
+      const wpPrezCanLink = wpPrezState !== 'pend' && wpPrezState !== 'na';
+      const safeWpPrezUrl = (wpPrezCanLink && wpPrezLink.url && wpPrezLink.url !== wpSenPrUrl && wpPrezLink.url !== wpSenActiveUrl && wpPrezLink.url !== wpDzuUrl) ? wpPrezLink.url : '';
+      const wpPrezOverdue = !!(sn?.toPrez && !sn?.prez && !wpSjHasDu && !sn?.veto && !wpTkPre && diffDays(sn.toPrez, TODAY) > 30);
       const wpPrezSigned = !!(sn?.prez && !sn?.veto && !wpTkPre);
       const wpWaitSejm = !!(!linkedSj && isDone && !wdwNoBill);
       steps = [
@@ -7360,7 +7422,7 @@ window.__BOOT_APP__ = function () {
         { idx: 3, n: 'Przyjęcie przez RM', s: rmDone ? 'done' : (isWithdrawn ? 'na' : 'pend'), meta: rmDone ? 'Przyjęty przez RM' : (isWithdrawn ? 'nie dotyczy' : (x.pl ? 'plan: ' + trunc(x.pl, 18) : 'w pracach RM')), d: linkedSj?.d || parsePlTextDate(x.pl) || '', url: '', linkLabel: '' },
         { idx: 4, n: 'Sejm', s: wdwNoBill ? 'na' : ((pingPong || wpVetoActive) ? 'amend' : (linkedSj ? (linkedSj.p || wpInSen || wpSenDone ? 'done' : 'cur') : (wpWaitSejm ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (wpVetoActive ? 'Weto w Sejmie (3/5)' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała Senatu o odrzuceniu' : 'Poprawki Senatu') : (linkedSj ? `Druk ${linkedSj.n}` : (wpWaitSejm ? 'Skierowany · czeka na druk' : 'oczekuje')))), d: sn?.d3 || linkedSj?.d || '', url: linkedSj ? '#/sejm/' + encodeURIComponent(linkedSj.n) : '', linkLabel: linkedSj ? `Druk ${linkedSj.n}` : '' },
         { idx: 5, n: 'Senat', s: wdwNoBill ? 'na' : (pingPong ? 'sen-back' : (wpSenDone ? 'done' : (wpInSen ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (pingPong ? (/odrzucił/i.test(sn?.senPos || '') ? 'Uchwała o odrzuceniu' : 'Wprowadził poprawki') : (sn?.senBack ? 'Poprawki rozpatrzone' : (/nie wniósł/i.test(sn?.senPos || '') ? 'Bez poprawek' : (wpInSen ? 'W Senacie' : '')))), d: sn?.sen || '', url: wdwNoBill ? '' : (wpSenPrUrl || wpSenActiveUrl), linkLabel: (!wdwNoBill) ? (wpSenPrUrl ? wpSenPrLbl : (wpSenActiveUrl ? 'Tekst w Senacie' : '')) : '', ext: true },
-        { idx: 6, n: 'Prezydent', s: wdwNoBill ? 'na' : ((sn?.veto || wpTkPre) ? 'late' : (sn?.prez || wpSjHasDu ? 'done' : (sn?.toPrez || (wpSenDone && !sn?.prez && !wpSjHasDu) ? 'cur' : 'pend'))), meta: wdwNoBill ? 'nie dotyczy' : (sn?.veto ? (wpVetoFallen ? 'Weto (ustawa upadła)' : 'Weto Prezydenta') : (wpTkPre ? 'Wniosek do TK (prewencyjny)' : (sn?.prez || wpSjHasDu ? 'Podpisana' : (sn?.toPrez || wpSenDone ? 'Czeka na podpis' : '')))), d: sn?.veto || (wpTkPre ? sn.tk : '') || sn?.prez || sn?.toPrez || '', url: wdwNoBill ? '' : safeWpPrezUrl, linkLabel: (!wdwNoBill && safeWpPrezUrl) ? wpPrezLink.label : '', ext: true },
+        { idx: 6, n: 'Prezydent', s: wpPrezState, meta: wdwNoBill ? 'nie dotyczy' : (sn?.veto ? (wpVetoFallen ? 'Weto (ustawa upadła)' : 'Weto Prezydenta') : (wpTkPre ? 'Wniosek do TK (prewencyjny)' : (sn?.prez || wpSjHasDu ? 'Podpisana' : (wpPrezOverdue ? 'W KPRP / możliwy wniosek do TK' : (sn?.toPrez || wpSenDone ? 'Czeka na podpis' : ''))))), d: sn?.veto || (wpTkPre ? sn.tk : '') || sn?.prez || sn?.toPrez || '', url: safeWpPrezUrl, linkLabel: safeWpPrezUrl ? wpPrezLink.label : '', ext: true },
         { idx: 7, n: 'Dziennik Ustaw', s: (wdwNoBill || wpVetoFallen) ? 'na' : (wpSjHasDu ? 'done' : (wpPrezSigned ? 'cur' : 'pend')), meta: wpVetoFallen ? 'Ustawa upadła (weto)' : (wdwNoBill ? 'nie dotyczy' : (wpSjHasDu ? linkedSj.du : (wpPrezSigned ? 'Czeka na ogłoszenie' : ''))), d: wpVetoFallen ? (sn?.vetoResD || '') : (wpSjHasDu ? (linkedSj.prom || '') : ''), url: (wdwNoBill || wpVetoFallen) ? '' : wpDzuUrl, linkLabel: (!wdwNoBill && !wpVetoFallen && wpDzuUrl) ? 'Dz.U. (RCL)' : '', ext: true },
       ];
     }

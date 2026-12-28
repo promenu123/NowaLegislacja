@@ -660,6 +660,10 @@
       "rclU": "https://legislacja.rcl.gov.pl/projekt/12399111",
       "linkConfidence": "verified",
       "note": "Ustawa z 31.07.2026 r. (Dz.U. 2026 poz. 1206) — Prawo bankowe / CRR3 i CRD6 (UC96, RM-0610-76-26)."
+    },
+    "219": {
+      "tk": "2024-08-01",
+      "note": "Ustawa z 12.07.2024 r. o zmianie ustawy o Krajowej Radzie Sądownictwa skierowana przez Prezydenta RP do TK w trybie kontroli prewencyjnej 01.08.2024 r. (sygn. K 13/24, art. 122 ust. 3 Konstytucji RP) — API Sejmu pomija etap PresidentToTribunal."
     }
   }
 }

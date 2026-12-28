@@ -524,10 +524,10 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
   ), 'Sejm 3261 curtext or clean Prezydent step mismatch');
 
   const sj2869Html = vSejm('2869');
-  check('UX-v7.1', 'Sejm 2869 links Step 6 Prezydent to official KPRP PDF from data/kprp-links.json', Boolean(
-    /aria-label="Etap 6: Prezydent[\s\S]{0,450}prezydent\.pl\/storage\/file\/.+\.pdf/.test(sj2869Html) &&
-    /Informacja KPRP \(PDF\)/.test(sj2869Html)
-  ), 'Sejm 2869 missing KPRP PDF link on Step 6 Prezydent');
+  check('UX-v7.1', 'Sejm 2869 links Step 6 Prezydent to official KPRP PDF (compact label KPRP (PDF)) and lists KPRP PDF in Dokumenty', Boolean(
+    /aria-label="Etap 6: Prezydent[\s\S]{0,450}prezydent\.pl\/storage\/file\/.+\.pdf[\s\S]{0,120}KPRP \(PDF\)/.test(sj2869Html) &&
+    /Informacja KPRP o podpisanej ustawie \(PDF\)/.test(sj2869Html)
+  ), 'Sejm 2869 missing KPRP PDF link on Step 6 Prezydent or Dokumenty');
 
   const sj3444Html = vSejm('3444');
   const sj3444StepHrefs = [...sj3444Html.matchAll(/class="plink" href="([^"]+)"/g)].map(m => m[1]);
@@ -1038,6 +1038,82 @@ check('SearchV3', 'enStem("vulnerability") === enStem("vulnerabilities")', enSte
     qRozpDel.length > 10 &&
     qRts.length > 5
   ), `del=${delRes.length}, impl=${implRes.length}, qDecWyk=${qDecWyk.length}, qRozpDel=${qRozpDel.length}, qRts=${qRts.length}`);
+
+  // v7.3 P0: 100% strict CELEX-vs-title legal form accuracy in secActFormInfo across ALL secondaryActs & comitology
+  const celexMismatches = [];
+  for (const s of (dataset.secondaryActs || [])) {
+    const c = String(s.c || '').trim();
+    const fi = secActFormInfo(s);
+    if (/^3\d{4}R/i.test(c) && fi.form !== 'reg') celexMismatches.push(`${c}->${fi.form}`);
+    else if (/^3\d{4}L/i.test(c) && fi.form !== 'dir') celexMismatches.push(`${c}->${fi.form}`);
+    else if (/^3\d{4}D/i.test(c) && fi.form !== 'dec') celexMismatches.push(`${c}->${fi.form}`);
+  }
+  check('UX-v7.3', '100% of secondaryActs with CELEX 3YYYY[RLD] map strictly to reg/dir/dec (0 title-override collisions)', celexMismatches.length === 0, `bad=${celexMismatches.length} (${celexMismatches.slice(0, 5).join(', ')})`);
+
+  const citedBaseDec = secActFormInfo({ isComit: true, k: 'impl', c: 'D119964/01', t: 'Commission Implementing Decision granting marketing authorisation under Regulation (EC) No 726/2004' });
+  const citedBaseDelDec = secActFormInfo({ k: 'del', c: 'C(2026)9999', t: 'COMMISSION DELEGATED DECISION (EU) …/… amending Directive (EU) 2018/2001 and Regulation (EU) 2023/959' });
+  const badComitStart = [];
+  for (const c of comitNormalized) {
+    const fi = secActFormInfo(c);
+    if (/^Commission Implementing Decision\b/i.test(c.t || '') && fi.form !== 'dec') badComitStart.push(`${c.id}->${fi.form}`);
+    if (/^Commission Implementing Regulation\b/i.test(c.t || '') && fi.form !== 'reg') badComitStart.push(`${c.id}->${fi.form}`);
+    if (/^Commission Implementing Directive\b/i.test(c.t || '') && fi.form !== 'dir') badComitStart.push(`${c.id}->${fi.form}`);
+  }
+  check('UX-v7.3', 'Drafts starting with Commission Implementing/Delegated Decision citing Regulation/Directive keep form="dec" (0 comitology mismatches)', Boolean(
+    citedBaseDec.form === 'dec' && citedBaseDec.full === 'Projekt decyzji wykonawczej' &&
+    citedBaseDelDec.form === 'dec' && citedBaseDelDec.full === 'Decyzja delegowana' &&
+    badComitStart.length === 0
+  ), `citedDec=${citedBaseDec.form}, citedDelDec=${citedBaseDelDec.form}, badComit=${badComitStart.slice(0, 5).join(', ')}`);
+
+  // v7.3 P1: Global institutional consistency on Prezydent, Senat, Veto PDFs, Druk 219 TK, co-considered ELI KPRP & WPLiP pend guard
+  const badPrezSejmChrome = [];
+  const badVetoLinks = [];
+  for (const s of (dataset.sejm || [])) {
+    if (!polishActKind(s).isBill) continue;
+    const html = vSejm(s.n);
+    const pMatch = html.match(/aria-label="Etap \d+: Prezydent[\s\S]{0,550}/);
+    const pChunk = pMatch ? pMatch[0] : '';
+    if (/PrzebiegProc\.xsp|druk\.xsp/i.test(pChunk)) badPrezSejmChrome.push(s.n);
+    if (s.sn?.veto && s.sn?.vetoPr) {
+      const wantPdf = `api.sejm.gov.pl/sejm/term10/prints/${encodeURIComponent(s.sn.vetoPr)}/${encodeURIComponent(s.sn.vetoPr)}.pdf`;
+      if (!pChunk.includes(wantPdf) || !pChunk.includes('Weto (PDF)')) badVetoLinks.push(s.n);
+    }
+  }
+  check('UX-v7.3', '0 Sejm bills link Step 6 (Prezydent) to Sejm HTML portal (PrzebiegProc.xsp or druk.xsp)', badPrezSejmChrome.length === 0, `bad=${badPrezSejmChrome.length} (${badPrezSejmChrome.slice(0, 6).join(', ')})`);
+  check('UX-v7.3', '100% of vetoed Sejm bills with vetoPr link Step 6 (Prezydent) directly to signed Weto (PDF) (0 druk.xsp)', badVetoLinks.length === 0, `bad=${badVetoLinks.length} (${badVetoLinks.slice(0, 6).join(', ')})`);
+
+  const sj219Html = vSejm('219');
+  check('UX-v7.3', 'Druk 219 (KRS law) marks Step 6 Prezydent as preventive TK referral (Skierowana do TK) and never shows stale "(21 dni)"', Boolean(
+    /class="pstep late[^"]*"[^>]*aria-label="Etap \d+: Prezydent — [^"]*Skierowana do TK \(art\. 122 ust\. 3\), 01\.08\.2024/.test(sj219Html) &&
+    !/Czeka na podpis \(21 dni\)/.test(sj219Html)
+  ), 'Druk 219 missing preventive TK state');
+
+  check('UX-v7.3', 'Sejm 2869 #sj-curtext labels senat.gov.pl link honestly as "Karta i uchwała w Senacie" (never "Uchwała Senatu (Druk 3401)")', Boolean(
+    /id="sj-curtext"[\s\S]{0,1600}Karta i uchwała w Senacie/.test(sj2869Html) &&
+    !/Uchwała Senatu \(Druk 3401\)/.test(sj2869Html)
+  ), 'Sejm 2869 curtext still mixes senat.gov.pl URL with Druk 3401 label');
+
+  // Co-considered ELI KPRP propagation & multi-druk importer support
+  const sj258 = sjByNum.get('258');
+  const sj1387 = sjByNum.get('1387');
+  const sj2007 = sjByNum.get('2007');
+  const sj2010 = sjByNum.get('2010');
+  const { extractKprpPairsFromHtml } = await import('./import-kprp-html.mjs');
+  const multiParsed = extractKprpPairsFromHtml('<li>Ustawa testowa (nr druku sejmowego 258 i 1387) <a href="https://www.prezydent.pl/storage/file/core_files/2026/12/test.pdf">PDF</a></li>');
+  check('UX-v7.3', 'KPRP PDF propagates across co-considered bills with identical Dz.U. ELI (258<->1387, 2007<->2010) and importer parses multi-druk clauses', Boolean(
+    sj258?.sn?.prezInfoU && sj258.sn.prezInfoU === sj1387?.sn?.prezInfoU &&
+    sj2007?.sn?.prezInfoU && sj2007.sn.prezInfoU === sj2010?.sn?.prezInfoU &&
+    multiParsed.get('258') === 'https://www.prezydent.pl/storage/file/core_files/2026/12/test.pdf' &&
+    multiParsed.get('1387') === 'https://www.prezydent.pl/storage/file/core_files/2026/12/test.pdf'
+  ), `258=${!!sj258?.sn?.prezInfoU}, 2010=${!!sj2010?.sn?.prezInfoU}, parsed=${multiParsed.size}`);
+
+  // 0 WPLiP bills have a pend clickable Step 6 Prezydent tile
+  const badWpPendPrez = [];
+  for (const w of (dataset.wplip || [])) {
+    const html = vWplip(w.n);
+    if (/class="pstep pend clickable"[^>]*aria-label="Etap 6: Prezydent/.test(html)) badWpPendPrez.push(w.n);
+  }
+  check('UX-v7.3', '0 WPLiP bills render Step 6 (Prezydent) as pend clickable while still in Sejm/Senat', badWpPendPrez.length === 0, `bad=${badWpPendPrez.length} (${badWpPendPrez.slice(0, 6).join(', ')})`);
 }
 
 /* ==========================================================================
