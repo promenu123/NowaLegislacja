@@ -70,8 +70,8 @@ ${wrapped}
 }
 
 function renderShell({ standalone }) {
-  const title = `${config.brand} · ${config.tagline || 'Radar regulacji technicznych · UE ↔ PL'}`;
-  const desc = 'Signa — radar regulacji technicznych UE ↔ PL. Monitoruj projekty wykonawcze z Brukseli, akty delegowane, konsultacje KE oraz wdrożenia w Polsce.';
+  const title = `${config.brand} · ${config.tagline || 'Radar Regulacji Unii Europejskiej i Polski'}`;
+  const desc = 'Signa — Radar Regulacji Unii Europejskiej i Polski. Monitoruj projekty z Brukseli, akty delegowane, komitologię, konsultacje KE oraz wdrożenia w Polsce.';
   const headStyles = standalone
     ? `<style>${buildInlinedFontsCss()}\n${css}</style>`
     : `<link rel="stylesheet" href="assets/fonts/fonts.css">\n  <link rel="stylesheet" href="assets/styles.css?v=${cssVer}">`;
@@ -99,7 +99,9 @@ function renderShell({ standalone }) {
   const faviconHref = standalone ? `data:image/svg+xml,${encodeURIComponent(faviconRaw)}` : `favicon.svg?v=${shortHash(faviconRaw)}`;
 
   const siteUrl = config.domain ? `https://${config.domain.replace(/^https?:\/\//, '').replace(/\/+$/, '')}/` : '';
-  const ogImageUrl = siteUrl ? `${siteUrl}assets/media/og-signa.png` : '';
+  const ogSrcPath = path.join(ROOT, 'src/media/og-signa.png');
+  const ogVer = fs.existsSync(ogSrcPath) ? shortHash(fs.readFileSync(ogSrcPath)) : '2';
+  const ogImageUrl = siteUrl ? `${siteUrl}assets/media/og-signa.png?v=${ogVer}` : '';
   const ana = config.analytics || {};
   let analyticsTag = '';
   if (!standalone) {
@@ -161,8 +163,8 @@ function renderShell({ standalone }) {
     <div class="wrap footer-grid">
       <div class="footer-brand">
         <div class="footer-brand-name">${config.brand}</div>
-        <div class="footer-tagline">${config.tagline || 'Radar regulacji technicznych · UE ↔ PL'}</div>
-        <p class="footer-note">Monitoring regulacji technicznych UE i Polski oparty na oficjalnych rejestrach publicznych. Serwis ma charakter informacyjny i nie stanowi porady prawnej.</p>
+        <div class="footer-tagline">${config.tagline || 'Radar Regulacji Unii Europejskiej i Polski'}</div>
+        <p class="footer-note">Monitoring regulacji Unii Europejskiej i Polski oparty na oficjalnych rejestrach publicznych. Serwis ma charakter informacyjny i nie stanowi porady prawnej.</p>
       </div>
       <div class="footer-col">
         <div class="footer-col-h">Radary</div>

@@ -1,5 +1,5 @@
 /* Signa (v9)
- * Radar regulacji technicznych · UE ↔ PL
+ * Radar Regulacji Unii Europejskiej i Polski
  * Bilingual PL+EN search, interactive link-embedded A-to-Z stepper, smart Polish Senate ping-pong states,
  * adopted EU delegated/implementing acts, 27-state EU voting visualizations, and 0ms Sejm hydration.
  */
@@ -9,7 +9,7 @@ window.__BOOT_APP__ = function () {
   window.__APP_BOOTED__ = true;
 
   const D = window.__LAW_DATA__;
-  const CFG = window.__SITE_CONFIG__ || { brand: 'Signa', tagline: 'Radar regulacji technicznych · UE ↔ PL' };
+  const CFG = window.__SITE_CONFIG__ || { brand: 'Signa', tagline: 'Radar Regulacji Unii Europejskiej i Polski' };
   const TODAY = (() => {
     try {
       if (D.generated) {
@@ -9105,7 +9105,7 @@ window.__BOOT_APP__ = function () {
     const baseDomain = CFG.domain || 'signaradar.pl';
     const contactMail = CFG.contactEmail || 'kontakt@signaradar.pl';
     const brandName = CFG.brand || 'Signa';
-    const tagline = CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL';
+    const tagline = CFG.tagline || 'Radar Regulacji Unii Europejskiej i Polski';
 
     const cleanBriefTitle = (t, maxLen = 96) => {
       let s = cleanWorkTitle(t || '');
@@ -9532,7 +9532,7 @@ window.__BOOT_APP__ = function () {
             if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
               history.replaceState(null, '', '#/');
             }
-            document.title = `${CFG.brand || 'Signa'} · ${CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL'}`;
+            document.title = `${CFG.brand || 'Signa'} · ${CFG.tagline || 'Radar Regulacji Unii Europejskiej i Polski'}`;
             $('#app').innerHTML = vLanding();
             $$('nav.main-nav a, .header-link').forEach(a => a.classList.toggle('on', a.dataset.r === ''));
           } else {
@@ -9571,7 +9571,7 @@ window.__BOOT_APP__ = function () {
     window.__closeContactModal();
     captureAttribution();
     const brand = CFG.brand || 'Signa';
-    let pageTitle = `${brand} · ${CFG.tagline || 'Radar regulacji technicznych · UE ↔ PL'}`;
+    let pageTitle = `${brand} · ${CFG.tagline || 'Radar Regulacji Unii Europejskiej i Polski'}`;
     let html = '';
     if (r === '') html = vLanding();
     else if (r === 'radar') {

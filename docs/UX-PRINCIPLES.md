@@ -1,6 +1,6 @@
 # Signa — Stały Standard UX i Projektowania Interfejsu (Desktop Web)
 
-Dokument stanowi trwałą specyfikację UX dla całej platformy **Signa** (*Radar regulacji technicznych · UE ↔ PL*) — obowiązuje przy obecnych i wszystkich przyszłych modyfikacjach. Opracowano go na podstawie badań i wytycznych: Nielsen Norman Group (*Web UX Study Guide*), Elementor (*17 Web Design Principles*), Hostinger (*Web Design Best Practices*), Shopify (*UX Design Basics & Best Practices*) oraz nowoczesnych technik fluid grid (Lovable), z wyraźnym ukierunkowaniem na **desktop web** (`1280px–1600px`, bez projektowania pod mobile-first kosztem czytelności na dużym ekranie).
+Dokument stanowi trwałą specyfikację UX dla całej platformy **Signa** (*Radar Regulacji Unii Europejskiej i Polski*) — obowiązuje przy obecnych i wszystkich przyszłych modyfikacjach. Opracowano go na podstawie badań i wytycznych: Nielsen Norman Group (*Web UX Study Guide*), Elementor (*17 Web Design Principles*), Hostinger (*Web Design Best Practices*), Shopify (*UX Design Basics & Best Practices*) oraz nowoczesnych technik fluid grid (Lovable), z wyraźnym ukierunkowaniem na **desktop web** (`1280px–1600px`, bez projektowania pod mobile-first kosztem czytelności na dużym ekranie).
 
 ---
 

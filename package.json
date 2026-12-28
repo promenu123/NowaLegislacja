@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Signa — Radar regulacji technicznych UE <-> PL",
+  "description": "Signa — Radar Regulacji Unii Europejskiej i Polski",
   "scripts": {
     "test": "node scripts/verify-invariants.mjs",
     "verify-links": "node scripts/verify-links.mjs",

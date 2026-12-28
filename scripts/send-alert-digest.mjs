@@ -268,7 +268,7 @@ const html = `<!DOCTYPE html>
                       <span style="color:#38BDF8;">★</span> Signa
                     </div>
                     <div style="font-size:12px;color:#BFDBFE;margin-top:4px;">
-                      Radar regulacji technicznych · UE ↔ PL
+                      Radar Regulacji Unii Europejskiej i Polski
                     </div>
                   </td>
                   <td align="right" style="vertical-align:middle;">
