@@ -1,0 +1,379 @@
+{
+  "byId": {
+    "12379203": {
+      "stage": "14. Skierowanie projektu ustawy do Sejmu",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12379203/katalog/13020786#13020786",
+      "ts": 1798119103811
+    },
+    "12392002": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12392002/katalog/13097060#13097060",
+      "ts": 1798119103811
+    },
+    "12398050": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12398050/katalog/13129739#13129739",
+      "ts": 1798119103811
+    },
+    "12399501": {
+      "stage": "12. Rada Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12399501/katalog/13140861#13140861",
+      "ts": 1798119103811
+    },
+    "12399550": {
+      "stage": "12. Rada Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12399550/katalog/13140751#13140751",
+      "ts": 1798119103811
+    },
+    "12399553": {
+      "stage": "12. Rada Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12399553/katalog/13140935#13140935",
+      "ts": 1798119103811
+    },
+    "12400501": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12400501/katalog/13145232#13145232",
+      "ts": 1798119103811
+    },
+    "12401003": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12401003/katalog/13149469#13149469",
+      "ts": 1798119103811
+    },
+    "12402153": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12402153/katalog/13156468#13156468",
+      "ts": 1798119103811
+    },
+    "12402550": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12402550/katalog/13159524#13159524",
+      "ts": 1798119103811
+    },
+    "12402653": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12402653/katalog/13160053#13160053",
+      "ts": 1798119103811
+    },
+    "12402952": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12402952/katalog/13162580#13162580",
+      "ts": 1798119103811
+    },
+    "12403003": {
+      "stage": "12. Rada Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12403003/katalog/13163134#13163134",
+      "ts": 1798119103811
+    },
+    "12403400": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12403400/katalog/13165124#13165124",
+      "ts": 1798119103811
+    },
+    "12403751": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12403751/katalog/13166769#13166769",
+      "ts": 1798119103811
+    },
+    "12404106": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12404106/katalog/13168928#13168928",
+      "ts": 1798119103811
+    },
+    "12404751": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12404751/katalog/13172497#13172497",
+      "ts": 1798119103811
+    },
+    "12405001": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12405001/katalog/13174382#13174382",
+      "ts": 1798119103811
+    },
+    "12405300": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12405300/katalog/13175874#13175874",
+      "ts": 1798119103811
+    },
+    "12406050": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12406050/katalog/13179824#13179824",
+      "ts": 1798119103811
+    },
+    "12406907": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12406907/katalog/13185411#13185411",
+      "ts": 1798119103811
+    },
+    "12407154": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12407154/katalog/13187152#13187152",
+      "ts": 1798119103811
+    },
+    "12407554": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12407554/katalog/13189286#13189286",
+      "ts": 1798119103811
+    },
+    "12407555": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12407555/katalog/13189329#13189329",
+      "ts": 1798119103811
+    },
+    "12407700": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12407700/katalog/13189939#13189939",
+      "ts": 1798119103811
+    },
+    "12407804": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12407804/katalog/13190592#13190592",
+      "ts": 1798119103811
+    },
+    "12408200": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12408200/katalog/13192274#13192274",
+      "ts": 1798119103811
+    },
+    "12409350": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12409350/katalog/13198024#13198024",
+      "ts": 1798119103811
+    },
+    "12409654": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12409654/katalog/13200077#13200077",
+      "ts": 1798119103811
+    },
+    "12409851": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12409851/katalog/13201457#13201457",
+      "ts": 1798119103811
+    },
+    "12409853": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12409853/katalog/13201574#13201574",
+      "ts": 1798119103811
+    },
+    "12410252": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12410252/katalog/13203600#13203600",
+      "ts": 1798119103811
+    },
+    "12410400": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12410400/katalog/13204839#13204839",
+      "ts": 1798119103811
+    },
+    "12410401": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12410401/katalog/13204872#13204872",
+      "ts": 1798119103811
+    },
+    "12410653": {
+      "stage": "12. Rada Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12410653/katalog/13205929#13205929",
+      "ts": 1798119103811
+    },
+    "12410804": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12410804/katalog/13206508#13206508",
+      "ts": 1798119103811
+    },
+    "12411303": {
+      "stage": "12. Rada Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12411303/katalog/13209329#13209329",
+      "ts": 1798119103811
+    },
+    "12412004": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12412004/katalog/13212861#13212861",
+      "ts": 1798119103811
+    },
+    "12412202": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12412202/katalog/13213960#13213960",
+      "ts": 1798119103811
+    },
+    "12412204": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12412204/katalog/13214076#13214076",
+      "ts": 1798119103811
+    },
+    "12412555": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12412555/katalog/13216079#13216079",
+      "ts": 1798119103811
+    },
+    "12412601": {
+      "stage": "14. Skierowanie projektu do podpisu Prezesa Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12412601/katalog/13216300#13216300",
+      "ts": 1798119103811
+    },
+    "12412602": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12412602/katalog/13216316#13216316",
+      "ts": 1798119103811
+    },
+    "12413050": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12413050/katalog/13218614#13218614",
+      "ts": 1798119103811
+    },
+    "12413254": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12413254/katalog/13219761#13219761",
+      "ts": 1798119103811
+    },
+    "12413353": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12413353/katalog/13220093#13220093",
+      "ts": 1798119103811
+    },
+    "12413500": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12413500/katalog/13220514#13220514",
+      "ts": 1798119103811
+    },
+    "12413703": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12413703/katalog/13222093#13222093",
+      "ts": 1798119103811
+    },
+    "12414003": {
+      "stage": "3. Konsultacje publiczne",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414003/katalog/13223403#13223403",
+      "ts": 1798119103811
+    },
+    "12414100": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414100/katalog/13223867#13223867",
+      "ts": 1798119103811
+    },
+    "12414306": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414306/katalog/13225103#13225103",
+      "ts": 1798119103811
+    },
+    "12414401": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414401/katalog/13225257#13225257",
+      "ts": 1798119103811
+    },
+    "12414451": {
+      "stage": "9. Stały Komitet Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414451/katalog/13225482#13225482",
+      "ts": 1798119103811
+    },
+    "12414453": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414453/katalog/13225574#13225574",
+      "ts": 1798119103811
+    },
+    "12414651": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414651/katalog/13226457#13226457",
+      "ts": 1798119103811
+    },
+    "12414802": {
+      "stage": "10. Komisja Prawnicza",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414802/katalog/13226995#13226995",
+      "ts": 1798119103811
+    },
+    "12414952": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12414952/katalog/13227750#13227750",
+      "ts": 1798119103811
+    },
+    "12415151": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12415151/katalog/13228823#13228823",
+      "ts": 1798119103811
+    },
+    "12415203": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12415203/katalog/13229158#13229158",
+      "ts": 1798119103811
+    },
+    "12415401": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12415401/katalog/13229907#13229907",
+      "ts": 1798119103811
+    },
+    "12415402": {
+      "stage": "12. Rada Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12415402/katalog/13230001#13230001",
+      "ts": 1798119103811
+    },
+    "12416250": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12416250/katalog/13234565#13234565",
+      "ts": 1798119103811
+    },
+    "12416253": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12416253/katalog/13234708#13234708",
+      "ts": 1798119103811
+    },
+    "12416604": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12416604/katalog/13236057#13236057",
+      "ts": 1798119103811
+    },
+    "12416651": {
+      "stage": "14. Skierowanie projektu do podpisu Prezesa Rady Ministrów",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12416651/katalog/13236345#13236345",
+      "ts": 1798119103811
+    },
+    "12416909": {
+      "stage": "6. Komitet do Spraw Europejskich",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12416909/katalog/13238611#13238611",
+      "ts": 1798119103811
+    },
+    "12417252": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12417252/katalog/13241250#13241250",
+      "ts": 1798119103811
+    },
+    "12417408": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12417408/katalog/13242742#13242742",
+      "ts": 1798119103811
+    },
+    "12417800": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12417800/katalog/13244682#13244682",
+      "ts": 1798119103811
+    },
+    "12418050": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12418050/katalog/13245864#13245864",
+      "ts": 1798119103811
+    },
+    "12418102": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12418102/katalog/13246141#13246141",
+      "ts": 1798119103811
+    },
+    "12418154": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12418154/katalog/13246751#13246751",
+      "ts": 1798119103811
+    },
+    "12418163": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12418163/katalog/13247199#13247199",
+      "ts": 1798119103811
+    },
+    "12418201": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12418201/katalog/13247307#13247307",
+      "ts": 1798119103811
+    },
+    "12418257": {
+      "stage": "4. Opiniowanie",
+      "url": "https://legislacja.rcl.gov.pl/projekt/12418257/katalog/13247946#13247946",
+      "ts": 1798119103811
+    }
+  }
+}
